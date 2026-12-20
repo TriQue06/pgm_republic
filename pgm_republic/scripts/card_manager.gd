@@ -2114,10 +2114,15 @@ func can_early_election(peer_id: int) -> bool:
 func election_this_round() -> bool:
 	return nominations_reopened or not finalists.is_empty() or GameRules.is_election_round(round_number) or round_number >= GameRules.MAX_ROUNDS
 
-## Partisi bu seçim aralığında erken seçim önergesi verdi mi?
+## Partisi bu seçim döneminde (son seçimden bu yana) erken seçim önergesi verdi mi?
+## 0.0.403: eskiden önergeden itibaren ELECTION_INTERVAL tur sayılıyordu; önerge
+## kabul edilip erken seçim yapılınca da yeni dönemin büyük kısmında "Bu seçim
+## döneminde önerge verdin" deyip engelliyordu. Dönem son seçimle başlar: seçimden
+## önce (seçimin yapıldığı turda dahil) verilen önerge yeni dönemde sayılmaz.
 func early_request_used(peer_id: int) -> bool:
-	var last := int(early_requests.get(party_of(peer_id), -999))
-	return round_number - last < GameRules.ELECTION_INTERVAL
+	if not early_requests.has(party_of(peer_id)):
+		return false
+	return int(early_requests[party_of(peer_id)]) > last_election_round
 
 func early_election() -> void:
 	if not can_early_election(multiplayer.get_unique_id()):

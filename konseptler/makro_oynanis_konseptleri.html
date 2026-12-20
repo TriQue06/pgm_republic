@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PGM: Republic makro oynanış konseptleri</title>
+<meta name="claude:search" content="Bir siyaset strateji oyunu için makro oynanış yeniden tasarım konsepti. Gündem ve pozisyonlar, güvenilirlik, il profilleri, kampanya dönemi, AB üyelik yolu, ittifaklar ve koalisyon sözleşmeleri gibi fikirleri oyun arayüzü taslaklarıyla gösterir. Gök mavisi zemin, beyaz yuvarlak paneller ve tombul düğmelerle oyunun kendi tarzında çizilmiş bir tasarım belgesi.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#CFE9FF,#10142E);--ink:light-dark(#1D2B4F,#E8ECFF);--panel:light-dark(#FFFFFF,#1B2148);
+--row:light-dark(#F1F7FF,#232A57);--tab:light-dark(#E8F0FB,#232A57);--slot:light-dark(#E2EBF8,#2D3567);
+--edge:light-dark(#C9D6EA,#3A4380);--muted:light-dark(#6F7FA3,#8D96C9);--drop:light-dark(rgba(29,43,79,.25),rgba(0,0,0,.35));
+--gold:#FFC93C;--goldsoft:light-dark(#FFE7A6,#5A4A1E);--goldtx:light-dark(#5A3D00,#FFE7A6);
+--green:light-dark(#1FAE64,#3EE08F);--red:#F04B55;--hot:#FF6B3D;--onink:light-dark(#FFFFFF,#10142E);
+--p1:#E8434F;--p2:#2F6FE4;--p3:#22A866;--p4:#F59E2E;--p5:#8E5BD8}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:700 16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+html{scroll-padding-top:72px}
+h1,h2,h3{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,5vw,52px);font-weight:800}
+h2{font-size:clamp(28px,3.4vw,38px);font-weight:800}
+h3{font-size:21px;font-weight:800}
+p{margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.scroll{overflow-x:auto}
+nav{position:relative;z-index:5;background:var(--bg);padding:10px 0}
+@media(min-width:900px){nav{position:sticky;top:0}}
+nav .wrap{display:flex;gap:8px;white-space:nowrap}
+nav a{flex:none;background:var(--panel);color:var(--ink);text-decoration:none;border-radius:999px;padding:8px 14px;font-weight:800;font-size:14px;box-shadow:0 4px 0 var(--drop)}
+nav a:focus-visible,button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.panel{background:var(--panel);border-radius:22px;box-shadow:0 6px 0 var(--drop);padding:20px}
+.row{background:var(--row);border-radius:14px;padding:12px 14px}
+.sh{font-size:13px;font-weight:900;color:var(--muted)}
+.muted{color:var(--muted)}
+.lead{font-size:18px;max-width:70ch;color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 11px;font-size:13px;font-weight:900;background:var(--tab);color:var(--ink)}
+.chip.tr{background:#FFE1E3;color:#8E1B24}.chip.eu{background:#DCE7FF;color:#1E3F91}.chip.both{background:var(--goldsoft);color:var(--goldtx)}
+:root[data-theme=dark] .chip.tr,:root:not([data-theme=light]) .chip.tr{background:light-dark(#FFE1E3,#4A1F2E);color:light-dark(#8E1B24,#FFC1C6)}
+.chip.eu{background:light-dark(#DCE7FF,#1E2F66);color:light-dark(#1E3F91,#C7D6FF)}
+.chip.tr{background:light-dark(#FFE1E3,#4A1F2E);color:light-dark(#8E1B24,#FFC1C6)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;border:0;border-radius:14px;padding:8px 18px;font:900 15px Nunito,sans-serif;background:var(--tab);color:var(--ink);box-shadow:0 5px 0 var(--drop);cursor:pointer}
+.btn.go{background:var(--green);color:#fff}.btn.hot{background:var(--hot);color:#fff}.btn.ink{background:var(--ink);color:var(--onink)}
+.btn[aria-pressed=true]{background:var(--ink);color:var(--onink)}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.g5{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+section{padding:56px 0 8px}
+section>.wrap>header{display:grid;gap:10px;margin-bottom:22px}
+.emb{width:34px;height:34px;border-radius:50%;background:var(--pc);flex:none;display:grid;place-items:center;color:#fff;font-weight:900;font-size:13px}
+.bar{height:9px;border-radius:9px;background:var(--slot);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:9px;background:var(--pc,var(--ink))}
+.tag{font-size:11px;font-weight:900;padding:2px 7px;border-radius:6px;background:var(--gold);color:#3b2a00}
+ul.clean{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+ul.clean li{display:flex;gap:10px;align-items:flex-start}
+.plus,.minus{flex:none;width:24px;height:24px;border-radius:8px;display:grid;place-items:center;color:#fff;font-weight:900;font-size:15px;line-height:1}
+.plus{background:var(--green)}.minus{background:var(--red)}
+.mech{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:4px 14px;align-items:start}
+.mech b{font-family:"Baloo 2";font-size:18px}
+
+/* hero */
+.hero{padding:34px 0 10px}
+.hero .wrap{display:grid;gap:26px;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));align-items:center}
+.hero .ver{display:inline-block;background:var(--ink);color:var(--onink);border-radius:999px;padding:4px 12px;font-size:13px;font-weight:900;margin-bottom:14px}
+.hero p.lead{margin-top:14px}
+.hero .pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.screen{background:var(--panel);border-radius:24px;box-shadow:0 8px 0 var(--drop);overflow:hidden}
+.topbar{display:flex;align-items:center;gap:10px;padding:12px 16px;background:var(--row);flex-wrap:wrap}
+.topbar .yr{font-family:"Baloo 2";font-size:24px;font-weight:800;line-height:1}
+.phase{display:flex;gap:4px;margin-left:auto}
+.phase span{font-size:12px;font-weight:900;padding:4px 9px;border-radius:8px;background:var(--tab);color:var(--muted)}
+.phase span.on{background:var(--hot);color:#fff}
+.agenda{padding:14px;display:grid;gap:10px}
+.topic{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;background:var(--row);border-radius:14px;padding:10px 12px}
+.topic h4{margin:0;font:800 17px "Baloo 2"}
+.pos{display:flex;gap:5px}
+.pos .emb{width:28px;height:28px;font-size:11px;position:relative}
+.pos .emb::after{content:attr(data-s);position:absolute;right:-5px;bottom:-5px;width:16px;height:16px;border-radius:50%;background:var(--panel);color:var(--ink);font-size:11px;display:grid;place-items:center;box-shadow:0 0 0 2px var(--panel)}
+.heat{grid-column:1/-1;display:flex;gap:4px;flex-wrap:wrap}
+.heat span{font-size:11px;font-weight:900;padding:2px 7px;border-radius:6px;background:var(--slot);color:var(--muted)}
+.heat span.h2{background:var(--goldsoft);color:var(--goldtx)}.heat span.h3{background:var(--hot);color:#fff}
+
+/* diagnosis */
+.diag{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
+.diag .row h3{font-size:18px;margin-bottom:4px}
+.root{margin-top:16px;background:var(--ink);color:var(--onink);border-radius:20px;padding:18px 22px;font-size:18px}
+.root b{color:var(--gold)}
+
+/* axes */
+.axes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
+.axis{border-radius:22px;padding:18px;color:#fff;box-shadow:0 6px 0 var(--drop)}
+.axis h3{font-size:24px;margin-bottom:6px}
+.axis p{font-weight:700;opacity:.95}
+
+/* credibility */
+.cred{display:grid;gap:10px}
+.cred .r{display:grid;grid-template-columns:34px minmax(0,1fr) 44px;gap:10px;align-items:center}
+.cred .num{font:800 20px "Baloo 2";text-align:right}
+.news{display:flex;gap:12px;align-items:flex-start;background:var(--row);border-radius:14px;padding:12px}
+.news .src{flex:none;font-size:11px;font-weight:900;border-radius:8px;padding:4px 8px;background:var(--ink);color:var(--onink)}
+.news .src.eu{background:#2F4DB3;color:#fff}
+.news .src.tr{background:#C8303B;color:#fff}
+
+/* provinces */
+.prov h3{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.mix{display:flex;height:14px;border-radius:8px;overflow:hidden;margin:10px 0 8px}
+.mix i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--muted)}
+.legend span{display:inline-flex;gap:5px;align-items:center}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
+
+/* timeline */
+.tl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.tl .st{border-radius:16px;padding:12px;background:var(--row)}
+.tl .st.camp{background:light-dark(#FFE6DB,#4A2A22)}
+.tl .st b{display:block;font:800 18px "Baloo 2"}
+.tl .st small{display:block;color:var(--muted);font-size:13px}
+.tl .lab{grid-column:span 2;text-align:center;font-weight:900;font-size:13px;border-radius:999px;padding:4px}
+.tl .lab.m{background:var(--tab);color:var(--muted)}.tl .lab.c{background:var(--hot);color:#fff}
+@media(max-width:600px){.tl{grid-template-columns:repeat(2,minmax(0,1fr))}.tl .lab{grid-column:span 2}}
+.wind{display:flex;align-items:center;gap:10px}
+.wind .bar{flex:1;height:14px;position:relative}
+.debate .q{font:800 20px "Baloo 2";margin:6px 0 12px}
+.debate .ans{display:grid;gap:10px}
+.debate .ans .btn{justify-content:flex-start;text-align:left;min-height:52px;width:100%}
+.debate .fx{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;min-height:30px}
+.fxu{color:var(--green)}.fxd{color:var(--red)}
+
+/* EU */
+.chap{display:grid;grid-template-columns:repeat(auto-fill,minmax(26px,1fr));gap:5px;margin:12px 0}
+.chap i{height:26px;border-radius:7px;background:var(--slot)}
+.chap i.op{background:#2F4DB3}.chap i.cl{background:var(--gold)}
+.stance{display:grid;gap:8px}
+
+/* alliance */
+.thr{display:grid;gap:10px}
+.thr .r{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 54px;gap:10px;align-items:center}
+.thr .bar{height:18px;position:relative;overflow:visible}
+.thr .line{position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--red);border-radius:2px}
+.contract{background:light-dark(#FFFBEF,#2A2A3F);border-radius:18px;padding:18px;border:2px dashed var(--edge)}
+.contract h3{margin-bottom:10px}
+.clause{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:2px solid var(--slot)}
+.clause:last-of-type{border:0}
+.sign{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+.cordon{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cordon .x{width:34px;height:34px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-weight:900}
+
+/* bots */
+.bot .emb{width:44px;height:44px;font-size:18px}
+.bot header{display:flex;gap:12px;align-items:center;margin-bottom:8px}
+
+/* compare */
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;border-radius:16px;overflow:hidden}
+.cmp>div{padding:11px 14px;border-bottom:2px solid var(--panel)}
+.cmp .h{font-weight:900;font-size:13px}
+.cmp .old{background:var(--row);color:var(--muted)}
+.cmp .new{background:light-dark(#E2F6EA,#1C3B33)}
+@media(max-width:600px){.cmp{grid-template-columns:minmax(0,1fr)}.cmp .h.new{display:none}.cmp .new{margin-bottom:8px}}
+
+/* polls */
+.poll{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}
+.poll small{grid-column:1/-1;color:var(--muted);font-size:13px}
+
+/* roadmap */
+.road{display:grid;gap:12px}
+.step{display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px;align-items:start}
+.step .n{width:52px;height:52px;border-radius:16px;background:var(--ink);color:var(--onink);display:grid;place-items:center;font:800 26px "Baloo 2";box-shadow:0 5px 0 var(--drop)}
+.step:first-child .n{background:var(--hot);color:#fff}
+.step .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+footer{padding:60px 0 70px}
+.q{display:grid;gap:8px}
+.q b{font:800 19px "Baloo 2"}
+.sample{font-size:13px;color:var(--muted);margin-top:10px}
+@media (prefers-reduced-motion:no-preference){.pop{animation:pop .35s ease-out}@keyframes pop{0%{transform:scale(.9);opacity:0}100%{transform:none;opacity:1}}}
+</style>
+</head>
+<body>
+
+<div class="hero"><div class="wrap">
+  <div>
+    <span class="ver">Tasarım önerisi · 0.0.403 sonrası</span>
+    <h1>Seçim dönemi canlansın: gündem, güvenilirlik ve harita</h1>
+    <p class="lead">Bugün her eylem bağlamsız: miting her yerde, her zaman aynı işi görüyor, iller birbirinin aynısı, ülkenin konuştuğu bir şey yok. Bu yüzden herkes aynı verimli yolu oynuyor ve sonuçlar tekdüze çıkıyor. Öneri: mevcut hiçbir mekaniği silmeden hepsini üç yeni eksene bağlamak.</p>
+    <div class="pills">
+      <span class="chip">4–5 oyuncu ya da 1–2 kişi + bot</span>
+      <span class="chip">20–30 dakika</span>
+      <span class="chip">Diplomasi ↔ strateji dengeli</span>
+      <span class="chip tr">Türkiye</span><span class="chip eu">Avrupa</span>
+    </div>
+  </div>
+  <div class="screen" aria-label="Gündem panosu taslağı">
+    <div class="topbar">
+      <span class="yr">2006</span><span class="sh">1. yarı · 3. tur</span>
+      <div class="phase"><span>Meclis</span><span>Meclis</span><span class="on">Kampanya</span><span>Kampanya</span></div>
+    </div>
+    <div class="agenda" id="heroAgenda"></div>
+    <p class="sample" style="padding:0 16px 14px">Partiler, gündem maddeleri ve sayılar örnek içeriktir. ✓ destekliyor · ~ tarafsız · ✕ karşı</p>
+  </div>
+</div></div>
+
+<nav aria-label="Bölümler"><div class="wrap scroll">
+  <a href="#teshis">Teşhis</a><a href="#eksenler">Üç eksen</a><a href="#gundem">Gündem</a><a href="#guven">Güvenilirlik</a><a href="#harita">İller</a><a href="#ritim">Dönem ritmi</a><a href="#ab">AB yolu</a><a href="#ittifak">İttifak</a><a href="#botlar">Botlar</a><a href="#denge">Kirli meta</a><a href="#atmosfer">Atmosfer</a><a href="#yol">Yol haritası</a><a href="#sorular">Sorular</a>
+</div></nav>
+
+<section id="teshis"><div class="wrap">
+  <header><h2>Bugün neden ruhsuz hissettiriyor?</h2>
+  <p class="lead">Mevcut mekaniklerin kendisi kötü değil; sorun, aralarında anlamlı bir seçim olmaması. Seçim yoksa en ucuz yol kazanır.</p></header>
+  <div class="diag" id="diag"></div>
+  <div class="root">Kök neden: <b>eylemlerin bağlamı yok.</b> Ne zaman, nerede ve hangi mesajla yaptığın önemli olmadığı için para tek gerçek kaynak hâline geliyor: para biriktir → vekil çal → gensoru → yeni hükümet.</div>
+</div></section>
+
+<section id="eksenler"><div class="wrap">
+  <header><h2>Hiçbir mekanik silinmiyor, hepsi üç eksene bağlanıyor</h2>
+  <p class="lead">Miting, yasa, kabine, kartlar, afetler ve gensoru yerinde kalıyor; ama her biri artık gündemi, güvenilirliği ya da il haritasını besliyor.</p></header>
+  <div class="axes">
+    <div class="axis" style="background:#FF6B3D"><h3>Gündem</h3><p>Ülkenin o dönem konuştuğu 3 madde. Hangi seçmen grubunun neyi önemsediğini belirler.</p></div>
+    <div class="axis" style="background:#2F6FE4"><h3>Güvenilirlik</h3><p>Parti dediğinin arkasında duruyor mu? Oyu sandığa çeviren çarpan.</p></div>
+    <div class="axis" style="background:#22A866"><h3>Harita kimliği</h3><p>Her ilin profili, öncelikleri ve kalesi var. "Nerede savaşırım, neyi bırakırım?"</p></div>
+  </div>
+  <div class="panel" style="margin-top:16px">
+    <p class="sh" style="margin-bottom:12px">Mevcut mekanikler nereye bağlanıyor</p>
+    <div class="grid g2" id="mechs"></div>
+  </div>
+</div></section>
+
+<section id="gundem"><div class="wrap">
+  <header><h2>Gündem ve pozisyon: para değil duruş kazandırır</h2>
+  <p class="lead">Her dönem desteden 3 madde çekilir. Her parti her maddede destekliyor, tarafsız ya da karşı pozisyonu alır; pozisyonlar herkese açıktır. Farklı pozisyon → farklı seçmen bloku → farklı harita. Tekdüze sonuçların asıl ilacı bu.</p></header>
+  <div class="grid g2">
+    <div class="panel">
+      <p class="sh">Gündem destesi</p>
+      <div style="display:flex;gap:8px;margin:10px 0 14px;flex-wrap:wrap" role="group" aria-label="Deste filtresi">
+        <button class="btn" data-f="all" aria-pressed="true">Hepsi</button>
+        <button class="btn" data-f="tr" aria-pressed="false">Türkiye</button>
+        <button class="btn" data-f="eu" aria-pressed="false">Avrupa</button>
+        <button class="btn" data-f="both" aria-pressed="false">Ortak</button>
+      </div>
+      <div id="deck" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+    </div>
+    <div class="panel">
+      <p class="sh">Madde kartı</p>
+      <div class="row" style="margin-top:10px">
+        <div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><h3>Hayat pahalılığı</h3><span class="chip tr">Türkiye</span></div>
+        <p class="muted" style="margin:6px 0 12px">Mutfak masrafı her ay artıyor. Hükümetten somut adım bekleniyor.</p>
+        <div id="sens" style="display:grid;gap:7px"></div>
+      </div>
+      <ul class="clean" style="margin-top:14px">
+        <li><span class="plus">+</span><span><b>Konu sahipliği:</b> bir maddeyi uzun süre savunan parti, o madde gündeme geldiğinde en çok oyu alır.</span></li>
+        <li><span class="minus">−</span><span><b>Pozisyon değiştirmek serbest ama pahalı:</b> "Dün tersini söylüyordun" haberi güvenilirlik götürür.</span></li>
+        <li><span class="plus">+</span><span><b>Gündem kayar:</b> deprem olunca "deprem ve kentsel dönüşüm" gündeme girer; doğru pozisyonu erken alan kazanır.</span></li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<section id="guven"><div class="wrap">
+  <header><h2>Güvenilirlik: her şeyi birbirine bağlayan kaynak</h2>
+  <p class="lead">Partinin 0–100 arası güvenilirlik puanı, oy dönüşümünde çarpan olarak çalışır. Para hâlâ önemli ama artık tek araç değil: vekil satın alabilirsin, bedelini sandıkta ödersin.</p></header>
+  <div class="grid g3">
+    <div class="panel"><p class="sh" style="margin-bottom:12px">Güvenilirlik tablosu</p><div class="cred" id="cred"></div></div>
+    <div class="panel">
+      <p class="sh" style="margin-bottom:12px">Kazandıran ve kaybettirenler</p>
+      <ul class="clean">
+        <li><span class="plus">+</span>Seçim vaadini yasaya dökmek</li>
+        <li><span class="plus">+</span>Krizi iyi yönetmek (bakanlık sahibi)</li>
+        <li><span class="plus">+</span>Uzun süre tutarlı pozisyon</li>
+        <li><span class="plus">+</span>Koalisyon sözleşmesine sadakat</li>
+        <li><span class="minus">−</span>Pozisyon döndürmek</li>
+        <li><span class="minus">−</span>Vekil transferi ("vekil satın aldı" haberi)</li>
+        <li><span class="minus">−</span>İttifak ya da sözleşme bozmak</li>
+        <li><span class="minus">−</span>Skandal kartının hedefi olmak</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <p class="sh" style="margin-bottom:12px">Haber akışında</p>
+      <div style="display:grid;gap:10px">
+        <div class="news"><span class="src tr">Ankara kulisi</span><span>Ulus Hareketi geçen yıl karşı çıktığı asgari ücret zammını şimdi savunuyor. <b class="fxd">Güvenilirlik −6</b></span></div>
+        <div class="news"><span class="src">Gündem</span><span>Halkçı Birlik emekli maaşı vaadini Meclis'ten geçirdi. <b class="fxu">Güvenilirlik +5</b></span></div>
+        <div class="news"><span class="src tr">Son dakika</span><span>Refah Yolu'na üç vekil katıldı. Muhalefet "pazarlık" iddiasında. <b class="fxd">Güvenilirlik −8</b></span></div>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<section id="harita"><div class="wrap">
+  <header><h2>İllerin kimliği olsun: harita stratejiye dönüşsün</h2>
+  <p class="lead">Harita kurgusal kalır, ama her il bir profil taşır: seçmen grubu karışımı ve kendi öncelikli gündem maddeleri. Her parti bir kale bölgesiyle başlar (eski memleket fikri, yeni biçimde).</p></header>
+  <div class="grid g5" id="provs"></div>
+  <div class="legend" id="gleg" style="margin-top:12px"></div>
+  <div class="grid g3" style="margin-top:16px">
+    <div class="panel"><h3>Kale bölgesi</h3><p class="muted" style="margin-top:6px">Parti kurulurken seçilir. Orada güvenilirlik daha yavaş düşer, miting daha ucuzdur; kaybedilirse büyük haber olur.</p></div>
+    <div class="panel"><h3>İl adayı</h3><p class="muted" style="margin-top:6px">Güçlü bir yerel isim o ilde ek oy getirir. Adayın skandalı çıkarsa listeye zarar verir. Kampanya döneminde belirlenir.</p></div>
+    <div class="panel"><h3>Seçim gecesi sürprizi</h3><p class="muted" style="margin-top:6px">Küçük bölgesel kaymalar ("kıyıda beklenmedik dalga") seçim gecesini anketlerden farklı ve heyecanlı kılar.</p></div>
+  </div>
+</div></section>
+
+<section id="ritim"><div class="wrap">
+  <header><h2>Dönemin ritmi: meclis, sonra kampanya</h2>
+  <p class="lead">Her tur aynı hissettirmesin. 4 turluk dönemin ilk yarısı yönetmek ve muhalefet yapmak, ikinci yarısı sahaya inmek. 5 seçim × 4 tur = 20 tur, yaklaşık 25 dakika.</p></header>
+  <div class="panel">
+    <div class="tl">
+      <div class="lab m">Meclis dönemi</div><div class="lab c">Kampanya</div>
+      <div class="st"><b>1. tur</b><small>Yasa, bütçe, kabine, yatırım, örgütlenme</small></div>
+      <div class="st"><b>2. tur</b><small>Krizler, gensoru, ittifak görüşmeleri</small></div>
+      <div class="st camp"><b>3. tur</b><small>Slogan ve beyanname, il adayları, ittifaklar kesinleşir</small></div>
+      <div class="st camp"><b>4. tur</b><small>Mitingler tam güç, TV tartışması, son anket → seçim gecesi</small></div>
+    </div>
+  </div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="panel debate">
+      <p class="sh">TV tartışması · kampanya olayı</p>
+      <p class="q">"Enflasyonla nasıl mücadele edeceksiniz?"</p>
+      <div class="ans" id="ans"></div>
+      <div class="fx" id="fx" aria-live="polite"><span class="muted">Bir cevap seç: hangi grup kazanılır, hangisi kaybedilir?</span></div>
+    </div>
+    <div class="panel">
+      <p class="sh" style="margin-bottom:10px">Rüzgâr (momentum)</p>
+      <p class="muted" style="margin-bottom:14px">Kampanyada anketler her tur güncellenir. Üst üste yükselen partinin arkasında rüzgâr eser: mitingleri daha etkili olur, ama hata yaparsa düşüş de sert olur.</p>
+      <div style="display:grid;gap:12px" id="wind"></div>
+      <ul class="clean" style="margin-top:16px">
+        <li><span class="plus">+</span>Miting kampanya döneminde tam etkili, meclis döneminde zayıf: koz olarak saklanan bir silah.</li>
+        <li><span class="plus">+</span>Mitingin bir mesajı var: pozisyonunla uyumlu mesaj daha çok oy getirir.</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<section id="ab"><div class="wrap">
+  <header><h2>AB üyelik yolu: ülkenin ortak hedefi</h2>
+  <p class="lead">Türk ve Avrupa tadını birleştiren ortak ilerleme çubuğu. Bazı yasalar müzakere fasıllarını açar; yıllık İlerleme Raporu hükümeti över ya da eleştirir. Partilere stratejik bir kimlik seçimi verir.</p></header>
+  <div class="grid g2">
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><h3>Müzakere fasılları</h3><span class="muted"><b style="color:var(--ink)">9</b> açık · <b style="color:var(--ink)">3</b> kapandı · 35</span></div>
+      <div class="chap" id="chap" aria-label="35 fasıldan 9 açık, 3 kapalı"></div>
+      <div class="legend"><span><i style="background:#2F4DB3"></i>Açık</span><span><i style="background:var(--gold)"></i>Kapandı</span><span><i style="background:var(--slot)"></i>Başlamadı</span></div>
+      <div class="news" style="margin-top:14px"><span class="src eu">Brüksel</span><span><b>2006 İlerleme Raporu:</b> yargı reformu olumlu, basın özgürlüğünde geri adım. Hükümete <b class="fxu">+2</b> İlerici, <b class="fxd">−1</b> Milliyetçi.</span></div>
+      <ul class="clean" style="margin-top:14px">
+        <li><span class="plus">+</span>Fasıl açan yasalar: yargı reformu, rekabet hukuku, çevre standartları</li>
+        <li><span class="plus">+</span>İlerici ve İşveren AB'yi sever; Milliyetçi mesafeli</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <p class="sh" style="margin-bottom:12px">Parti duruşu (pozisyon gibi seçilir)</p>
+      <div class="stance">
+        <div class="row"><h3>AB yanlısı</h3><p class="muted">Fasıl açan yasalardan çifte güvenilirlik. Milliyetçi seçmende tavan.</p></div>
+        <div class="row"><h3>AB gerçekçisi</h3><p class="muted">Seçici destek. Rapor olumsuz gelince hasar az.</p></div>
+        <div class="row"><h3>Egemenlikçi</h3><p class="muted">Brüksel eleştirisi oy getirir. İşveren grubunda zayıf.</p></div>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<section id="ittifak"><div class="wrap">
+  <header><h2>İttifak ve koalisyon: arkadaşlarla asıl eğlence</h2>
+  <p class="lead">Seçimden önce Türk usulü ittifak, seçimden sonra Avrupa usulü yazılı koalisyon sözleşmesi. Verilen sözler kayda geçer; bozulursa herkes görür.</p></header>
+  <div class="grid g3">
+    <div class="panel">
+      <p class="sh" style="margin-bottom:12px">İttifakta baraj ortak hesaplanır · baraj %7</p>
+      <div class="thr" id="thr"></div>
+      <p class="muted" style="margin-top:12px">Yeşil Gelecek tek başına barajın altında; Halkçı Birlik ile ittifakta ikisi birlikte geçer. Ortaklar birbirinin kale illerinde aday çıkarmayabilir.</p>
+    </div>
+    <div class="contract">
+      <h3>Koalisyon sözleşmesi</h3>
+      <div class="clause"><span class="emb" style="--pc:var(--p1)">HB</span><span>Maliye ve Dışişleri Bakanlığı</span></div>
+      <div class="clause"><span class="emb" style="--pc:var(--p3)">YG</span><span>Çevre ve Eğitim Bakanlığı</span></div>
+      <div class="clause"><span class="chip both">Ortak pozisyon</span><span>İklim: destekliyoruz</span></div>
+      <div class="clause"><span class="chip eu">AB</span><span>Yılda en az bir fasıl açan yasa</span></div>
+      <div class="sign"><button class="btn go" type="button">İmzala</button><button class="btn" type="button">Madde öner</button></div>
+      <p class="muted" style="margin-top:10px;font-size:14px">Mevcut başkanlık protokolleri bu sistemin içine katılır.</p>
+    </div>
+    <div class="panel">
+      <p class="sh" style="margin-bottom:12px">Kordon (Belçika / Almanya usulü)</p>
+      <div class="cordon"><span class="emb" style="--pc:var(--p1)">HB</span><span class="x">✕</span><span class="emb" style="--pc:var(--p5)">UH</span></div>
+      <p style="margin-top:10px">Halkçı Birlik: "Ulus Hareketi ile asla hükümet kurmayacağız."</p>
+      <p class="muted" style="margin-top:8px">İlan edildiği gruplarda güvenilirlik verir. Sonra bozulursa çok pahalıya patlar: çifte güvenilirlik cezası ve "sözünü yedi" manşeti.</p>
+      <ul class="clean" style="margin-top:12px">
+        <li><span class="plus">+</span>Gizli bilgi: özel anketler, gizli anlaşmalar, sızdırılan dosyalar</li>
+        <li><span class="minus">−</span>İttifakı bozmak herkese açık haber olur</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<section id="botlar"><div class="wrap">
+  <header><h2>Bot kişilikleri ve bot diplomasisi</h2>
+  <p class="lead">1–2 kişilik oyunlarda da masa canlı kalsın. Botlar ideolojik yakınlığa ve baraj riskine göre teklifleri kabul ya da reddeder, kendileri de teklif getirir.</p></header>
+  <div class="grid g3" id="bots"></div>
+</div></section>
+
+<section id="denge"><div class="wrap">
+  <header><h2>Kirli meta pahalılaşsın, iktidar yıpransın</h2>
+  <p class="lead">Vekil transferi ve gensoru kalıyor, ama oyunun temeli olmaktan çıkıyor. İktidar hem güç hem yük: krizin faturası onda, muhalefet krizden beslenir. Doğal iniş çıkışlar kimsenin kaçıp gitmesine izin vermez.</p></header>
+  <div class="panel">
+    <div class="cmp" id="cmp"></div>
+  </div>
+</div></section>
+
+<section id="atmosfer"><div class="wrap">
+  <header><h2>Atmosfer: Ankara kulisi ile Brüksel koridoru</h2>
+  <p class="lead">Simülasyon hissi detaylardan gelir: isimli muhabirler, kendi eğilimi olan anket şirketleri, parti aileleri ve gerçek ülkelerden esinlenen lobi şablonları.</p></header>
+  <div class="grid g3">
+    <div class="panel">
+      <p class="sh" style="margin-bottom:12px">Haber akışı</p>
+      <div style="display:grid;gap:10px" id="feed"></div>
+    </div>
+    <div class="panel">
+      <p class="sh" style="margin-bottom:12px">Anket şirketleri · Halkçı Birlik için</p>
+      <div style="display:grid;gap:12px" id="polls"></div>
+      <p class="muted" style="margin-top:12px;font-size:14px">Her şirketin bir eğilimi var; oyuncular hangisine güveneceğini öğrenir. Gerçek sonuç seçim gecesi.</p>
+    </div>
+    <div class="panel">
+      <p class="sh" style="margin-bottom:12px">Parti ailesi (parti kurulumunda, isteğe bağlı)</p>
+      <div style="display:flex;flex-wrap:wrap;gap:8px" id="fam"></div>
+      <p class="sh" style="margin:18px 0 10px">Lobi şablonları</p>
+      <div style="display:grid;gap:8px" id="presets"></div>
+    </div>
+  </div>
+</div></section>
+
+<section id="yol"><div class="wrap">
+  <header><h2>Uygulama sırası: her adım tek başına yayınlanabilir</h2>
+  <p class="lead">En büyük etkiyi veren ve tekdüzeliği doğrudan çözen adım önce gelir.</p></header>
+  <div class="road" id="road"></div>
+</div></section>
+
+<footer id="sorular"><div class="wrap">
+  <div class="panel">
+    <h2 style="margin-bottom:16px">Başlamadan önce karar verilecekler</h2>
+    <div class="grid g3">
+      <div class="q row"><b>Hassas konular</b><p class="muted">Laiklik, Kürt meselesi, göç gibi gerçek konular destede olduğu gibi mi, yoksa kurgusal ve yumuşatılmış hâlleriyle mi yer alsın?</p></div>
+      <div class="q row"><b>Dönem uzunluğu</b><p class="muted">Dönem 4 tura sabitlensin mi? 25 dakikalık oyun için 5 seçim × 4 tur öneriliyor.</p></div>
+      <div class="q row"><b>Başlangıç noktası</b><p class="muted">1. adımla (gündem + pozisyon + güvenilirlik + il profilleri) başlayalım mı?</p></div>
+    </div>
+  </div>
+</div></footer>
+
+<script>
+{
+const P={HB:{n:"Halkçı Birlik",c:"var(--p1)"},UH:{n:"Ulus Hareketi",c:"var(--p5)"},YG:{n:"Yeşil Gelecek",c:"var(--p3)"},RY:{n:"Refah Yolu",c:"var(--p4)"},LP:{n:"Liberal Parti",c:"var(--p2)"}};
+const G=[["isci","İşçi","#E8434F"],["isveren","İşveren","#2F6FE4"],["emekli","Emekli","#8E5BD8"],["genc","Genç","#FF6B3D"],["dindar","Dindar","#22A866"],["ilerici","İlerici","#19B5C9"],["ozerkci","Özerkçi","#F5B82E"],["milliyetci","Milliyetçi","#9B3B2F"]];
+const S={"+":"✓","0":"~","-":"✕"};
+const $=id=>document.getElementById(id);
+const emb=(k,s)=>`<span class="emb" style="--pc:${P[k].c}" title="${P[k].n}"${s?` data-s="${s}"`:""}>${k}</span>`;
+
+$("heroAgenda").innerHTML=[
+ ["Hayat pahalılığı","tr",{HB:"+",UH:"0",YG:"+",RY:"-",LP:"-"},[["Emekli",3],["İşçi",3],["Genç",2],["İşveren",1]]],
+ ["Enerji krizi","eu",{HB:"0",UH:"+",YG:"-",RY:"+",LP:"0"},[["İşveren",3],["İşçi",2],["İlerici",2],["Milliyetçi",1]]],
+ ["Deprem ve kentsel dönüşüm","tr",{HB:"+",UH:"+",YG:"+",RY:"0",LP:"-"},[["Emekli",2],["Dindar",2],["Özerkçi",3],["Genç",1]]]
+].map(([t,o,pos,h])=>`<div class="topic"><div><h4>${t}</h4><span class="chip ${o}" style="margin-top:4px">${o=="tr"?"Türkiye":"Avrupa"}</span></div><div class="pos">${Object.keys(pos).map(k=>emb(k,S[pos[k]])).join("")}</div><div class="heat">${h.map(([g,v])=>`<span class="h${v}">${g} ${"●".repeat(v)}</span>`).join("")}</div></div>`).join("");
+
+$("diag").innerHTML=[
+ ["İlk seçim tekdüze","Herkes aynı eylemleri yaptığı için ilk sonuçlar birbirine çok yakın çıkıyor."],
+ ["Miting makine gibi","Ordan oraya miting: zamanı, yeri ve mesajı fark etmiyor."],
+ ["Para tek kaynak","Para biriktir, vekil çal, gensoru at: en verimli yol hep aynı."],
+ ["Seçim dönemi yok","Seçime 1 tur kala ile 3 tur kala arasında his farkı yok."]
+].map(([h,p])=>`<div class="row"><h3>${h}</h3><p class="muted">${p}</p></div>`).join("");
+
+$("mechs").innerHTML=[
+ ["Miting","Bir mesaj taşır; pozisyonla uyumluysa güçlü. Kampanya döneminde tam etki."],
+ ["Yasalar","Bir gündem maddesine bağlı. Geçen yasa o maddede güvenilirlik ve konu sahipliği verir; bazıları AB faslı açar."],
+ ["Bakanlıklar","Bakanlığı tutan parti ilgili maddede övgüyü de suçu da alır (Maliye → ekonomi)."],
+ ["Afetler","Gündeme madde olarak girer; krizi yöneten bakanlık güvenilirlik kazanır ya da kaybeder."],
+ ["Kart mağazası","Kalıyor; kartların bir kısmı gündem, güvenilirlik ya da il profiliyle etkileşir."],
+ ["Vekil transferi","Kalıyor ama güvenilirlik cezası ve dönem başına sınır getiriyor."],
+ ["Gensoru","Para ile değil gerekçeyle açılıyor: düşük onay, aktif skandal ya da başarısız kriz."],
+ ["Protokoller","Başkanlık protokolleri ittifak ve koalisyon sözleşmesinin içine katılıyor."]
+].map(([b,t])=>`<div class="mech"><b>${b}</b><span class="muted">${t}</span></div>`).join("");
+
+const deck=[["Hayat pahalılığı","tr"],["Asgari ücret","tr"],["EYT ve emekli maaşı","tr"],["Deprem ve kentsel dönüşüm","tr"],["Sınav sistemi","tr"],["Yerel yönetimler","tr"],["İklim ve Yeşil Mutabakat","eu"],["Enerji krizi","eu"],["Konut krizi","eu"],["Çiftçi sübvansiyonları","eu"],["Emeklilik reformu grevleri","eu"],["Dijital mahremiyet","eu"],["Merkez bankası bağımsızlığı","eu"],["Hukukun üstünlüğü","eu"],["Göç ve sınır güvenliği","both"],["Yolsuzluk iddiaları","both"],["Popülizm","both"],["Güvenlik","both"]];
+const drawDeck=f=>{$("deck").innerHTML=deck.filter(d=>f=="all"||d[1]==f).map(([t,o])=>`<span class="chip ${o} pop">${t}</span>`).join("")};
+drawDeck("all");
+document.querySelectorAll("[data-f]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-f]").forEach(x=>x.setAttribute("aria-pressed",x==b));drawDeck(b.dataset.f)}));
+
+$("sens").innerHTML=[[2,95],[0,90],[3,60],[1,35],[6,25],[7,20]].map(([i,v])=>`<div style="display:grid;grid-template-columns:90px minmax(0,1fr);gap:10px;align-items:center;font-size:14px"><span>${G[i][1]}</span><div class="bar" style="--pc:${G[i][2]}"><i style="width:${v}%"></i></div></div>`).join("");
+
+$("cred").innerHTML=[["HB",78],["YG",71],["LP",64],["UH",52],["RY",38]].map(([k,v])=>`<div class="r">${emb(k)}<div class="bar" style="--pc:${P[k].c}"><i style="width:${v}%"></i></div><span class="num">${v}</span></div>`).join("");
+
+const provs=[
+ ["Büyükşehir","Metropol",[18,16,12,18,10,18,3,5],["Konut krizi","Hayat pahalılığı"],"LP"],
+ ["Sanayi kenti","Fabrika havzası",[34,18,12,12,12,4,2,6],["Asgari ücret","Enerji krizi"],"HB"],
+ ["Tarım ovası","Kırsal",[10,8,22,8,30,4,6,12],["Çiftçi sübvansiyonları","EYT"],"RY"],
+ ["Kıyı ve turizm","Liberal sahil",[12,20,18,14,6,22,2,6],["İklim","Göç"],"YG"],
+ ["Sınır ili","Özerk bölge",[10,6,10,14,14,6,32,8],["Yerel yönetimler","Güvenlik"],"UH"]
+];
+$("provs").innerHTML=provs.map(([n,t,m,top,k])=>`<div class="panel prov"><h3>${n}<span class="sh">${t}</span></h3><div class="mix">${m.map((v,i)=>`<i style="width:${v}%;background:${G[i][2]}" title="${G[i][1]} %${v}"></i>`).join("")}</div><p class="sh" style="margin-bottom:6px">Öncelikler</p><div style="display:flex;flex-wrap:wrap;gap:6px">${top.map(x=>`<span class="chip">${x}</span>`).join("")}</div><div style="display:flex;gap:8px;align-items:center;margin-top:12px">${emb(k)}<span class="muted" style="font-size:14px">${P[k].n} kalesi</span></div></div>`).join("");
+$("gleg").innerHTML=G.map(g=>`<span><i style="background:${g[2]}"></i>${g[1]}</span>`).join("");
+
+const ans=[
+ ["Faizi düşürüp üretimi destekleyeceğiz",{İşveren:2,İşçi:1,İlerici:-1}],
+ ["Merkez bankasını bağımsız bırakacağız",{İlerici:2,İşveren:1,Emekli:-1}],
+ ["Temel gıdada KDV'yi sıfırlayacağız",{Emekli:2,İşçi:2,İşveren:-1}]
+];
+$("ans").innerHTML=ans.map(([t],i)=>`<button class="btn" type="button" data-a="${i}" aria-pressed="false">${t}</button>`).join("");
+$("ans").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;
+ document.querySelectorAll("[data-a]").forEach(x=>x.setAttribute("aria-pressed",x==b));
+ const fx=ans[b.dataset.a][1];
+ $("fx").innerHTML=Object.entries(fx).map(([g,v])=>`<span class="chip pop ${v>0?"fxu":"fxd"}">${g} ${v>0?"+":"−"}${Math.abs(v)}</span>`).join("")});
+
+$("wind").innerHTML=[["YG",[22,24,27,31],"rüzgâr arkada"],["HB",[30,29,29,28],"durgun"],["RY",[24,22,19,17],"rüzgâr önde"]].map(([k,a,w])=>`<div class="wind">${emb(k)}<span style="font:800 18px 'Baloo 2';width:44px">%${a[3]}</span><span class="muted" style="font-size:14px;flex:1">${a.join(" → ")}</span><span class="chip ${a[3]>a[0]?"fxu":a[3]<a[0]?"fxd":""}">${w}</span></div>`).join("");
+
+$("chap").innerHTML=Array.from({length:35},(_,i)=>`<i class="${i<3?"cl":i<12?"op":""}"></i>`).join("");
+
+$("thr").innerHTML=[["Yeşil Gelecek",5,"YG"],["Halkçı Birlik",24,"HB"],["İttifak toplamı",29,null],["Liberal Parti",6,"LP"]].map(([n,v,k])=>`<div class="r"><span style="font-size:14px">${n}</span><div class="bar" style="--pc:${k?P[k].c:"var(--ink)"}"><i style="width:${v*2.5}%"></i><span class="line" style="left:${7*2.5}%"></span></div><span style="font:800 18px 'Baloo 2';color:${v<7?"var(--red)":"inherit"}">%${v}</span></div>`).join("");
+
+$("bots").innerHTML=[
+ ["İ","İdeolog","var(--p5)","Pozisyonundan nadiren döner, güvenilirliği yüksek. Uzak ideolojiyle ittifak kurmaz, kordon ilan etmeyi sever."],
+ ["F","Fırsatçı","var(--p4)","Rüzgâr nereye eserse oraya döner. Vekil transferine ve ittifak değiştirmeye açık; güvenilirliği düşük."],
+ ["P","Popülist","var(--p1)","Gündemin en sıcak maddesine saldırır, miting ve TV tartışmasında güçlü. Hükümette zorlanır."]
+].map(([i,n,c,t])=>`<div class="panel bot"><header><span class="emb" style="--pc:${c}">${i}</span><h3>${n}</h3></header><p class="muted">${t}</p></div>`).join("");
+
+$("cmp").innerHTML=`<div class="h old">Bugün</div><div class="h new">Yeni</div>`+[
+ ["Vekil transferi yalnızca paraya bakıyor","Güvenilirlik cezası, dönem başına bir transfer, etkilenen illerde ara seçim ihtimali"],
+ ["Gensoru parayla açılabiliyor","Gerekçe gerekiyor: düşük onay, aktif skandal ya da başarısız kriz"],
+ ["Para tek gerçek kaynak","Para + siyasi sermaye (zafer, sözünü tutmak, iyi kriz yönetimi ile kazanılır)"],
+ ["İktidar sadece avantaj","İktidar yıpranması: krizin suçu hükümette, her dönem onay biraz aşınır"],
+ ["Lider kaçıp gidebiliyor","Dengeleyici: geride kalana medya ilgisi, öndekine daha sert inceleme"]
+].map(([a,b])=>`<div class="old">${a}</div><div class="new">${b}</div>`).join("");
+
+$("feed").innerHTML=[
+ ["tr","Ankara kulisi","Selin Arıkan: \"Koalisyonda Maliye krizi: iki ortak masadan kalkmak üzere.\""],
+ ["eu","Brüksel","Komisyon sözcüsü: \"Hukukun üstünlüğü faslında ilerleme bekliyoruz.\""],
+ ["tr","Son dakika","Tarım ovasında traktör konvoyu: çiftçiler mazot desteği istiyor."],
+ ["","Anket","Yeşil Gelecek üç turdur yükselişte. Kıyı illerinde ilk sırada."]
+].map(([c,s,t])=>`<div class="news"><span class="src ${c}">${s}</span><span>${t}</span></div>`).join("");
+
+$("polls").innerHTML=[["Kent Araştırma","partizan · HB'ye yakın",31],["Avrobarometre","tarafsız",28],["Anadolu Kamuoyu","partizan · UH'ye yakın",24]].map(([n,b,v])=>`<div class="poll"><b>${n}</b><span style="font:800 20px 'Baloo 2'">%${v}</span><small>${b}</small><div class="bar" style="--pc:var(--p1);grid-column:1/-1"><i style="width:${v*2.5}%"></i></div></div>`).join("");
+
+$("fam").innerHTML=["Muhafazakâr Halk","Sosyal Demokrat","Liberal","Yeşiller","Milliyetçi / Egemenlikçi","Bölgeselci"].map(f=>`<span class="chip">${f}</span>`).join("");
+$("presets").innerHTML=[["Türkiye 2018","Başkanlık · ittifak · %7 baraj"],["Almanya","Parlamenter · %5 baraj · koalisyon sözleşmesi"],["Fransa","Yarı başkanlık · iki turlu seçim"],["Hollanda","Barajsız · çok parçalı meclis"]].map(([n,t])=>`<div class="row" style="padding:9px 12px"><b>${n}</b> <span class="muted" style="font-size:14px">· ${t}</span></div>`).join("");
+
+$("road").innerHTML=[
+ ["Gündem, pozisyon, güvenilirlik, il profilleri","En büyük etki: tekdüze seçim sonuçlarını doğrudan çözer.",["Gündem destesi (TR + AB)","Pozisyon panosu","Güvenilirlik çarpanı","İl profilleri","Kale bölgesi"]],
+ ["Dönem ritmi","Meclis ve kampanya ayrımı; miting yeniden yapımı.",["Kampanya turu","Slogan / beyanname","TV tartışması","Rüzgâr"]],
+ ["İttifak ve koalisyon","Diplomasi ekseni; protokoller buraya katılır.",["Ortak baraj","Koalisyon sözleşmesi","Kordon","Bot diplomasisi","Bot kişilikleri"]],
+ ["Denge","Kirli metanın pahalanması.",["Transfer cezası","Gerekçeli gensoru","Siyasi sermaye","İktidar yıpranması"]],
+ ["Atmosfer ve AB yolu","Simülasyon hissi.",["Haber akışı","Anket şirketleri","İl adayları","AB fasılları","Parti aileleri","Lobi şablonları"]]
+].map(([h,p,c],i)=>`<div class="step"><span class="n">${i+1}</span><div class="panel"><h3>${h}</h3><p class="muted" style="margin-top:4px">${p}</p><div class="chips">${c.map(x=>`<span class="chip">${x}</span>`).join("")}</div></div></div>`).join("");
+}
+</script>
+</body>
+</html>
