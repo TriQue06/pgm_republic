@@ -47,6 +47,11 @@ signal card_drawn(peer_id: int, card_type: String)
 signal card_played(peer_id: int, card_type: String)
 ## Seçimsiz bir tur bitti.
 signal round_advanced
+## TUR AŞAMASI (yalnız host, eşzamanlı): tur başı, hamleler, meclis, tur sonu.
+## Yeni tur kuralları buraya bağlanır; seçim için election_completed durur.
+signal round_stage_changed(stage: String, round_number: int)
+## Yasama / kampanya dönemi değişti (her cihazda, durum uygulandıktan sonra).
+signal period_changed(period: String)
 ## Seçim yapıldı (last_vote_shares / last_seats / last_province_results güncel).
 signal election_completed
 ## Milletvekili dağılımı seçim DIŞI bir sebeple değişti (vekil çalma, ayrılan oyuncu).
@@ -246,6 +251,18 @@ var _turn_deadline_ms: int = 0
 ## Son durumla gelen kalan süre (oylama gibi engellerde sayaç bunda durur).
 var _turn_time_synced: float = GameRules.TURN_TIMEOUT
 var _round_end_pending: bool = false
+
+const STAGE_ROUND_START := "round_start"
+const STAGE_MOVES := "moves"
+const STAGE_PARLIAMENT := "parliament"
+const STAGE_ROUND_END := "round_end"
+var round_stage := STAGE_MOVES
+## Tur sonu MECLİS aşamasında sırayla oylanacak yasalar: [{"peer", "law"}].
+var parliament_queue: Array = []
+## HAMLE VE KARAR GEÇMİŞİ: [{"round", "kind", "peer", ...}]. Yalnız host'ta ve
+## kayıtta durur; anonim kartlar göründüğü için ağa GÖNDERİLMEZ.
+var action_history: Array = []
+var _seen_period := ""
 ## SEÇİM GECESİ BEKLEMESİ (0.0.389): seçim gecesi yayını herkesin ekranında
 ## oynarken tur DURUR (sayaç akmaz, botlar hamle / yasa / önerge yapmaz).
 ## Eskiden yalnız meclis sisteminde "hükümet kuruluyor" aşaması turu
@@ -841,6 +858,7 @@ func _apply_buy(peer_id: int, card_type: String) -> void:
 		inventories[peer_id] = []
 	(inventories[peer_id] as Array).append(card_type)
 	stat_add(peer_id, "bought")
+	record_action("buy", peer_id, {"card": card_type})
 	_push_state({"type": "buy", "peer_id": peer_id, "card": card_type,
 		"message": (L.t("%s pazardan bir paket aldı.") if CardPresets.PACKS.has(card_type) else L.t("%s pazardan bir kart aldı.")) % _party_name(peer_id)})
 
@@ -880,6 +898,7 @@ func _apply_open_pack(peer_id: int, hand_index: int) -> void:
 	var draws: Array = []
 	var messages: PackedStringArray = []
 	_open_pack(peer_id, pack_id, draws, messages, true)
+	record_action("open_pack", peer_id, {"pack": pack_id})
 	var event := {"type": "pack_open", "peer_id": peer_id, "card": pack_id, "draws": draws}
 	_push_state(event)
 
@@ -1326,6 +1345,7 @@ func _apply_constitution_proposal(peer_id: int, payload: Dictionary) -> void:
 	if not GovernmentManager.submit_constitution(peer_id, payload):
 		return
 	constitution_rounds[party_of(peer_id)] = round_number
+	record_action("constitution", peer_id, {"payload": payload.duplicate()})
 	_push_state({"type": "law", "peer_id": peer_id, "law": "anayasa"})
 
 @rpc("any_peer", "reliable")
@@ -1579,6 +1599,7 @@ func _apply_cabinet_decision(peer_id: int, index: int, kind: String, push: bool 
 			files[index]["decision"] = "reject"
 		_:
 			return
+	record_action("cabinet", peer_id, {"index": index, "decision": kind})
 	if push and not _cabinet_advance():
 		_push_state({"type": "cabinet"})
 
@@ -1950,6 +1971,7 @@ func _apply_aid_move(peer_id: int, party_m: float, state_m: float) -> void:
 		economy["treasury"] = before - state_m
 	var pid := party_of(peer_id)
 	stat_add(peer_id, "aid", total)
+	record_action("aid", peer_id, {"party": party_m, "state": state_m})
 	var aid_map: Dictionary = active.get("aid", {})
 	var prev := float(aid_map.get(pid, 0.0))
 	aid_map[pid] = prev + total
@@ -2138,6 +2160,7 @@ func _apply_early_election_move(peer_id: int) -> void:
 	_note_main_action(peer_id)
 	funds[peer_id] = funds_of(peer_id) - GameRules.EARLY_ELECTION_FUNDS_COST
 	early_requests[party_of(peer_id)] = round_number
+	record_action("early_election", peer_id)
 	_push_state({"type": "early_election", "peer_id": peer_id,
 		"message": L.t("%s erken seçim önergesi verdi: meclis oylaması başladı.") % _party_name(peer_id)})
 	GovernmentManager.submit_early_election(peer_id)
@@ -2160,7 +2183,8 @@ func populism_active(pid: int) -> bool:
 ## state: devlet payı; 0.0.238'den beri miting hep parti kasasından (yalnız
 ## 0 geçerli); -1 = ödenebilir mi.
 func can_miting(peer_id: int, province_id: String = "", state: float = -1.0, tier: int = DEFAULT_MITING_TIER, smear_target: int = -1) -> bool:
-	if not can_choose_main_action(peer_id) or not valid_tier(tier):
+	if not can_choose_main_action(peer_id) or not valid_tier(tier) \
+			or not TurnPhases.is_allowed(TurnPhases.MITING, round_number):
 		return false
 	if smear_target != -1 and (province_id == "" or not can_smear(peer_id, smear_target, province_id)):
 		return false
@@ -2268,6 +2292,8 @@ func has_organization_anywhere(peer_id: int) -> bool:
 func can_build_organization(peer_id: int, province_id: String) -> bool:
 	if PartyManager.is_independent(peer_id) or is_party_member(peer_id):
 		return false  # bağımsızın teşkilatı olmaz; üye teşkilat kuramaz
+	if not TurnPhases.is_allowed(TurnPhases.ORGANIZATION, round_number):
+		return false
 	return can_choose_main_action(peer_id) and funds_of(peer_id) >= org_cost_for(peer_id, province_id) \
 		and has_province(province_id) and organization_level(province_id, peer_id) < GameRules.ORG_MAX_LEVEL
 
@@ -2307,7 +2333,8 @@ func can_play_card(peer_id: int, card_type: String, target_peer_id: int = -1, ta
 	var other_party := target_peer_id != -1 and party_ids().has(party_of(target_peer_id)) \
 		and not PartyManager.same_party(target_peer_id, peer_id)
 	if card_type == CardPresets.EPIC_ORGANIZATION:
-		return has_province(target_province) and organization_level(target_province, peer_id) == GameRules.ORG_MAX_LEVEL
+		return TurnPhases.is_allowed(TurnPhases.ORGANIZATION, round_number) \
+			and has_province(target_province) and organization_level(target_province, peer_id) == GameRules.ORG_MAX_LEVEL
 	if card_type == CardPresets.REPUTATION_CARD_TYPE:
 		return other_party
 	if card_type == CardPresets.REBELLION_CARD_TYPE:
@@ -2320,7 +2347,7 @@ func can_play_card(peer_id: int, card_type: String, target_peer_id: int = -1, ta
 			return false
 		if card_type == CardPresets.MITING_CARD_TYPE:
 			# Miting kartı da teşkilat ister.
-			return organization_level(target_province, peer_id) > 0
+			return TurnPhases.is_allowed(TurnPhases.MITING, round_number) and organization_level(target_province, peer_id) > 0
 		return true
 	if card_type == CardPresets.INVEST_CARD_TYPE or CardPresets.is_censure_card(card_type):
 		return false  # artık hamle (bkz. invest / censure)
@@ -2741,6 +2768,9 @@ func init_game() -> void:
 	turn_order = MultiplayerManager.players.keys().duplicate()
 	turn_order.shuffle()
 	current_turn_index = 0
+	round_stage = STAGE_ROUND_START
+	parliament_queue = []
+	action_history = []
 	_grant_turn_income()
 	law_rounds = {}
 	tax_rounds = {}
@@ -2820,6 +2850,8 @@ func init_game() -> void:
 	MultiplayerManager._set_seat_method(MultiplayerManager.seat_method)
 	if not _is_local_only():
 		MultiplayerManager._sync_seat_method.rpc(MultiplayerManager.seat_method)
+	round_stage_changed.emit(round_stage, round_number)
+	_set_round_stage(STAGE_MOVES)
 	_push_state({"type": "full"}, true)
 
 ## SİYASETÇİ PROFİLİ (bkz. PoliticianPresets): iş insanı ek para, belediye
@@ -2885,6 +2917,10 @@ func abandon_game() -> void:
 	final_ranking = []
 	game_end_reason = ""
 	_round_end_pending = false
+	_income_deferred = false
+	round_stage = STAGE_MOVES
+	parliament_queue = []
+	action_history = []
 
 # --- Oyuncu eylemleri -------------------------------------------------------
 
@@ -3027,6 +3063,7 @@ func _apply_play(peer_id: int, hand_index: int, target_peer_id: int = -1, target
 	if not can_play_card(peer_id, card_type, target_peer_id, target_province):
 		return
 	_note_main_action(peer_id)
+	record_action("card", peer_id, {"card": card_type, "target": target_peer_id, "province": target_province})
 	var anonymous := is_anonymous_card(card_type)
 	if not anonymous:
 		card_played.emit(peer_id, card_type)
@@ -3058,6 +3095,7 @@ func _apply_play(peer_id: int, hand_index: int, target_peer_id: int = -1, target
 func _apply_pass(peer_id: int, voluntary: bool = true) -> void:
 	if is_turn_blocked() or peer_id != current_turn_peer_id():
 		return
+	record_action("pass", peer_id, {"voluntary": voluntary})
 	var wrapped := _advance_turn()
 	_push_state({"type": "passed", "peer_id": peer_id})
 	_finish_round_if_needed(wrapped)
@@ -3077,6 +3115,7 @@ func _apply_law(peer_id: int, law_type: String) -> void:
 	_note_main_action(peer_id)
 	if not GovernmentManager.submit_law(peer_id, law_type):
 		return
+	record_action("law", peer_id, {"law": law_type})
 	# 0.0.300: yasa sekmesi kapanmaz; her yasa türü (grup, vergi, anayasa,
 	# erken seçim) turda birer kez sunulur.
 	funds[peer_id] = funds_of(peer_id) - law_funds_cost(peer_id, law_type)
@@ -3096,6 +3135,7 @@ func _apply_organization(peer_id: int, province_id: String) -> void:
 	funds[peer_id] = funds_of(peer_id) - org_cost_for(peer_id, province_id)
 	var level := organization_level(province_id, peer_id) + 1
 	_set_organization_level(peer_id, province_id, level)
+	record_action(TurnPhases.ORGANIZATION, peer_id, {"province": province_id, "level": level})
 	_push_state({"type": "organization", "peer_id": peer_id, "province": province_id, "fx": {"level": level},
 		"message": L.t("%s, %s teşkilatını %d. seviyeye çıkardı.") % [_actor_name(peer_id), _province_name(province_id), level]})
 
@@ -3116,6 +3156,7 @@ func _apply_invest_move(peer_id: int, province_id: String, state: float = 1.0, t
 	if not can_invest(peer_id, province_id, state, tier):
 		return
 	var amount := invest_tier_cost(tier)
+	record_action("invest", peer_id, {"province": province_id, "tier": tier, "state_share": state})
 	_note_main_action(peer_id)
 	_flow_for(peer_id)
 	var split := Economy.split_cost(amount, state)
@@ -3134,6 +3175,7 @@ func _apply_censure_move(peer_id: int) -> void:
 	if not can_censure(peer_id):
 		return
 	stat_add(peer_id, "censures")
+	record_action("censure", peer_id)
 	_note_main_action(peer_id)
 	_parl_close(peer_id, "censure")
 	funds[peer_id] = funds_of(peer_id) - GameRules.CENSURE_FUNDS_COST
@@ -3151,6 +3193,7 @@ func _apply_miting_move(peer_id: int, province_id: String, state: float = 0.0, f
 	# Arayüz hedef seçimini zorunlu tutar; eksik gelirse (eski istemci, test)
 	# kalan yerler partinin en uygun gruplarıyla dolar: her miting hedeflidir.
 	focus = _complete_focus(peer_id, province_id, focus)
+	record_action(TurnPhases.MITING, peer_id, {"province": province_id, "tier": tier, "focus": focus.duplicate()})
 	_note_main_action(peer_id)
 	_flow_for(peer_id)
 	var total := miting_tier_cost(tier)
@@ -4481,10 +4524,25 @@ func _advance_turn() -> bool:
 var _income_deferred := false
 
 func _begin_round_turn() -> void:
-	if not _income_deferred:
+	_set_round_stage(STAGE_ROUND_START)
+	if _income_deferred:
+		_income_deferred = false
+		_grant_turn_income()
+	_set_round_stage(STAGE_MOVES)
+
+func _set_round_stage(stage: String) -> void:
+	if round_stage == stage:
 		return
-	_income_deferred = false
-	_grant_turn_income()
+	round_stage = stage
+	round_stage_changed.emit(stage, round_number)
+
+## Yapılan hamle / verilen karar geçmişe yazılır (yalnız host).
+func record_action(kind: String, peer_id: int, data: Dictionary = {}) -> void:
+	if not _is_authority():
+		return
+	var entry := {"round": round_number, "kind": kind, "peer": peer_id}
+	entry.merge(data, true)
+	action_history.append(entry)
 
 ## SIRALAMA (0.0.188): her seçimden sonra oynama sırası partilerin SON OY
 ## ORANINA göre (büyükten küçüğe) dizilir; iki kişilik partide genel başkan ve
@@ -4577,7 +4635,36 @@ func _finish_round_if_needed(wrapped: bool) -> void:
 		# Örn. turun son hamlesi gensoru ya da yasaydı: oylama bitince tur kapanacak.
 		_round_end_pending = true
 		return
+	_close_round()
+
+## TURUN KAPANIŞI: herkes oynadı. Yasama turunda ortak MECLİS aşaması açılır ve
+## sıradaki yasalar tek tek oylanır; oylama sürerken tur sonu bekler ve
+## on_block_state_changed buraya döner. Sıra bitince tur sonu işlenir.
+func _close_round() -> void:
+	if has_parliament_stage():
+		_set_round_stage(STAGE_PARLIAMENT)
+		_round_end_pending = true
+		while not parliament_queue.is_empty():
+			var item: Dictionary = parliament_queue.pop_front()
+			var peer_id := int(item["peer"])
+			if not turn_order.has(peer_id) or not has_seats(peer_id):
+				continue
+			if GovernmentManager.submit_law(peer_id, String(item["law"])) and is_turn_blocked():
+				return
 	_finish_round()
+
+## Bu turun sonunda ortak meclis aşaması var mı (yasama turu ve kurulu meclis)?
+func has_parliament_stage() -> bool:
+	return not last_seats.is_empty() and TurnPhases.period(round_number) == TurnPhases.LEGISLATIVE
+
+## Yasayı bu turun ortak meclis aşamasına bırakır (host). Şimdilik arayüz
+## kullanmaz: mevcut yasalar sunulduğu anda oylanmaya devam eder.
+func queue_parliament_vote(peer_id: int, law_type: String) -> bool:
+	if not _is_authority() or not has_parliament_stage() or not has_seats(peer_id) \
+			or not round_stage in [STAGE_ROUND_START, STAGE_MOVES] or not CardPresets.is_law_card(law_type):
+		return false
+	parliament_queue.append({"peer": peer_id, "law": law_type})
+	return true
 
 ## Bu turdan (dahil) oyun sonuna kadar kalan seçim sayısı (mevcut takvimle).
 func remaining_elections() -> int:
@@ -4726,6 +4813,8 @@ func record_axis_positions(step: int = -1) -> void:
 
 func _finish_round() -> void:
 	_round_end_pending = false
+	_set_round_stage(STAGE_ROUND_END)
+	parliament_queue = []
 	_release_secret_news()
 	# Makam puanları yeni turun BAŞINDA, seçim yoksa yazılır (0.0.374, bkz.
 	# GovernmentManager.award_round_scores).
@@ -4866,6 +4955,7 @@ func _hold_election(finished_round: int, early: bool) -> void:
 	# Anketler seçimle sıfırlanır: yeni anket yaptırılana kadar boş.
 	polls = {}
 	last_election_was_early = early
+	record_action("election", -1, {"round": finished_round, "early": early, "seats": last_seats.duplicate()})
 	_order_turns_by_votes()
 	_begin_round_turn()
 	# Seçim sonrası herkese para ve ORTA SEVİYE PAKET (0.0.357; eskiden tek
@@ -5006,7 +5096,7 @@ func on_block_state_changed(after_vote: bool = false) -> void:
 	else:
 		_turn_time_left = GameRules.TURN_TIMEOUT
 	if _round_end_pending:
-		_finish_round()
+		_close_round()
 	else:
 		_push_state({"type": "timer"})
 	# Yasa/gensoru son parayla verildiyse oylama bitince sıra devreder.
@@ -5542,6 +5632,11 @@ func _emit_post_event(event: Dictionary) -> void:
 		turn_order_updated.emit()
 	turn_changed.emit(current_turn_peer_id())
 	opinion_changed.emit()
+	var period := TurnPhases.period(round_number)
+	if period != _seen_period:
+		_seen_period = period
+		if type != "full":
+			period_changed.emit(period)
 	match type:
 		"round", "runoff":
 			round_advanced.emit()

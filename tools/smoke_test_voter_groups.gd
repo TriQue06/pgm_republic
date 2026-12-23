@@ -216,6 +216,7 @@ func _initialize() -> void:
 	var rival_before: Dictionary = pm.parties[2]["groups"].duplicate()
 	var far_before: float = cm.voter_total(1, game_map.ids[5])
 	# 0.0.269: miting için teşkilat şart.
+	cm.round_number = 4  # miting yalnız kampanya turlarında
 	check("teskilatsiz ilde miting yapilamaz", not cm.can_miting(1, game_map.ids[4]) and cm.organization_level(game_map.ids[4], 1) == 0)
 	var g0 := float(cm.miting_group_gains(1, game_map.ids[4])[0]["gain"])
 	cm.organizations[game_map.ids[4]] = {1: 1}
@@ -351,8 +352,8 @@ func _initialize() -> void:
 	new_game({1: groups(["isveren", "dindar"]), 2: groups(["isci", "ilerici"]), 3: groups(["genc", "milliyetci"])})
 	cm.last_seats = {1: 150, 2: 200, 3: 150}
 	cm.election_seats = cm.last_seats.duplicate()
-	cm.round_number = 5
-	cm.last_election_round = 4
+	cm.round_number = 6
+	cm.last_election_round = 5
 	cm.current_turn_index = 0
 	check("anayasa 2/3 = 334", gm.constitution_threshold_seats() == 334 and not gm.has_method("referendum_threshold_seats"))
 	var change := {"threshold": 5.0, "interval": 3, "seat_method": "wta", "national_seats": 100}
@@ -367,7 +368,7 @@ func _initialize() -> void:
 	cm._apply_constitution_proposal(1, change)
 	gm._apply_vote(2, gm.VOTE_YES)
 	gm._apply_vote(3, gm.VOTE_YES)
-	check("2/3 EVET: hemen yururluge girer", is_equal_approx(mm.election_threshold, 5.0) and mm.election_interval == 3
+	check("2/3 EVET: hemen yururluge girer", is_equal_approx(mm.election_threshold, 5.0) and is_equal_approx(mm.election_interval, 2.5)
 		and mm.seat_method == "wta" and ElectionModel.seat_method == "wta" and int(mm.world_settings["national_seats"]) == 100, gm.last_resolution_reason)
 	mm.election_threshold = 0.0
 	mm.reset_seat_method()
@@ -405,8 +406,8 @@ func _initialize() -> void:
 	cm.last_seats = {1: 200, 2: 150, 3: 150}
 	cm.election_seats = cm.last_seats.duplicate()
 	cm.national_list = {1: 80, 2: 60, 3: 60}
-	cm.last_election_round = 4
-	cm.round_number = 5
+	cm.last_election_round = 5
+	cm.round_number = 6
 	cm._apply_card_effect(2, "isyan", 1)
 	cm._apply_card_effect(2, "isyan", 1)
 	cm.turmoil[1] = 99.0
@@ -416,9 +417,9 @@ func _initialize() -> void:
 	gm.government = {"pm": 3}  # hükümet var: tur sonunda erken seçim olmasın
 	gm.main_gov_peer_id = 3
 	gm._set_phase(gm.Phase.GOVERNING)
-	GameRules.configure(2, 8)
+	GameRules.configure(2.5, 8)
 	GameRules.set_election_anchor(0)
-	cm.round_number = 5  # seçim turu değil
+	cm.round_number = 6  # seçim turu değil
 	cm._finish_round()
 	check("cok karisiklik partiyi bolmez, yeni parti dogmaz", cm.turn_order.size() == turn_size and pm.parties.size() == party_count 		and int(cm.last_seats[1]) == 200, "%d sira, %d parti, %d mv" % [cm.turn_order.size(), pm.parties.size(), int(cm.last_seats[1])])
 

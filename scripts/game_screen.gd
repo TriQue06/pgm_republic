@@ -147,13 +147,11 @@ const PLAY_POP_DURATION := 0.18   # ortada küçülüp "puf" kaybolma
 ## Kartı sürükleyip bırakınca atmaya yarayan çöp kutusu.
 ## Anayasa paketi: oyuncunun seçtiği baraj ve seçim aralığı.
 var _constitution_threshold: float = 0.0
-var _constitution_interval: float = GameRules.DEFAULT_ELECTION_INTERVAL
 var _constitution_threshold_label: Label
 var _constitution_province_seats := 0
 var _constitution_national_seats := 0
 var _constitution_province_label: Label
 var _constitution_national_label: Label
-var _constitution_interval_label: Label
 var _constitution_button: Button
 var _constitution_method: String = "dhondt"
 var _constitution_method_label: Label
@@ -902,6 +900,10 @@ var _band_turn_time: Label
 var _band_period: Label
 var _band_half: Control
 var _band_sub: HBoxContainer
+## Dönem göstergesi: "Tur 3/5" ve altında yasama / kampanya dönemi.
+var _band_term: VBoxContainer
+var _band_term_turn: Label
+var _band_term_period: Label
 var _band_crisis: PanelContainer
 var _band_crisis_title: RichTextLabel
 var _band_crisis_text: Label
@@ -938,6 +940,19 @@ func _place_date_chip(_map_rect: Rect2) -> void:
 		_band_sub.add_theme_constant_override("separation", 4)
 		_band_sub.mouse_filter = Control.MOUSE_FILTER_PASS
 		add_child(_band_sub)
+		_band_term = VBoxContainer.new()
+		_band_term.add_theme_constant_override("separation", -5)
+		_band_term.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_band_term_turn = Label.new()
+		_band_term_turn.add_theme_font_override("font", UiTheme.mono(true))
+		_band_term_turn.add_theme_font_size_override("font_size", 15)
+		_band_term_period = Label.new()
+		_band_term_period.add_theme_font_override("font", UiTheme.body_black())
+		_band_term_period.add_theme_font_size_override("font_size", 13)
+		for label in [_band_term_turn, _band_term_period]:
+			label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_band_term.add_child(label)
+		add_child(_band_term)
 		_date_label = Label.new()
 		_date_label.add_theme_font_override("font", UiTheme.mono_regular())
 		_date_label.add_theme_font_size_override("font_size", UiTheme.fs(16))
@@ -1059,7 +1074,14 @@ func _refresh_band_date() -> void:
 	_band_period.reset_size()
 	_band_half.position = _band_period.position + Vector2(_band_period.size.x + 8.0, (_band_period.size.y - 11.0) * 0.5 + 1.0)
 	_band_half.queue_redraw()
-	var sub_key := "%s|%s|%s|%s" % [parts, next_election, TranslationServer.get_locale(), UiTheme.DARK]
+	var period := TurnPhases.period(CardManager.round_number)
+	_band_term_turn.text = L.t("Tur %d/%d") % [TurnPhases.turn_in_term(CardManager.round_number), TurnPhases.turns_per_term()]
+	_band_term_turn.add_theme_color_override("font_color", UiTheme.INK)
+	_band_term_period.text = TurnPhases.title(period)
+	_band_term_period.add_theme_color_override("font_color", UiTheme.BLUE if period == TurnPhases.LEGISLATIVE else UiTheme.RED)
+	_band_term.reset_size()
+	_band_term.position = Vector2(_band_half.position.x + 40.0, _band_period.position.y + 1.0)
+	var sub_key := "%s|%s|%s|%s|%s" % [parts, next_election, CardManager.round_number, TranslationServer.get_locale(), UiTheme.DARK]
 	if _band_sub.get_meta("key", "") == sub_key:
 		return
 	_band_sub.set_meta("key", sub_key)
@@ -1068,7 +1090,8 @@ func _refresh_band_date() -> void:
 		child.queue_free()
 	var next_text := "—"
 	if next_election != -1:
-		next_text = "%d · %d" % [GameRules.year_of_round(next_election), GameRules.half_of_round(next_election) + 1]
+		next_text = "%d · %d  ·  %s" % [GameRules.year_of_round(next_election), GameRules.half_of_round(next_election) + 1,
+			_election_countdown(next_election)]
 	for item in [["shield", "%%%s" % _format_threshold(MultiplayerManager.election_threshold), parts[0]],
 			["ballot", next_text, _next_election_text(next_election, false)]]:
 		var icon := UiIcons.rect(String(item[0]), 15.0, UiTheme.TEXT_MUTED)
@@ -1085,6 +1108,15 @@ func _refresh_band_date() -> void:
 		gap.custom_minimum_size.x = 6
 		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_band_sub.add_child(gap)
+
+## Seçime kalan tur (bu tur sayılmaz).
+func _election_countdown(next_election: int) -> String:
+	if CardManager.nominations_reopened or not CardManager.finalists.is_empty():
+		return L.t("Başkanlık sandığı bu turun sonunda")
+	var left := next_election - CardManager.round_number
+	if left <= 0:
+		return L.t("Seçim bu turun sonunda")
+	return L.t("Seçime 1 tur") if left == 1 else L.t("Seçime %d tur") % left
 
 ## KRİZ (kırmızı) ya da sadece GÜNDEM (altın) bantta; ikisi de yoksa gizli.
 ## SİYASİ KRİZ KUTUSU (0.0.259): kırmızı çerçeve, solda krizin seçmen grubu
@@ -2094,7 +2126,7 @@ func _format_threshold(value: float) -> String:
 
 ## Anayasa paketi meclise sunulur (2/3 gerekir).
 func _on_constitution_pressed() -> void:
-	CardManager.propose_constitution({"threshold": _constitution_threshold, "interval": _constitution_interval,
+	CardManager.propose_constitution({"threshold": _constitution_threshold,
 		"seat_method": _constitution_method, "province_seats": _constitution_province_seats,
 		"national_seats": _constitution_national_seats})
 	_close_law_page()
@@ -3269,6 +3301,9 @@ func _maybe_autosave() -> void:
 
 ## Oynanamayan bir karta tıklanınca neden oynanamadığı.
 func _unplayable_reason(card_type: String) -> String:
+	if card_type == CardPresets.EPIC_ORGANIZATION:
+		var lock := TurnPhases.lock_reason(TurnPhases.ORGANIZATION, CardManager.round_number)
+		return lock if lock != "" else L.t("Destansı Teşkilat için bu ilde 2. seviye teşkilatın olmalı.")
 	if card_type == CardPresets.PROPAGANDA_CARD_TYPE:
 		return L.t("Karalama kartını bir ile sürükle ya da karta dokunup ili seç.")
 	if CardPresets.is_law_card(card_type):
@@ -3420,10 +3455,7 @@ func _on_province_clicked(province_id: String) -> void:
 	if _pending_org:
 		if not CardManager.can_build_organization(me, province_id):
 			_cancel_targeting()
-			if CardManager.organization_level(province_id, me) >= GameRules.ORG_MAX_LEVEL:
-				_show_toast(L.t("Bu ildeki teşkilatın zaten en üst seviyede."))
-			else:
-				_show_toast(_action_block_reason(CardManager.org_cost_for(multiplayer.get_unique_id())))
+			_show_toast(MoveRules.block_reason(TurnPhases.ORGANIZATION, me, {"province": province_id}))
 			return
 		# Kuruldu: harita teşkilat katmanında kalır (geri dönmez).
 		_pending_org = false
@@ -3450,7 +3482,7 @@ func _on_province_clicked(province_id: String) -> void:
 			_ask_propaganda_target(hand_index, province_id)
 		else:
 			if not CardManager.can_play_card(multiplayer.get_unique_id(), card_type, -1, province_id):
-				_show_toast(L.t("Destansı Teşkilat için bu ilde 2. seviye teşkilatın olmalı.") if card_type == CardPresets.EPIC_ORGANIZATION else _unplayable_reason(card_type))
+				_show_toast(_unplayable_reason(card_type))
 				return
 			CardManager.play_card(hand_index, -1, province_id)
 		return
@@ -3811,7 +3843,7 @@ func _on_focus_confirmed() -> void:
 	if CardManager.can_miting(me, province_id):
 		CardManager.miting(province_id, 0.0, focus)
 	else:
-		_show_toast(_action_block_reason(GameRules.MITING_FUNDS_COST))
+		_show_toast(MoveRules.block_reason(TurnPhases.MITING, me, {"province": province_id}))
 
 ## Hedef seçme modunda dokunulan il: vurgulanır, üstte ne olacağı yazar.
 func _select_target_province(province_id: String) -> void:
@@ -4622,10 +4654,6 @@ func _proposal_band() -> Dictionary:
 	if not is_equal_approx(threshold, MultiplayerManager.election_threshold):
 		cells.append({"key": L.t("Baraj"), "old": "%%%s" % L.dec(MultiplayerManager.election_threshold, 1),
 			"new": "%%%s" % L.dec(threshold, 1)})
-	var interval := GameRules.snap_interval(float(payload.get("interval", MultiplayerManager.election_interval)))
-	if not is_equal_approx(interval, MultiplayerManager.election_interval):
-		cells.append({"key": L.t("Seçim sıklığı"), "old": L.t("%s yılda bir") % GameRules.years_text(MultiplayerManager.election_interval),
-			"new": L.t("%s yılda bir") % GameRules.years_text(interval)})
 	var method := String(payload.get("seat_method", MultiplayerManager.seat_method))
 	if method != MultiplayerManager.seat_method:
 		cells.append({"key": L.t("Sayım yöntemi"), "old": ElectionModel.method_title(MultiplayerManager.seat_method),
@@ -5450,7 +5478,6 @@ func _build_law_designer() -> void:
 func _build_constitution_section(box: VBoxContainer) -> void:
 	box.add_child(UiTheme.section_label(L.t("Anayasa değişikliği")))
 	_constitution_threshold = MultiplayerManager.election_threshold
-	_constitution_interval = MultiplayerManager.election_interval
 	# Altı ayar iki sütunlu ızgarada: panel ekrandan taşmasın.
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -5466,23 +5493,11 @@ func _build_constitution_section(box: VBoxContainer) -> void:
 	_constitution_threshold_label = UiTheme.mono_label("", UiTheme.FS_SMALL)
 	_constitution_threshold_label.custom_minimum_size.x = 48
 	_constitution_threshold_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	threshold_row.add_child(_stepper_button("−", func(): _change_constitution(-0.5, 0)))
+	threshold_row.add_child(_stepper_button("−", func(): _change_constitution(-0.5)))
 	threshold_row.add_child(_constitution_threshold_label)
-	threshold_row.add_child(_stepper_button("+", func(): _change_constitution(0.5, 0)))
+	threshold_row.add_child(_stepper_button("+", func(): _change_constitution(0.5)))
 	grid.add_child(threshold_row)
 
-	var interval_row := HBoxContainer.new()
-	interval_row.add_theme_constant_override("separation", 6)
-	var interval_row_title := UiTheme.body_label(L.t("Seçim"), UiTheme.FS_TINY, UiTheme.TEXT_MUTED)
-	interval_row_title.custom_minimum_size.x = 58
-	interval_row.add_child(interval_row_title)
-	_constitution_interval_label = UiTheme.mono_label("", UiTheme.FS_SMALL)
-	_constitution_interval_label.custom_minimum_size.x = 48
-	_constitution_interval_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	interval_row.add_child(_stepper_button("−", func(): _change_constitution(0.0, -GameRules.ELECTION_INTERVAL_STEP)))
-	interval_row.add_child(_constitution_interval_label)
-	interval_row.add_child(_stepper_button("+", func(): _change_constitution(0.0, GameRules.ELECTION_INTERVAL_STEP)))
-	grid.add_child(interval_row)
 
 	# Sayım yöntemi: D'Hondt / Kazanan hepsini alır.
 	_constitution_method = MultiplayerManager.seat_method
@@ -5567,16 +5582,14 @@ func _stepper_button(text: String, action: Callable) -> Button:
 	button.pressed.connect(action)
 	return button
 
-func _change_constitution(threshold_delta: float, interval_delta: float) -> void:
+func _change_constitution(threshold_delta: float) -> void:
 	_constitution_threshold = clampf(_constitution_threshold + threshold_delta, 0.0, 10.0)
-	_constitution_interval = GameRules.snap_interval(_constitution_interval + interval_delta)
 	_refresh_constitution_section()
 
 func _refresh_constitution_section() -> void:
 	if _constitution_threshold_label == null:
 		return
 	_constitution_threshold_label.text = L.t("%%%s") % String.num(_constitution_threshold, 1)
-	_constitution_interval_label.text = L.t("%s yıl") % GameRules.years_text(_constitution_interval)
 	_constitution_method_label.text = ElectionModel.method_title(_constitution_method)
 	_constitution_province_label.text = str(_constitution_province_seats)
 	_constitution_national_label.text = str(_constitution_national_seats)
@@ -5584,7 +5597,7 @@ func _refresh_constitution_section() -> void:
 	var can := CardManager.can_propose_constitution(me)
 	_constitution_button.disabled = not can
 	var needed := GovernmentManager.constitution_threshold_seats()
-	var changed: bool = not is_equal_approx(_constitution_threshold, MultiplayerManager.election_threshold) 		or not is_equal_approx(_constitution_interval, MultiplayerManager.election_interval) \
+	var changed: bool = not is_equal_approx(_constitution_threshold, MultiplayerManager.election_threshold) \
 		or _constitution_method != MultiplayerManager.seat_method \
 		or _constitution_province_seats != int(MultiplayerManager.world_settings["province_seats"]) \
 		or _constitution_national_seats != int(MultiplayerManager.world_settings["national_seats"])
@@ -5753,7 +5766,7 @@ func _on_funding_confirmed() -> void:
 		elif CardManager.can_miting(me, province_id, 0.0):
 			CardManager.miting(province_id, 0.0, focus)
 		else:
-			_show_toast(CardManager.funding_block_reason(me, "miting", 0.0))
+			_show_toast(MoveRules.block_reason(TurnPhases.MITING, me, {"province": province_id}))
 
 func _place_party_picker() -> void:
 	if _party_picker == null or not is_instance_valid(_party_picker):

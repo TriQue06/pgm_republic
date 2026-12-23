@@ -776,6 +776,7 @@ func _apply_vote(peer_id: int, choice) -> void:
 	if is_coalition_stage() and normalize_vote(choice) == VOTE_ABSTAIN:
 		return
 	votes[peer_id] = normalize_vote(choice)
+	CardManager.record_action("vote", peer_id, {"proposal": proposal_kind, "proposer": proposal_peer_id, "choice": votes[peer_id]})
 	if not _all_voted():
 		_push_state()
 	else:
@@ -826,6 +827,7 @@ func _resolve_proposal() -> void:
 			last_resolution_reason += L.t(" %s +%d puan.") % [_party_name(proposer), points]
 		# Kamuoyu sonuçları ÖNCE: fazın açılması ertelenmiş bir tur sonunu (ve
 		# seçimi) tetikleyebilir, seçim bu sonuçları görmeli.
+		CardManager.record_action("decision", proposer, {"proposal": kind, "law": law_type, "accepted": passed})
 		CardManager.apply_law_result(proposer, law_type, votes_copy, passed, gov_ids)
 		_push_state()
 		if not _is_local_only():
@@ -836,6 +838,7 @@ func _resolve_proposal() -> void:
 	if kind == KIND_CONSTITUTION:
 		var needed := constitution_threshold_seats()
 		var const_passed: bool = totals.x >= needed
+		CardManager.record_action("decision", proposer, {"proposal": kind, "accepted": const_passed})
 		var payload := proposal_assignments.duplicate()
 		_clear_proposal()
 		_set_phase(Phase.GOVERNING if has_government() else Phase.IDLE)
@@ -857,6 +860,7 @@ func _resolve_proposal() -> void:
 
 	if kind == KIND_EARLY:
 		var early_passed: bool = totals.x > totals.y
+		CardManager.record_action("decision", proposer, {"proposal": kind, "accepted": early_passed})
 		_clear_proposal()
 		_set_phase(Phase.GOVERNING if has_government() else Phase.IDLE)
 		last_resolution_reason = L.t("Erken seçim önergesi %s (EVET %d – HAYIR %d).") % [
@@ -886,6 +890,7 @@ func _resolve_proposal() -> void:
 		# gibi). Çekimser ve oy vermeyenler sayılmaz; eşitlikte hükümet görevde kalır.
 		rejected = not (totals.x > totals.y)
 	var accepted := not rejected
+	CardManager.record_action("decision", proposer, {"proposal": kind, "accepted": accepted})
 
 	if kind == KIND_GOVERNMENT:
 		if accepted:

@@ -2541,5 +2541,17 @@
 "Kart": "Cards",
 "Turu bitir": "End turn",
 "Hükümet onayı": "Government approval",
-"Devlet hazinesi": "State treasury"
+"Devlet hazinesi": "State treasury",
+"Tur %d/%d": "Turn %d/%d",
+"Yasama Dönemi": "Legislative Phase",
+"Kampanya Dönemi": "Campaign Phase",
+"Başkanlık sandığı bu turun sonunda": "Presidential vote after this turn",
+"Seçim bu turun sonunda": "Election after this turn",
+"Seçime 1 tur": "Election in 1 turn",
+"Seçime %d tur": "Election in %d turns",
+"Bu ilde miting için teşkilat gerekir.": "You need an organization in this province to hold a rally.",
+"Teşkilat yalnız Yasama Dönemi'nde kurulur (%s. turlar).": "Organizations can only be built in the Legislative Phase (turns %s).",
+"Miting yalnız Kampanya Dönemi'nde yapılır (%s. turlar).": "Rallies can only be held in the Campaign Phase (turns %s).",
+"Bu dönemde yapılamaz.": "Not available in this phase.",
+"Kilitli · %s (%s. tur)": "Locked · %s (turns %s)"
 }

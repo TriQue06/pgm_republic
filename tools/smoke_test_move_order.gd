@@ -30,9 +30,9 @@ func new_game(seed_value: int) -> void:
 	cm.set_rng_seed(seed_value)
 	cm.turn_order = [A, B, C]
 	cm.current_turn_index = 0
-	GameRules.configure(2, 5)           # seçim turları 4, 8, ...
-	cm.round_number = 8                 # bu turun SONUNDA seçim var
-	cm.last_election_round = 4
+	GameRules.configure(2.5, 5)         # seçim turları 5, 10, ...
+	cm.round_number = 10                # bu turun SONUNDA seçim var
+	cm.last_election_round = 5
 	cm.last_seats = {A: 170, B: 170, C: 160}
 	cm.election_seats = cm.last_seats.duplicate()
 	gm.government = {"pm": A, "deputy_pm": C}
@@ -55,7 +55,9 @@ func act(step: Array) -> void:
 		"kaset":
 			cm._apply_play(who, 0, int(step[2]))
 		"teskilat":
+			cm.round_number = 8  # teşkilat yalnız yasama turlarında
 			cm._apply_organization(who, String(step[2]))
+			cm.round_number = 10
 
 func snapshot() -> Dictionary:
 	var s := {}

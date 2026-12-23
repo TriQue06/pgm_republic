@@ -16,7 +16,7 @@ func _initialize() -> void:
 	var mm = root.get_node("MultiplayerManager")
 	mm.start_offline("Barış")
 	check(int(mm.world_settings["start_year"]) == 2000 and GameRules.START_YEAR == 2000, "varsayılan 2000")
-	check(mm.election_count == 6 and is_equal_approx(mm.election_interval, 2.0), "varsayılan 6 seçim, 2 yılda bir")
+	check(mm.election_count == 6 and is_equal_approx(mm.election_interval, 2.5), "varsayılan 6 seçim, 2,5 yılda bir")
 	check(GameRules.ELECTION_COUNT_MAX == 16, "en çok 16 seçim")
 	check(mm.WORLD_OPTIONS["turn_seconds"] == [60, 90, 120] and int(mm.world_settings["turn_seconds"]) == 90, "tur süresi 60/90/120, varsayılan 90")
 	check(not mm.VOTE_TIME_OPTIONS.has(60), "oylama süresinde 60 yok")

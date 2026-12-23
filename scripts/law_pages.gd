@@ -39,7 +39,7 @@ func open(index: int) -> void:
 	rebuild()
 
 func _reset_draft() -> void:
-	_draft = {"threshold": MultiplayerManager.election_threshold, "interval": MultiplayerManager.election_interval,
+	_draft = {"threshold": MultiplayerManager.election_threshold,
 		"presidential": int(MultiplayerManager.world_settings.get("presidential", 0)),
 		"seat_method": MultiplayerManager.seat_method,
 		"province_seats": int(MultiplayerManager.world_settings["province_seats"]),
@@ -278,12 +278,12 @@ func _build_tax() -> void:
 
 # --- Anayasa değişikliği -------------------------------------------------------------
 
-const ARTICLES := ["presidential", "threshold", "interval", "seat_method", "province_seats", "national_seats"]
-const ARTICLE_TITLES := {"presidential": "Hükümet sistemi", "threshold": "Seçim barajı", "interval": "Seçim sıklığı", "seat_method": "Sayım",
+const ARTICLES := ["presidential", "threshold", "seat_method", "province_seats", "national_seats"]
+const ARTICLE_TITLES := {"presidential": "Hükümet sistemi", "threshold": "Seçim barajı", "seat_method": "Sayım",
 	"province_seats": "İl vekili", "national_seats": "Ülke vekili"}
 
 func _current_rules() -> Dictionary:
-	return {"threshold": MultiplayerManager.election_threshold, "interval": MultiplayerManager.election_interval,
+	return {"threshold": MultiplayerManager.election_threshold,
 		"presidential": int(MultiplayerManager.world_settings.get("presidential", 0)),
 		"seat_method": MultiplayerManager.seat_method,
 		"province_seats": int(MultiplayerManager.world_settings["province_seats"]),
@@ -295,14 +295,12 @@ func _article_text(key: String, value: Variant) -> String:
 			return L.t("Başkanlık") if int(value) else L.t("Parlamenter")
 		"threshold":
 			return L.t("%%%s") % String.num(float(value), 1).replace(".", ",")
-		"interval":
-			return L.t("%s yıl") % GameRules.years_text(float(value))
 		"seat_method":
 			return ElectionModel.method_title(String(value))
 	return str(int(value))
 
 func _changed(key: String, rules: Dictionary) -> bool:
-	if key == "threshold" or key == "interval":
+	if key == "threshold":
 		return not is_equal_approx(float(_draft[key]), float(rules[key]))
 	return str(_draft[key]) != str(rules[key])
 
@@ -312,8 +310,6 @@ func _step(key: String, direction: int) -> void:
 			_draft[key] = clampi(int(_draft[key]) + direction, 0, 1)
 		"threshold":
 			_draft[key] = clampf(float(_draft[key]) + 0.5 * direction, 0.0, 10.0)
-		"interval":
-			_draft[key] = GameRules.snap_interval(float(_draft[key]) + GameRules.ELECTION_INTERVAL_STEP * direction)
 		"seat_method":
 			var methods: Array = ElectionModel.SEAT_METHODS
 			_draft[key] = methods[clampi(methods.find(_draft[key]) + direction, 0, methods.size() - 1)]

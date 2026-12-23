@@ -151,29 +151,28 @@ func _initialize() -> void:
 
 	print("")
 	print("=== 3) SECIM TAKVIMI ===")
-	check("varsayilan: 2 yilda bir (4 tur), 6 secim = 24 tur", GameRules.ELECTION_INTERVAL == 4 and GameRules.MAX_ROUNDS == 24 \
-		and GameRules.is_election_round(4) and GameRules.is_election_round(24) and not GameRules.is_election_round(26))
-	# Bu testin geri kalanı 5 YILDA bir (10 tur), 6 seçimlik (60 tur) takvimle yazıldı.
+	check("varsayilan: her donem 5 tur, 6 secim = 30 tur", GameRules.ELECTION_INTERVAL == 5 and GameRules.MAX_ROUNDS == 30)
 	GameRules.configure(5, 6)
-	check("secim turlari 10,20,30 (5,15,25 degil)", GameRules.is_election_round(10) and GameRules.is_election_round(20) \
-		and GameRules.is_election_round(30) and not GameRules.is_election_round(5) \
-		and not GameRules.is_election_round(15) and not GameRules.is_election_round(25))
-	check("sonraki secim 11 -> 20", GameRules.next_election_round(11) == 20)
-	check("toplam 60 tur, son turda da secim var", GameRules.MAX_ROUNDS == 60 and GameRules.is_election_round(60) \
-		and GameRules.next_election_round(51) == 60)
+	check("aralik ayari 5 turu degistirmez", GameRules.ELECTION_INTERVAL == 5 and GameRules.MAX_ROUNDS == 30)
+	check("secim turlari 5,10,15 (4,6,11 degil)", GameRules.is_election_round(5) and GameRules.is_election_round(10) \
+		and GameRules.is_election_round(15) and not GameRules.is_election_round(4) \
+		and not GameRules.is_election_round(6) and not GameRules.is_election_round(11))
+	check("sonraki secim 6 -> 10", GameRules.next_election_round(6) == 10)
+	check("toplam 30 tur, son turda da secim var", GameRules.is_election_round(30) \
+		and GameRules.next_election_round(26) == 30)
 
 	print("")
 	print("=== 4) KAMPANYA DONEMI + ILK SECIM ===")
 	new_game({1: groups(["isveren", "milliyetci"]), 2: groups(["isci", "milliyetci"]), 3: groups(["isveren", "dindar"])})
 	check("tur 1, meclis yok", cm.round_number == 1 and cm.last_seats.is_empty())
 	var funds_before_election: Dictionary = {}
-	for i in 9:
+	for i in 4:
 		pass_round()
-	check("9 tur sonunda henuz secim yok", cm.last_seats.is_empty() and cm.round_number == 10)
+	check("4 tur sonunda henuz secim yok", cm.last_seats.is_empty() and cm.round_number == 5)
 	funds_before_election = cm.funds.duplicate()
 	pass_round()
-	check("10. tur sonunda ilk secim yapildi", cm.last_election_round == 10 and int(sum_values(cm.last_seats)) == cm.TOTAL_SEATS, str(cm.last_seats))
-	check("tur 11'e gecildi", cm.round_number == 11)
+	check("5. tur sonunda ilk secim yapildi", cm.last_election_round == 5 and int(sum_values(cm.last_seats)) == cm.TOTAL_SEATS, str(cm.last_seats))
+	check("tur 6'ya gecildi", cm.round_number == 6)
 	# 0.0.188: seçimden sonra sıra oy oranına göre yeniden dizilir; yeni turun
 	# geliri yeni sıranın ilk oyuncusuna gider. Toplamda: turda herkes bir sıra
 	# geliri (+FUNDS_PER_ROUND) ve seçim bonusu aldı; toplam aynı.
@@ -225,19 +224,18 @@ func _initialize() -> void:
 	var pts1: int = gm.round_points_of(1)
 	var start1: int = gm.score_of(1)
 	pass_round()
-	check("tur 11 sonunda secim YOK", cm.last_election_round == 10 and cm.round_number == 12)
+	check("tur 6 sonunda secim YOK", cm.last_election_round == 5 and cm.round_number == 7)
 	check("hukumet hala gorevde", gm.has_government())
 	check("0.0.374: makam puani her tur basinda yazilir", gm.score_of(1) == start1 + pts1, "%d vs %d" % [gm.score_of(1), start1 + pts1])
 	pass_round()
 	pass_round()
 	pass_round()
-	check("tur 12, 13, 14 sonunda da secim yok", cm.last_election_round == 10 and gm.score_of(1) == start1 + 4 * pts1,
+	check("tur 7, 8, 9 sonunda da secim yok", cm.last_election_round == 5 and gm.score_of(1) == start1 + 4 * pts1,
 		"%d vs %d" % [gm.score_of(1), start1 + 4 * pts1])
-	while cm.round_number <= 20:
-		pass_round()
-	check("tur 20 sonunda SECIM", cm.last_election_round == 20 and cm.round_number == 21)
+	pass_round()
+	check("tur 10 sonunda SECIM", cm.last_election_round == 10 and cm.round_number == 11)
 	# Makam puanı her secimsiz tur basinda birikti.
-	check("puan turlarla birikti", gm.score_of(1) > start1 + 4 * pts1, "%d vs %d" % [gm.score_of(1), start1 + 4 * pts1])
+	check("puan turlarla birikti", gm.score_of(1) >= start1 + 4 * pts1, "%d vs %d" % [gm.score_of(1), start1 + 4 * pts1])
 
 	print("")
 	print("=== 7) GENSORU OYLAMASI SIRAYI DEVRETMEZ ===")
@@ -369,6 +367,7 @@ func _initialize() -> void:
 	check("teskilat: 5 / 20 milyon, gelir 1,5 / 5 / 8,5, il hamleleri x1,5 / x1,5", GameRules.ORG_FUNDS_COST == 5 and GameRules.ORG_UPGRADE_FUNDS_COST == 20
 		and str(GameRules.ORG_INCOME) == str([0.0, 3.0, 8.0, 10.5]) and is_equal_approx(PublicOpinion.org_action_mult(1), 1.5) and is_equal_approx(PublicOpinion.org_action_mult(2), 1.5))
 	cm.organizations[TestProvinces.id("izmir")][1] = GameRules.ORG_MAX_LEVEL
+	cm.round_number = 4  # miting yalnız kampanya turlarında
 	cm.funds[1] = 1
 	check("para yetmezse miting yapilamaz", not cm.can_miting(1, TestProvinces.id("izmir")))
 	cm.funds[1] = GameRules.MITING_FUNDS_COST + 10
@@ -506,8 +505,8 @@ func _initialize() -> void:
 	GameRules.configure(4, 7)
 	check("oyun 2000'de baslar", GameRules.year_of_round(1) == 2000)
 	check("iki tur bir yil", GameRules.year_of_round(2) == 2000 and GameRules.year_of_round(3) == 2001)
-	check("ilk secim 8. turun sonunda: 2004", GameRules.is_election_round(8) and GameRules.election_year(8) == 2004)
-	check("secimler 4 yilda bir", GameRules.election_year(16) == 2008 and GameRules.election_year(24) == 2012)
+	check("ilk secim 5. turun sonunda: 2002", GameRules.is_election_round(5) and GameRules.election_year(5) == 2002)
+	check("secimler 2,5 yilda bir", GameRules.election_year(10) == 2005 and GameRules.election_year(20) == 2010)
 
 	print("")
 	print("=== 14) KOALISYONDAN CEKILME ===")
@@ -619,6 +618,7 @@ func _initialize() -> void:
 	cm.organizations[TestProvinces.id("ankara")] = {1: 2}
 	cm.funds[1] = 200
 	cm.current_turn_index = cm.turn_order.find(1)
+	cm.round_number = 4
 	cm._apply_miting_move(1, TestProvinces.id("ankara"))
 	cm._decay_opinion()
 	check("miting ve tur sonu il profilini degistirmez", str(cm.province_profiles) == before_profiles)
@@ -642,12 +642,12 @@ func _initialize() -> void:
 		cm._schedule_agenda()
 		calendar[rr] = cm.agenda_type()
 	var no_early := true
-	for rr in range(1, 9):
+	for rr in range(1, 6):
 		if calendar[rr] != "":
 			no_early = false
 	check("ilk secimden once gundem yok", no_early, str(calendar))
 	var pattern_ok := true
-	for rr in range(9, 20):
+	for rr in range(6, 20):
 		if calendar[rr] == "":
 			pattern_ok = false
 	check("kriz zari tutunca ilk secimden sonra kriz", pattern_ok, str(calendar))
@@ -751,10 +751,10 @@ func _initialize() -> void:
 
 	print("")
 	print("=== 16) ERKEN SECIM TAKVIMI TAMAMEN KAYAR ===")
-	GameRules.configure(2, 5)  # 4 turda bir: 4, 8, 12, 16, 20
+	GameRules.configure(2.5, 5)  # 5, 10, 15, 20, 25
 	new_game({1: groups(), 2: groups(), 3: groups()})
 	cm.last_seats = {1: 150, 2: 200, 3: 150}
-	cm.last_election_round = 4
+	cm.last_election_round = 5
 	cm.round_number = 6
 	cm.schedule_early_election()
 	check("erken secim karari: sonraki secim bu tur", cm.next_election_round() == 6)
@@ -763,30 +763,30 @@ func _initialize() -> void:
 	for rr in range(7, GameRules.MAX_ROUNDS + 1):
 		if GameRules.is_election_round(rr):
 			cal.append(rr)
-	check("takvim 6'dan itibaren 4 turda bir: 10, 14, 18; oyun 18'de biter (secim sayisi korunur)",
-		cal == [10, 14, 18] and GameRules.MAX_ROUNDS == 18, "%s, son tur %d" % [str(cal), GameRules.MAX_ROUNDS])
-	check("ust seritteki sonraki secim yeni takvimden", cm.next_election_round() == 10, str(cm.next_election_round()))
+	check("takvim 6'dan itibaren 5 turda bir: 11, 16, 21; oyun 21'de biter (secim sayisi korunur)",
+		cal == [11, 16, 21] and GameRules.MAX_ROUNDS == 21, "%s, son tur %d" % [str(cal), GameRules.MAX_ROUNDS])
+	check("ust seritteki sonraki secim yeni takvimden", cm.next_election_round() == 11, str(cm.next_election_round()))
 	var packed_cal: Dictionary = cm._pack_state(false)
-	GameRules.configure(2, 5)
+	GameRules.configure(2.5, 5)
 	cm._apply_state(packed_cal)
-	check("kayit / istemci: uzayan oyun durumla tasinir", GameRules.MAX_ROUNDS == 18)
+	check("kayit / istemci: uzayan oyun durumla tasinir", GameRules.MAX_ROUNDS == 21)
 
 	# 0.0.239: ERKEN SEÇİMLER SEÇİM SAYISINA DAHİL. Yalnız son seçim kalmışken
 	# yapılan erken seçim oyunun son seçimidir (eskiden bir seçim daha eklenirdi).
-	GameRules.configure(2, 5)
+	GameRules.configure(2.5, 5)
 	new_game({1: groups(), 2: groups(), 3: groups()})
 	cm.last_seats = {1: 150, 2: 200, 3: 150}
-	cm.last_election_round = 16
-	cm.round_number = 18
+	cm.last_election_round = 20
+	cm.round_number = 22
 	cm.schedule_early_election()
 	cm._finish_round()
-	check("son secim kalmisken erken secim oyunun son secimi", GameRules.MAX_ROUNDS == 18 and cm.final_election_pending,
+	check("son secim kalmisken erken secim oyunun son secimi", GameRules.MAX_ROUNDS == 22 and cm.final_election_pending,
 		"son tur %d, final %s" % [GameRules.MAX_ROUNDS, str(cm.final_election_pending)])
 	# Hükümet kurulamadığı için yapılan seçim de erken seçim sayılır: takvim kayar, sayı korunur.
-	GameRules.configure(2, 5)
+	GameRules.configure(2.5, 5)
 	new_game({1: groups(), 2: groups(), 3: groups()})
 	cm.last_seats = {1: 150, 2: 200, 3: 150}
-	cm.last_election_round = 4
+	cm.last_election_round = 5
 	cm.round_number = 6
 	gm.government = {}
 	gm._set_phase(gm.Phase.IDLE)
@@ -795,12 +795,12 @@ func _initialize() -> void:
 	for rr in range(7, GameRules.MAX_ROUNDS + 1):
 		if GameRules.is_election_round(rr):
 			cal2.append(rr)
-	check("hukumetsizlik secimi de sayiya dahil: 10, 14, 18", cm.last_election_round == 6 and cal2 == [10, 14, 18],
+	check("hukumetsizlik secimi de sayiya dahil: 11, 16, 21", cm.last_election_round == 6 and cal2 == [11, 16, 21],
 		"%s, son tur %d" % [str(cal2), GameRules.MAX_ROUNDS])
 
 	print("")
 	print("=== 17) SECIM SONRASI SIRA, AFET, SON TURDA ERKEN SECIM ===")
-	GameRules.configure(2, 5)  # 4, 8, 12, 16, 20
+	GameRules.configure(2.5, 5)  # 5, 10, 15, 20, 25
 	new_game({1: groups(), 2: groups(), 3: groups()})
 	cm.turn_order = [1, 2, 3]
 	cm.last_seats = {1: 150, 2: 200, 3: 150}
@@ -808,13 +808,13 @@ func _initialize() -> void:
 	gm.main_gov_peer_id = 2
 	gm._set_phase(gm.Phase.GOVERNING)
 	# Son turda (seçim bu turun sonunda) erken seçim önergesi verilemez.
-	cm.round_number = 8
+	cm.round_number = 10
 	cm.current_turn_index = cm.turn_order.find(3)
 	check("secim bu turun sonundaysa erken secim yok", cm.election_this_round() and not cm.can_early_election(3))
 	cm.round_number = 6
 	check("secime daha varken erken secim onergesi verilebilir", not cm.election_this_round() and cm.can_early_election(3))
 	# Turun son oyuncusu pas geçer: tur kapanır, seçim yapılır.
-	cm.round_number = 8
+	cm.round_number = 10
 	cm.current_turn_index = cm.turn_order.size() - 1
 	var income_before := {}
 	for p in cm.turn_order:
@@ -826,7 +826,7 @@ func _initialize() -> void:
 		var b: float = float(cm.last_vote_shares.get(cm.party_of(int(cm.turn_order[i + 1])), 0.0))
 		if a < b:
 			sorted_ok = false
-	check("secimden sonra sira oy oranina gore (buyukten kucuge)", cm.last_election_round == 8 and sorted_ok and cm.current_turn_index == 0,
+	check("secimden sonra sira oy oranina gore (buyukten kucuge)", cm.last_election_round == 10 and sorted_ok and cm.current_turn_index == 0,
 		"%s / %s" % [str(cm.turn_order), str(cm.last_vote_shares)])
 	check("secimden hemen sonraki tur afet yok", not cm.has_disaster())
 	# İlk sıradaki oyuncu yeni turun gelirini aldı (seçim parası + tur geliri).

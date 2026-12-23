@@ -2,6 +2,8 @@
 
 Oyunun adı **PGM: Republic**. Dosya adlarında `PGMRepublic`, Godot projesi deponun kök klasöründedir (`project.godot` kökte); `website`, `relay-server`, `mods`, `konseptler`, `builds`, `build` içindeki `.gdignore` dosyaları bunları oyun paketinin dışında tutar, silmeyin. GitHub deposu şimdilik `TriQue06/siyaset_oyunu_test_experimental` (yeniden adlandırma ertelendi). Eski "Siyaset Oyunu" adı kullanılmaz.
 
+**KAPALI TEST (23 Aralık 2026):** Oyun yeniden yazılıyor, siteye yayın askıda. Kullanıcı yeniden isteyene kadar `publish.py`, GitHub Release ve `firebase deploy` çalıştırmayın; yalnız kaynakları main dalına commit/push edin. Aşağıdaki yayın akışı o zamana kadar geçerli değildir.
+
 Kullanıcı, tamamlanan her oyun değişikliğinden sonra sürüm artırılıp Windows EXE ve Linux (Fedora) build üretilerek mevcut siteye yayınlanmasını istiyor (0.0.400'den beri iki platform tek zip'te; APK üretilmez, sitede Android düğmesi yok); bu işlemler için tekrar onay istemeyin.
 
 - `project.godot` config/version, export_presets.cfg Windows file/product_version ve Android version/name/code değerlerini birlikte artırın.

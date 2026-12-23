@@ -92,7 +92,9 @@ static func _collect() -> Dictionary:
 		"cm_host": {
 			"secret_news": cm._secret_news,
 			"turmoil": cm.turmoil, "final_election_pending": cm.final_election_pending,
-			"round_end_pending": cm._round_end_pending, "last_agenda_pair": cm._last_agenda_pair,
+			"round_end_pending": cm._round_end_pending, "income_deferred": cm._income_deferred,
+			"round_stage": cm.round_stage, "parliament_queue": cm.parliament_queue,
+			"action_history": cm.action_history, "last_agenda_pair": cm._last_agenda_pair,
 			"rng_state": cm._rng.state, "rng_seed": cm._rng.seed,
 			"crisis_rng_state": cm._crisis_rng.state, "crisis_rng_seed": cm._crisis_rng.seed,
 			"event_log": cm.event_log,
@@ -166,6 +168,29 @@ static func load_game(tree: SceneTree, slot: String = MANUAL_SLOT) -> String:
 		tree.change_scene_to_file(scene_path)
 	return ""
 
+## 0.0.403: dönemler 5 tura sabitlendi. Başka aralıkla başlamış oyunda KALAN
+## SEÇİM SAYISI korunur; takvim son seçimden itibaren 5'er turla yeniden kurulur.
+static func _upgrade_calendar(saved_mm: Dictionary, cm_state: Dictionary) -> void:
+	var old_interval := roundi(float(saved_mm.get("election_interval", GameRules.DEFAULT_ELECTION_INTERVAL)) * GameRules.ROUNDS_PER_YEAR)
+	if old_interval <= 0 or old_interval == GameRules.ELECTION_INTERVAL:
+		return
+	var anchor := int(cm_state.get("election_anchor", 0))
+	if anchor <= 0:
+		anchor = old_interval
+	var last := int(cm_state.get("max_rounds_override", 0))
+	if last <= 0:
+		last = old_interval * MultiplayerManager.election_count
+	var remaining := 0
+	for r in range(CardManager.round_number, last + 1):
+		if r == last or (r >= anchor and (r - anchor) % old_interval == 0):
+			remaining += 1
+	if remaining > 0:
+		CardManager.rebase_election_calendar(remaining)
+	else:
+		# Son seçim yapılmış, yalnız hükümetin kurulması bekleniyor.
+		CardManager.max_rounds_override = last
+		GameRules.set_max_rounds_override(last)
+
 ## Doğrulanmış kayıt verisini yöneticilere uygular (sahne değiştirmez; testler
 ## doğrudan çağırır).
 static func apply(data: Dictionary) -> void:
@@ -205,11 +230,17 @@ static func apply(data: Dictionary) -> void:
 	PartyManager.my_politician = pm_state.get("my_politician", {})
 	BotBrain._skills = (data.get("bots", {}) as Dictionary).get("skills", {})
 	CardManager._apply_state(cm_state)
+	_upgrade_calendar(saved_mm, cm_state)
 	var host: Dictionary = data["cm_host"]
 	CardManager.turmoil = host.get("turmoil", {})
 	CardManager._secret_news = host.get("secret_news", [])
 	CardManager.final_election_pending = bool(host.get("final_election_pending", false))
 	CardManager._round_end_pending = bool(host.get("round_end_pending", false))
+	# 0.0.403 öncesi kayıtta bu alanlar yok: bekleyen tur sonunda gelir de bekliyordur.
+	CardManager._income_deferred = bool(host.get("income_deferred", CardManager._round_end_pending))
+	CardManager.round_stage = String(host.get("round_stage", CardManager.STAGE_MOVES))
+	CardManager.parliament_queue = host.get("parliament_queue", [])
+	CardManager.action_history = host.get("action_history", [])
 	CardManager._last_agenda_pair = String(host.get("last_agenda_pair", ""))
 	CardManager._rng.seed = int(host.get("rng_seed", CardManager._rng.seed))
 	CardManager._rng.state = int(host.get("rng_state", CardManager._rng.state))

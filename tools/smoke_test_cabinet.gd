@@ -34,6 +34,9 @@ func new_game() -> void:
 			"bg_color": Color(0.3, 0.5, 0.7), "groups": VoterGroups.start_affinities(cores[peer_id]), "ready": true,
 		}
 	cm.init_game()
+	# Testteki turlar seçimsiz geçsin: takvim çok ileriye alınır.
+	cm.election_anchor = 1000
+	GameRules.set_election_anchor(1000)
 	cm.turn_order = [1, 2, 3]
 	cm.current_turn_index = 0
 	cm.last_seats = {1: 250, 2: 100, 3: 150}
@@ -62,7 +65,7 @@ func _initialize() -> void:
 	cm.fixed_map_seed = 1950
 	mm.room_code = ""
 	gm.result_hold_seconds = 0.0
-	GameRules.configure(8, 12)
+	GameRules.configure(2.5, 12)
 
 	print("=== 1) DOSYA KURALLARI ===")
 	var CF = load("res://scripts/cabinet_files.gd")

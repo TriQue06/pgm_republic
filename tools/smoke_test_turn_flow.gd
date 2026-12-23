@@ -149,6 +149,7 @@ func _initialize() -> void:
 	cm.funds[1] = 200.0
 	cm._apply_organization(1, province)
 	check("il panelinden teskilat kurulur", cm.organization_level(province, 1) == 1)
+	cm.round_number = 4  # miting yalnız kampanya turlarında
 	var before_miting: float = cm.funds_of(1)
 	cm._apply_miting_move(1, province, 0.0, [], 0)
 	check("kucuk miting 10 milyon", is_equal_approx(before_miting - cm.funds_of(1), 10.0))
@@ -164,6 +165,7 @@ func _initialize() -> void:
 	cm._apply_miting_move(2, province, 0.0, [], 0)
 	check("para yetmezse miting yok, kasa eksiye dusmez", is_equal_approx(cm.funds_of(2), 9.0))
 	cm.funds[2] = poor
+	cm.round_number = 1
 
 	print("=== 2) ANINDA VE SAKLANABILIR KARTLAR ===")
 	var instant_ok := true
@@ -345,6 +347,7 @@ func _initialize() -> void:
 	cm.funds = {1: 200.0, 2: 200.0, 3: 200.0}
 	give_turn(1)
 	var home := province
+	cm.round_number = 4
 	cm.organizations[home] = {1: 1}
 	cm.inventories[1] = []
 	check("kart yokken karalama yapilamaz", not cm.can_smear(1, 2, home) and cm.smear_targets(1, home).is_empty())

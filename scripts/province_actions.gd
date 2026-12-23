@@ -196,11 +196,12 @@ func refresh() -> void:
 func _page_available(page: String) -> bool:
 	var me := multiplayer.get_unique_id()
 	var level := CardManager.organization_level(province_id, me)
+	var miting_open := TurnPhases.is_allowed(TurnPhases.MITING, CardManager.round_number)
 	if PartyManager.is_independent(me):
-		return page == "miting"
+		return page == "miting" and miting_open
 	match page:
 		"miting":
-			return level > 0
+			return level > 0 and miting_open
 		"invest":
 			# 0.0.313: yatırım teşkilat istemez; yalnız hükümette olan parti görür.
 			return CardManager.is_government_party(me) and not CardManager.is_party_member(me)
@@ -393,9 +394,16 @@ func _build_menu() -> void:
 	var me := multiplayer.get_unique_id()
 	if not PartyManager.is_independent(me):
 		_body.add_child(_org_row(me))
-	if _page_available("miting"):
-		_body.add_child(_big(L.t("MİTİNG"), "", C_MIT, 70, false,
-			func(): open_page("miting")))
+		var org_lock := TurnPhases.lock_label(TurnPhases.ORGANIZATION, CardManager.round_number)
+		if org_lock != "" and CardManager.organization_level(province_id, me) < GameRules.ORG_MAX_LEVEL:
+			_body.add_child(_lock_line(org_lock))
+	if PartyManager.is_independent(me) or CardManager.organization_level(province_id, me) > 0:
+		var lock := TurnPhases.lock_label(TurnPhases.MITING, CardManager.round_number)
+		_body.add_child(_big(L.t("MİTİNG"), lock, C_MIT, 58 if lock == "" else 70, lock != "", func():
+			if TurnPhases.is_allowed(TurnPhases.MITING, CardManager.round_number):
+				open_page("miting")
+			else:
+				toast_requested.emit(TurnPhases.lock_reason(TurnPhases.MITING, CardManager.round_number))))
 	if _page_available("invest"):
 		_body.add_child(_big(L.t("YATIRIM"), "", C_INV, 70, false,
 			func(): open_page("invest")))
@@ -410,6 +418,19 @@ func _build_menu() -> void:
 	_skin(info, UiTheme.PANEL_LIGHT, C_LIP, 14, 3, false)
 	info.pressed.connect(func(): info_requested.emit(province_id))
 	_body.add_child(info)
+
+## Dönem kilidi: küçük kilit simgesi ve kısa neden.
+func _lock_line(text: String) -> Control:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 5)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var icon := UiIcons.rect("lock", 13.0, C_MUTED)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(icon)
+	row.add_child(_text(text, _font_body(), 12, C_MUTED))
+	return row
 
 ## Konsept .orgrow: seviye pulları, "Teşkilat / n. seviye" ve doğrudan
 ## KUR / GELİŞTİR düğmesi (bedeli altında). En üst seviyede düğme yok.
@@ -446,17 +467,18 @@ func _org_row(me: int) -> Control:
 	row.add_child(texts)
 	if level >= GameRules.ORG_MAX_LEVEL:
 		return card
-	var cost := CardManager.org_cost_for(me, province_id)
-	var ok := CardManager.can_build_organization(me, province_id)
+	var move := MoveRules.preview(TurnPhases.ORGANIZATION, me, {"province": province_id})
+	var ok := bool(move["ok"])
 	var go := _button()
 	go.custom_minimum_size = Vector2(88, 44)
 	var fill := C_ORG if ok else C_DIM
 	var ink := UiTheme.ON_COLOR if ok else C_DIM_TEXT
 	_skin(go, fill, C_LIP, 14, 4)
-	_two_lines(go, L.t("KUR") if level == 0 else L.t("GELİŞTİR"), 14, ink, GameRules.cost_text(cost), 11.5, Color(ink, 0.9), false)
+	_two_lines(go, L.t("KUR") if level == 0 else L.t("GELİŞTİR"), 14, ink, GameRules.cost_text(float(move["cost"])), 11.5, Color(ink, 0.9), false)
 	go.pressed.connect(func():
-		if not CardManager.can_build_organization(me, province_id):
-			toast_requested.emit(_org_block_reason(me, cost))
+		var reason := MoveRules.block_reason(TurnPhases.ORGANIZATION, me, {"province": province_id})
+		if reason != "":
+			toast_requested.emit(reason)
 			return
 		if not _first_send():
 			return
@@ -464,15 +486,6 @@ func _org_row(me: int) -> Control:
 		toast_requested.emit(L.t("%s teşkilatı: %s") % [ElectionNightSim.province_name(province_id), _level_name(level + 1)]))
 	row.add_child(go)
 	return card
-
-func _org_block_reason(me: int, cost: float) -> String:
-	if CardManager.is_party_member(me):
-		return L.t("Teşkilatı partinin genel başkanı kurar.")
-	if not CardManager.can_choose_main_action(me):
-		return L.t("Sıra sende değil.")
-	if CardManager.funds_of(me) < cost:
-		return L.t("Parti kasası yetmiyor (%s gerekir).") % GameRules.cost_text(cost)
-	return L.t("Şu an teşkilat kurulamaz.")
 
 # --- Boy segmenti ve grup pulları ------------------------------------------------
 
@@ -594,9 +607,9 @@ func _build_miting() -> void:
 			grid.add_child(token)
 	_smear = -1  # 0.0.237: karalama yine ayrı kart (elden ile sürükle)
 	_body.add_child(_spacer())
-	var cost := CardManager.miting_tier_cost(_miting_tier)
-	var ok := CardManager.can_miting(me, province_id, 0.0, _miting_tier, _smear) and _focus.size() == slots
-	_body.add_child(_big(L.t("MİTİNG YAP"), GameRules.cost_text(cost), C_GO, 50, not ok, func(): _do_miting()))
+	var move := MoveRules.preview(TurnPhases.MITING, me, {"province": province_id, "tier": _miting_tier, "focus": _focus})
+	var ok := bool(move["ok"]) and _focus.size() == slots
+	_body.add_child(_big(L.t("MİTİNG YAP"), GameRules.cost_text(float(move["cost"])), C_GO, 50, not ok, func(): _do_miting()))
 
 ## Miting her zaman parti kasasından (0.0.238).
 func _do_miting() -> void:
@@ -605,9 +618,9 @@ func _do_miting() -> void:
 	if _focus.size() != slots:
 		toast_requested.emit(L.t("Mitingi düzenlemek için %d seçmen grubu seç.") % slots)
 		return
-	if not CardManager.can_miting(me, province_id, 0.0, _miting_tier, _smear):
-		var reason := CardManager.funding_block_reason(me, "miting", 0.0, CardManager.miting_tier_cost(_miting_tier))
-		toast_requested.emit(reason if reason != "" else L.t("Sıra sende değil."))
+	var reason := MoveRules.block_reason(TurnPhases.MITING, me, {"province": province_id, "tier": _miting_tier})
+	if reason != "":
+		toast_requested.emit(reason)
 		return
 	if not _first_send():
 		return

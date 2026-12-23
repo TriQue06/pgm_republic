@@ -35,13 +35,13 @@ extends RefCounted
 ## Oyun MAX_ROUNDS = aralık × seçim sayısı tur (yani aralık_yıl × sayı × 2 tur)
 ## sürer. Değerler configure() ile (her cihazda, ayar senkronlanınca) güncellenir.
 const ROUNDS_PER_YEAR := 2
-## VARSAYILAN: seçimler 2 YILDA BİR, yani 4 dönemde bir (tur = 6 ay).
-## Aralık YIL cinsinden ve BUÇUKLU olabilir (0.0.239): bir tur yarım yıl
-## olduğu için 2,5 yıl = 5 tur. Adım ELECTION_INTERVAL_STEP.
-const DEFAULT_ELECTION_INTERVAL := 2.0
+## SEÇİM ARALIĞI SABİT (0.0.403): her dönem 5 tur = 2,5 yıldır (3 yasama + 2
+## kampanya, bkz. TurnPhases). MIN = MAX olduğu için snap_interval lobi, anayasa,
+## hazır ayar ve eski kayıttan gelen her değeri buna çeker.
+const DEFAULT_ELECTION_INTERVAL := 2.5
 const DEFAULT_ELECTION_COUNT := 6
-const ELECTION_INTERVAL_MIN := 1.5  # 0.0.300: yılda bir seçim yok
-const ELECTION_INTERVAL_MAX := 8.0
+const ELECTION_INTERVAL_MIN := DEFAULT_ELECTION_INTERVAL
+const ELECTION_INTERVAL_MAX := DEFAULT_ELECTION_INTERVAL
 const ELECTION_INTERVAL_STEP := 0.5
 const ELECTION_COUNT_MIN := 2
 const ELECTION_COUNT_MAX := 16

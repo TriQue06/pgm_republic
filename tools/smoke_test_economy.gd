@@ -33,6 +33,9 @@ func new_game() -> void:
 			"bg_color": Color(0.3, 0.5, 0.7), "groups": VoterGroups.start_affinities(cores[peer_id]), "ready": true,
 		}
 	cm.init_game()
+	# Testteki turlar seçimsiz geçsin: takvim çok ileriye alınır.
+	cm.election_anchor = 1000
+	GameRules.set_election_anchor(1000)
 	cm.turn_order = [1, 2, 3]
 	cm.current_turn_index = 0
 	cm.last_seats = {1: 250, 2: 100, 3: 150}
@@ -43,6 +46,11 @@ func new_game() -> void:
 	cm.funds = {1: 500.0, 2: 500.0, 3: 500.0}
 	cm.agenda = {}
 	cm.crisis = {}
+
+## Olağan 5 turluk takvime dön.
+func allow_elections() -> void:
+	cm.election_anchor = 0
+	GameRules.set_election_anchor(0)
 
 func give_turn(peer_id: int) -> void:
 	cm.current_turn_index = cm.turn_order.find(peer_id)
@@ -87,8 +95,7 @@ func _initialize() -> void:
 	cm.fixed_map_seed = 1950
 	mm.room_code = ""
 	gm.result_hold_seconds = 0.0
-	# Seçimler 8 yılda bir: testteki turlar seçimsiz geçer (seçim elle denenir).
-	GameRules.configure(8, 12)
+	GameRules.configure(2.5, 12)
 
 	print("=== 0) VERGİ YASASI KURALLARI ===")
 	new_game()
@@ -139,10 +146,11 @@ func _initialize() -> void:
 
 	print("")
 	print("=== 2) VERGİ ETKİSİ: TUR SONUNDA, SEÇİME YAKLAŞTIKÇA ARTAR ===")
-	GameRules.configure(2, 12)
+	GameRules.configure(2.5, 12)
 	new_game()
+	allow_elections()
 	var interval: int = GameRules.ELECTION_INTERVAL
-	check("seçim döngüsü 4 tur", interval == 4, str(interval))
+	check("seçim döngüsü 5 tur", interval == 5, str(interval))
 	var mults: Array = []
 	for r in range(1, interval + 1):
 		cm.round_number = r
@@ -184,6 +192,7 @@ func _initialize() -> void:
 	check("hükümet yokken kimseye yazılmaz", near(cm.voter_total(1), b1))
 	# Sıra sayısı vergiye çarpan olmaz; sadece turun kapanışı vergi işler.
 	new_game()
+	allow_elections()
 	cm.round_number = 1
 	cm.economy["tax"] = Economy.TAX_LOW
 	b1 = cm.voter_total(1)
@@ -197,7 +206,7 @@ func _initialize() -> void:
 	for i in 6:
 		cm._apply_tax_tick()
 	check("düşük vergi biriktikçe başbakanın oyu artar", election_share(1) > share_before, "%.2f -> %.2f" % [share_before, election_share(1)])
-	GameRules.configure(8, 12)
+	GameRules.configure(2.5, 12)
 
 	print("")
 	print("=== 4) HAZİNEDEN YATIRIM: TEK SEFER HARCAMA, DİLİMLER ===")
@@ -412,6 +421,8 @@ func _initialize() -> void:
 	r = cm.funding_range(1, "miting")
 	check("hükümet partisi de mitingi kasadan öder", near(float(r["max"]), 0.0) and not bool(r["state_allowed"]))
 	check("devlet paylı miting reddedilir", not cm.can_miting(1, p_mit, 1.0) and not cm.can_miting(1, p_mit, 0.5))
+	allow_elections()
+	cm.round_number = 4  # miting yalnız kampanya turlarında
 	var tm_before: float = cm.state_treasury()
 	var funds_mit: float = cm.funds_of(1)
 	cm._apply_miting_move(1, p_mit, 0.0)

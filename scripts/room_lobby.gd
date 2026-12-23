@@ -40,9 +40,6 @@ var leave_button: Button
 var copy_code_button: Button
 var code_label: Label
 var info_label: Label
-var interval_value_label: Label
-var interval_minus: Button
-var interval_plus: Button
 var count_value_label: Label
 var count_minus: Button
 var count_plus: Button
@@ -373,18 +370,12 @@ func _build_rules() -> Control:
 		button.pressed.connect(func(): MultiplayerManager.set_world_setting("presidential", mode))
 		systems.add_child(button)
 		world_choice_buttons["presidential"].append(button)
-	var interval_row := _stepper_row(vote_body, L.t("Seçimler kaç yılda bir"))
-	interval_minus = interval_row[0]
-	interval_value_label = interval_row[1]
-	interval_plus = interval_row[2]
 	var count_row := _stepper_row(vote_body, L.t("Kaç seçim olacak"))
 	count_minus = count_row[0]
 	count_value_label = count_row[1]
 	count_plus = count_row[2]
-	interval_minus.pressed.connect(func(): _change_game_length(-GameRules.ELECTION_INTERVAL_STEP, 0))
-	interval_plus.pressed.connect(func(): _change_game_length(GameRules.ELECTION_INTERVAL_STEP, 0))
-	count_minus.pressed.connect(func(): _change_game_length(0, -1))
-	count_plus.pressed.connect(func(): _change_game_length(0, 1))
+	count_minus.pressed.connect(func(): _change_election_count(-1))
+	count_plus.pressed.connect(func(): _change_election_count(1))
 	game_length_summary = _small("", UiTheme.HEAD, 12)
 	game_length_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	game_length_summary.custom_minimum_size.x = 1
@@ -609,7 +600,6 @@ func _refresh_settings_display() -> void:
 	year_edit.editable = owner
 	year_minus.disabled = not owner or GameRules.START_YEAR <= GameRules.START_YEAR_MIN
 	year_plus.disabled = not owner or GameRules.START_YEAR >= GameRules.START_YEAR_MAX
-	interval_value_label.text = GameRules.years_text(interval)
 	count_value_label.text = str(count)
 	var years: Array = []
 	for i in range(1, count + 1):
@@ -618,11 +608,9 @@ func _refresh_settings_display() -> void:
 		years = years.slice(0, 3) + ["…"] + years.slice(years.size() - 1)
 	game_length_summary.text = L.t("%d'de başlar, %s yıl sürer (bir tur 6 ay). Seçimler: %s.") % [GameRules.START_YEAR,
 		GameRules.years_text(interval * count), ", ".join(PackedStringArray(years))]
-	for button in [interval_minus, interval_plus, count_minus, count_plus]:
+	for button in [count_minus, count_plus]:
 		button.disabled = not owner
 	if owner:
-		interval_minus.disabled = interval <= GameRules.ELECTION_INTERVAL_MIN
-		interval_plus.disabled = interval >= GameRules.ELECTION_INTERVAL_MAX
 		count_minus.disabled = count <= GameRules.ELECTION_COUNT_MIN
 		count_plus.disabled = count >= GameRules.ELECTION_COUNT_MAX
 	threshold_value_label.text = "%%%s" % _format_threshold(t)
@@ -908,8 +896,8 @@ func _commit_start_year() -> void:
 	if year_edit.has_focus():
 		year_edit.release_focus()
 
-func _change_game_length(interval_delta: float, count_delta: int) -> void:
-	MultiplayerManager.set_game_length(MultiplayerManager.election_interval + interval_delta,
+func _change_election_count(count_delta: int) -> void:
+	MultiplayerManager.set_game_length(MultiplayerManager.election_interval,
 		MultiplayerManager.election_count + count_delta)
 
 func _on_new_map_pressed() -> void:

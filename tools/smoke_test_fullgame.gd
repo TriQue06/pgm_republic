@@ -76,15 +76,15 @@ func _initialize() -> void:
 
 	print("")
 	print("=== 3) ERKEN SECIM: TAKVIM KAYAR ===")
-	GameRules.configure(4, 8)   # 4 yilda bir = 8 tur; secimler 8, 16, 24...
+	GameRules.configure(2.5, 8)   # secimler 5, 10, 15... 40
 	cm.init_game()
 	gm.result_hold_seconds = 0.0
 	cm.turn_order = ids.duplicate()
 	cm.last_seats = {1: 150, 2: 200, 3: 50}
 	cm.election_seats = cm.last_seats.duplicate()
 	cm.round_number = 11
-	check("normal takvim: 16. turda secim var, 11'de yok",
-		GameRules.is_election_round(16) and not GameRules.is_election_round(11))
+	check("normal takvim: 15. turda secim var, 11'de yok",
+		GameRules.is_election_round(15) and not GameRules.is_election_round(11))
 	cm.funds[1] = 50.0
 	check("erken secim artik kart degil, bedelsiz hamle", not cm.can_play_card(1, cp.EARLY_ELECTION_CARD_TYPE) and GameRules.EARLY_ELECTION_FUNDS_COST == 0)
 	gm.submit_early_election(1)
@@ -95,22 +95,22 @@ func _initialize() -> void:
 	cm._finish_round()
 	check("donem sonunda sandiga gidildi", cm.last_election_round == 11, str(cm.last_election_round))
 	check("takvim kaydi: cipa 11", cm.election_anchor == 11 and GameRules.ELECTION_ANCHOR == 11)
-	check("sonraki secimler 19, 27 (16 degil)",
-		GameRules.is_election_round(19) and GameRules.is_election_round(27) and not GameRules.is_election_round(16))
+	check("sonraki secimler 16, 21 (15 degil)",
+		GameRules.is_election_round(16) and GameRules.is_election_round(21) and not GameRules.is_election_round(15))
 	check("bayrak temizlendi", not cm.early_election_pending)
 	# 0.0.224: seçim turunda erken seçim önergesi hiçbir yoldan açılmaz.
-	cm.round_number = 19
-	check("19. tur secim turu", cm.election_this_round())
+	cm.round_number = 16
+	check("16. tur secim turu", cm.election_this_round())
 	check("secim turunda erken secim hamlesi yok", not cm.can_early_election(1))
 	check("secim turunda onerge dogrudan da acilmaz", not gm.submit_early_election(2) and not gm.is_voting())
 	cm.round_number = 12
 	# 0.0.218: oyun ortasi ayar senkronu (configure) kaymis takvimi silmemeli.
 	var max_after_early: int = GameRules.MAX_ROUNDS
-	GameRules.configure(4, 8)
+	GameRules.configure(2.5, 8)
 	check("ayar senkronu sonrasi cipa ve oyun sonu korunur", GameRules.ELECTION_ANCHOR == 11 and GameRules.MAX_ROUNDS == max_after_early,
 		"cipa %d son %d/%d" % [GameRules.ELECTION_ANCHOR, GameRules.MAX_ROUNDS, max_after_early])
 	var next_after: int = cm.next_election_round()
-	check("sonraki secim simdiki yildan sonra", next_after == 19 and GameRules.election_year(next_after) > GameRules.year_of_round(cm.round_number),
+	check("sonraki secim simdiki yildan sonra", next_after == 16 and GameRules.election_year(next_after) > GameRules.year_of_round(cm.round_number),
 		"tur %d sonraki %d (%d)" % [cm.round_number, next_after, GameRules.election_year(next_after)])
 
 	print("")
@@ -123,16 +123,16 @@ func _initialize() -> void:
 
 	print("")
 	print("=== 5) ANAYASA DEGISIKLIGI (2/3 cogunluk) ===")
-	GameRules.configure(4, 8)
+	GameRules.configure(2.5, 8)
 	cm.init_game()
 	gm.result_hold_seconds = 0.0
 	cm.turn_order = ids.duplicate()
 	cm.last_seats = {1: 150, 2: 200, 3: 50}
 	cm.election_seats = cm.last_seats.duplicate()
 	cm.round_number = 12
-	cm.last_election_round = 8
+	cm.last_election_round = 10
 	mm.election_threshold = 7.0
-	mm.election_interval = 4
+	mm.election_interval = 2.5
 	check("anayasa gundem sarti aramaz", cm.can_propose_constitution(1))
 	var needed: int = gm.constitution_threshold_seats()
 	check("gereken cogunluk meclisin 2/3'u", needed == int(ceil(gm.total_seats() * 2.0 / 3.0)), str(needed))
@@ -148,11 +148,11 @@ func _initialize() -> void:
 	gm._apply_vote(1, gm.VOTE_YES)
 	gm._apply_vote(2, gm.VOTE_YES)
 	gm._apply_vote(3, gm.VOTE_NO)
-	check("2/3 varsa kurallar degisti", is_equal_approx(mm.election_threshold, 3.0) and mm.election_interval == 6,
-		"baraj %.1f, aralik %d" % [mm.election_threshold, mm.election_interval])
-	check("takvim son secimden itibaren yeni aralikla", GameRules.ELECTION_INTERVAL == 12 		and cm.election_anchor == 8 and GameRules.is_election_round(20), str(GameRules.ELECTION_ANCHOR))
-	check("anayasa sonrasi kalan secim sayisi korunur, son secim yeni araliga oturur (7 secim: 20..92)",
-		GameRules.MAX_ROUNDS == 92 and cm.remaining_elections() == 7, "son %d kalan %d" % [GameRules.MAX_ROUNDS, cm.remaining_elections()])
+	check("2/3 varsa kurallar degisti", is_equal_approx(mm.election_threshold, 3.0) and is_equal_approx(mm.election_interval, 2.5),
+		"baraj %.1f, aralik %.1f" % [mm.election_threshold, mm.election_interval])
+	check("anayasa donem uzunlugunu degistirmez", GameRules.ELECTION_INTERVAL == 5 and cm.election_anchor == 10 and GameRules.is_election_round(15))
+	check("anayasa sonrasi kalan secim sayisi korunur (15..40)", GameRules.MAX_ROUNDS == 40 and cm.remaining_elections() == 6,
+		"son %d kalan %d" % [GameRules.MAX_ROUNDS, cm.remaining_elections()])
 	check("ayni donemde ikinci yasa hakki yok", not cm.can_propose_constitution(1))
 	# 0.0.300: yasa sekmesi kapanmaz; her yasa türü turda birer kez.
 	check("anayasadan sonra ayni turda grup yasasi hala sunulabilir", not cm.parliament_closed_stages(1).has("law"))
