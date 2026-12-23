@@ -267,8 +267,12 @@ func _build_footer() -> void:
 	var quit := _button(L.t("Çıkış"), UiTheme.PANEL_LIGHT, 36.0)
 	quit.add_theme_font_size_override("font_size", int(13 * S))
 	quit.custom_minimum_size.x = 84 * S
-	quit.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	quit.position += Vector2(-84 * S - 16, -36 * S - 18)
+	# Konum açıkça verilir: hazır ayar + position farkı Godot 4.8'de başka yere düşüyordu.
+	quit.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	quit.offset_left = -187.0
+	quit.offset_top = -103.0
+	quit.offset_right = -61.0
+	quit.offset_bottom = -49.0
 	quit.pressed.connect(func(): get_tree().quit())
 	add_child(quit)
 

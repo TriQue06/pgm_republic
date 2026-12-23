@@ -614,8 +614,9 @@ func _rail_rect() -> Rect2:
 
 func _set_rect(control: Control, rect: Rect2) -> void:
 	control.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	control.position = rect.position
+	# Önce boyut: Godot 4.8'de boyut değişince denetim büyüme yönüne göre kayar.
 	control.size = rect.size
+	control.position = rect.position
 
 static func _section_label(text: String) -> Label:
 	# Konsept A .sh: 12 px kalın, soluk mavi-gri.
@@ -1337,8 +1338,8 @@ func _sync_parliament_to_slot() -> void:
 	rect.position -= clip_rect.position
 	if _parl_bg.position != rect.position or _parl_bg.size != rect.size:
 		_set_rect(_parl_bg, rect)
+		bottom_area.size = rect.size  # önce boyut (bkz. _set_rect)
 		bottom_area.position = rect.position
-		bottom_area.size = rect.size
 
 ## Her kare: oylama varsa harita meclisin yuvasına, meclis haritanın yerine
 ## kayar; bitince (gecikmeyle) geri döner.
