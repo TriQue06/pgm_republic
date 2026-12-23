@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://cp8anr86xxvt3"]
 
-[ext_resource type="Script" path="res://scripts/election_results.gd" id="1"]
-[ext_resource type="Theme" path="res://assets/ui/main_theme.tres" id="2"]
+[ext_resource type="Script" uid="uid://bfahd0nom57am" path="res://scripts/election_results.gd" id="1"]
+[ext_resource type="Theme" uid="uid://cmjk3bfl8mavr" path="res://assets/ui/main_theme.tres" id="2"]
 
-[node name="ElectionResults" type="Control"]
+[node name="ElectionResults" type="Control" unique_id=1570170316]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0

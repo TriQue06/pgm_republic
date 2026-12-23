@@ -16,7 +16,7 @@ run/main_scene="res://scenes/Lobby.tscn"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="PGMRepublic"
 config/quit_on_go_back=false
-config/features=PackedStringArray("4.7", "Mobile")
+config/features=PackedStringArray("4.8", "Mobile")
 config/icon="res://icon.svg"
 
 [audio]

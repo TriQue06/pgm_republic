@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://d1lax2p7q3r5s"]
 
 [ext_resource type="Script" uid="uid://iu4tx6fjbbb2" path="res://scripts/lobby.gd" id="1"]
-[ext_resource type="Theme" path="res://assets/ui/main_theme.tres" id="2"]
+[ext_resource type="Theme" uid="uid://cmjk3bfl8mavr" path="res://assets/ui/main_theme.tres" id="2"]
 
 [node name="Lobby" type="Control" unique_id=228045593]
 layout_mode = 3

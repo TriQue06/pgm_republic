@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://cg8mmf61xkoss" path="res://scripts/party_setup.gd" id="1"]
 
-[node name="PartySetup" type="Control"]
+[node name="PartySetup" type="Control" unique_id=381736761]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0

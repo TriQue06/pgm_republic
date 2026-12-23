@@ -1,9 +1,9 @@
-[gd_scene load_steps=3 format=3 uid="uid://c7g0v3rn0f0r1"]
+[gd_scene format=3 uid="uid://c7g0v3rn0f0r1"]
 
-[ext_resource type="Script" path="res://scripts/government_formation.gd" id="1"]
+[ext_resource type="Script" uid="uid://dn1m7x3xh7qxf" path="res://scripts/government_formation.gd" id="1"]
 [ext_resource type="Theme" uid="uid://cmjk3bfl8mavr" path="res://assets/ui/main_theme.tres" id="2"]
 
-[node name="GovernmentFormation" type="Control"]
+[node name="GovernmentFormation" type="Control" unique_id=406201656]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0

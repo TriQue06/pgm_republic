@@ -1,16 +1,15 @@
 [gd_scene format=3 uid="uid://cc2dv7lqytpbt"]
 
-[ext_resource type="Script" path="res://scripts/settings_overlay.gd" id="1"]
-[ext_resource type="Theme" path="res://assets/ui/main_theme.tres" id="2"]
+[ext_resource type="Script" uid="uid://dlwgvtrceofmt" path="res://scripts/settings_overlay.gd" id="1"]
+[ext_resource type="Theme" uid="uid://cmjk3bfl8mavr" path="res://assets/ui/main_theme.tres" id="2"]
 
-[node name="SettingsOverlay" type="CanvasLayer"]
-script = ExtResource("1")
+[node name="SettingsOverlay" type="CanvasLayer" unique_id=441101176]
 layer = 100
+script = ExtResource("1")
 
-[node name="OpenSettingsButton" type="Button" parent="."]
+[node name="OpenSettingsButton" type="Button" parent="." unique_id=269342753]
 unique_name_in_owner = true
-theme = ExtResource("2")
-layout_mode = 1
+anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -124.0
@@ -18,9 +17,10 @@ offset_top = 14.0
 offset_right = -16.0
 offset_bottom = 58.0
 grow_horizontal = 0
+theme = ExtResource("2")
 text = "Menü"
 
-[node name="FullScreenPanel" type="Control" parent="."]
+[node name="FullScreenPanel" type="Control" parent="." unique_id=406488675]
 unique_name_in_owner = true
 visible = false
 layout_mode = 3
@@ -29,5 +29,4 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-mouse_filter = 0
 theme = ExtResource("2")
