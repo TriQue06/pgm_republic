@@ -1,10 +1,10 @@
 # PGM: Republic · Yayın akışı
 
-Oyunun adı **PGM: Republic**. Dosya adlarında `PGMRepublic`, klasörlerde `pgm_republic`, GitHub deposu şimdilik `TriQue06/siyaset_oyunu_test_experimental` (yeniden adlandırma ertelendi). Eski "Siyaset Oyunu" adı kullanılmaz.
+Oyunun adı **PGM: Republic**. Dosya adlarında `PGMRepublic`, Godot projesi deponun kök klasöründedir (`project.godot` kökte); `website`, `relay-server`, `mods`, `konseptler`, `builds`, `build` içindeki `.gdignore` dosyaları bunları oyun paketinin dışında tutar, silmeyin. GitHub deposu şimdilik `TriQue06/siyaset_oyunu_test_experimental` (yeniden adlandırma ertelendi). Eski "Siyaset Oyunu" adı kullanılmaz.
 
 Kullanıcı, tamamlanan her oyun değişikliğinden sonra sürüm artırılıp Windows EXE ve Linux (Fedora) build üretilerek mevcut siteye yayınlanmasını istiyor (0.0.400'den beri iki platform tek zip'te; APK üretilmez, sitede Android düğmesi yok); bu işlemler için tekrar onay istemeyin.
 
-- `pgm_republic/project.godot` config/version, export_presets.cfg Windows file/product_version ve Android version/name/code değerlerini birlikte artırın.
+- `project.godot` config/version, export_presets.cfg Windows file/product_version ve Android version/name/code değerlerini birlikte artırın.
 - Godot 4.7.2 kullanılır. Windows'ta araç `C:\Users\baris\Desktop\Siyaset Oyunu Build\.godot` klasöründedir; Fedora'da `~/.local/bin/godot` (export şablonları `~/.local/share/godot/export_templates/4.7.2.stable`).
 - İki export üretin: Windows için export-release `PGMRepublic` -> `PGMRepublic-<version>.exe`, Linux için export-release `Linux` -> `PGMRepublic-<version>.x86_64`. Android/APK export'u yapılmaz.
 - Paketleri `build/release-<version>` içine üretin. İki export da başarıyla tamamlanmadan yayınlamayın.

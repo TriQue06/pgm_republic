@@ -1,6 +1,10 @@
-node_modules/
+# Godot
 .godot/
+/android/
 *.translation
 
-# Web (ve diger) disa aktarim ciktilari — 48 MB, depoya girmez.
-build/
+node_modules/
+
+# Dışa aktarım çıktıları depoya girmez (.gdignore: Godot da taramasın).
+/build/*
+!/build/.gdignore
