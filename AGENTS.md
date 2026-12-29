@@ -24,12 +24,20 @@
 - Herkese yayınlanan durum `CardManager._public_state` ve `_public_event`'ten geçer. El, anket, paketten çıkanlar ve satın alınan kart yalnız sahibine (`_receive_private`), anonim kartın yapanı yalnız oyun sonunda gider. Yeni gizli alan eklerseniz orada ayıklayın ve `tools/net_secrets_test.gd`'ye kontrol ekleyin.
 - Yeniden katılma kimliği (`_player_uids`) yalnız host'ta durur; `players` sözlüğü herkese yayınlandığı için oraya yazılmaz.
 
+## Seçmen ve ideoloji (0.0.406)
+
+- Katsayılar yalnız `scripts/voter_balance.gd` içinde; formüller `voter_model.gd` ve `ideology.gd` (saf fonksiyonlar), durum `society.gd` (`CardManager.society`). Arayüz, bot ve host aynı fonksiyonları kullanır.
+- Yeni yasa, gündem ya da ekonomi etkisi: yönünü `PoliticalMoves` içinde tanımlayın, `CardManager.apply_ideology_move` (konum) ve `add_social_effect` (memnuniyet) ile uygulayın; ön izlemesini `MoveRules`'a ekleyin.
+- Oran, sadakat, tutarlılık ve katılım hesaplanır, ayrıca saklanmaz.
+- İdeoloji ve memnuniyet herkese açık; `voter_base` yalnız host'ta, istemciye kendi partisininki özel yükle gider. Arayüz rakibin seçmenini `visible_group_votes` / `visible_loyalty` / `known_strength` ile (son anketten) okur.
+
 ## Testler
 
 - Duman testleri: `godot --headless --path . --script res://tools/smoke_test_<ad>.gd`. Testler oyuncu verisi klasörüne yazabilir: `APPDATA` değişkenini geçici bir klasöre yönlendirin.
 - Ağ testleri aynı anda başlatılan ayrı süreçlerdir (`-- --role=...`): `net_test` (host, client), `net_rejoin_test` (host, victim, spy), `net_secrets_test` (host, owner, spy). Röle: `relay-server` içinde `node --test`.
-- Turları elle döndüren testlerde afet kriz ekranı ve kabine toplantısı oyunu durdurur: `cm.tick` çağırın ya da `cm.disaster_scenes = false` / `cm.cabinet_meetings = false` yapın.
-- Bilinen sorunlar (29 Aralık 2026): `party_politics` kaldırılmış sabitler yüzünden derlenmiyor; `voter_groups`, `language` ve `hover_scroll` kalıyor; `approval` ve `cabinet` ("ret: gönderen kaybeder") kararsız. `offline_flow` geçer ama 4 dakikadan uzun sürer.
+- Turları elle döndüren testlerde afet kriz ekranı ve kabine toplantısı oyunu durdurur: `cm.tick` çağırın ya da `cm.disaster_scenes = false` / `cm.cabinet_meetings = false` yapın. Pasif oy hareketini ayırmak için `cm.society_rounds = false`.
+- Autoload kullanan sınıflara (VoterModel, MoveRules, PoliticalMoves) test betiğinden doğrudan başvurmayın, `load()` ile alın; yoksa derlenmez.
+- Bilinen sorunlar (29 Aralık 2026): `party_politics` kaldırılmış sabitler yüzünden derlenmiyor; `voter_groups`, `language` ve `hover_scroll` kalıyor; `approval` ("karşılanmayan ilde...") kalıyor, `cabinet` ("ret: gönderen kaybeder") kararsız. `offline_flow` geçer ama 4 dakikadan uzun sürer.
 
 ## Yayın (yalnız kullanıcı açıkça isterse)
 

@@ -537,7 +537,7 @@ func _group_token(group: String, percent: int, selected: bool) -> Button:
 	icon.ink_override = Color.WHITE if selected else g.lerp(C_INK, 0.45)
 	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(icon)
-	var pct := _text("%%%d" % percent, _font_body(), 12, Color.WHITE if selected else C_INK)
+	var pct := _text(L.pct(percent, 0), _font_body(), 12, Color.WHITE if selected else C_INK)
 	pct.modulate.a = 0.85
 	pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(pct)
@@ -608,6 +608,8 @@ func _build_miting() -> void:
 	_smear = -1  # 0.0.237: karalama yine ayrı kart (elden ile sürükle)
 	_body.add_child(_spacer())
 	var move := MoveRules.preview(TurnPhases.MITING, me, {"province": province_id, "tier": _miting_tier, "focus": _focus})
+	if not _focus.is_empty():
+		_body.add_child(EffectChips.row(move["changes"]))
 	var ok := bool(move["ok"]) and _focus.size() == slots
 	_body.add_child(_big(L.t("MİTİNG YAP"), GameRules.cost_text(float(move["cost"])), C_GO, 50, not ok, func(): _do_miting()))
 

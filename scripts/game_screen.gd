@@ -1566,13 +1566,31 @@ func _setup_side_column() -> void:
 		vbox.add_child(_economy_panel)
 		vbox.move_child(_economy_panel, 3)
 		_economy_panel.refresh()
+		# TOPLUM: üçgen ve memnuniyet (herkese açık).
+		_society_scroll = SmoothScrollContainer.new()
+		_society_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		_society_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_society_scroll.hide()
+		vbox.add_child(_society_scroll)
+		vbox.move_child(_society_scroll, 4)
+		_society_panel = SocietyPanel.new()
+		_society_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var gutter := MarginContainer.new()
+		gutter.add_theme_constant_override("margin_right", int(UiTheme.d(14)))
+		gutter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		gutter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		gutter.add_child(_society_panel)
+		_society_scroll.add_child(gutter)
 	_refresh_side_tabs()
 
 var _score_scroll: ScrollContainer
 var _score_box: VBoxContainer
-const SIDE_TAB_TITLES := ["HÜKÜMET", "SEÇİLİ"]
-const SIDE_TAB_ICONS := ["bank", "target"]
-const SIDE_TAB_SELECTED := 1
+const SIDE_TAB_TITLES := ["HÜKÜMET", "TOPLUM", "SEÇİLİ"]
+const SIDE_TAB_ICONS := ["bank", "people", "target"]
+const SIDE_TAB_SOCIETY := 1
+const SIDE_TAB_SELECTED := 2
+var _society_scroll: SmoothScrollContainer
+var _society_panel: SocietyPanel
 
 ## SKOR TABLOSU (sol sütun): zemin, sekmeler, VEKİL listesi (kaydırılabilir)
 ## ve PUAN tablosu.
@@ -1681,7 +1699,7 @@ func _on_side_tab(index: int) -> void:
 	_refresh_side_tabs()
 	# 0.0.386: yeni sekmenin içeriği yumuşakça belirir.
 	if changed:
-		for node in [government_vbox, _event_log]:
+		for node in [government_vbox, _event_log, _society_scroll]:
 			if node != null and node.visible:
 				UiMotion.fade_in(node, 0.18, 6.0)
 
@@ -1703,6 +1721,10 @@ func _refresh_side_tabs() -> void:
 		# Oylamada meclis yuvası büyür: ekonomi kutusu yer açar (hükümet bilgisi
 		# 720p'de de görünür kalsın), oylama bitince geri gelir.
 		_economy_panel.visible = not selected_open and _side_tab == 0 			and GovernmentManager.phase != GovernmentManager.Phase.VOTING
+	if _society_scroll != null:
+		_society_scroll.visible = not selected_open and _side_tab == SIDE_TAB_SOCIETY
+		if _society_scroll.visible:
+			_society_panel.refresh()
 	_refresh_approval()
 	_sync_parliament_to_slot()
 
@@ -3880,6 +3902,10 @@ func _select_target_province(province_id: String) -> void:
 # --- Davet / başvuru şeridi ------------------------------------------------------
 
 func _on_opinion_changed() -> void:
+	if _society_scroll != null and _society_scroll.visible:
+		_society_panel.refresh()
+	if _map_color == "ideoloji":
+		_apply_map_layer_colors()
 	_refresh_disaster()
 	# Erken seçim kararı / takvim kayması üst şeritte hemen görünsün.
 	_refresh_band_date()
@@ -5908,9 +5934,9 @@ func _ensure_map_clip() -> void:
 ## yanında görünüm paneli: RENK (il dolgusu) ve İŞARET (vekil noktaları ya da
 ## teşkilat şekilleri) birbirinden bağımsız seçilir. Seçim oyun ekranı yeniden
 ## kurulsa da (seçim gecesi dönüşü) korunur.
-const MAP_COLORS := ["parti", "guc", "teskilat", "emek", "kusak", "inanc", "yonetim"]
-const MAP_COLOR_TITLES := {"parti": "Parti", "guc": "Güç", "teskilat": "Teşkilat"}
-const MAP_COLOR_ICONS := {"parti": "flag", "guc": "bolt", "teskilat": "org"}
+const MAP_COLORS := ["parti", "guc", "teskilat", "ideoloji", "emek", "kusak", "inanc", "yonetim"]
+const MAP_COLOR_TITLES := {"parti": "Parti", "guc": "Güç", "teskilat": "Teşkilat", "ideoloji": "İdeoloji"}
+const MAP_COLOR_ICONS := {"parti": "flag", "guc": "bolt", "teskilat": "org", "ideoloji": "tri"}
 ## Spektrum renkleri: çiftin ilk grubu kırmızı, ikincisi mavi tonlar. %50'nin
 ## bir puan üstü en açık ton, SPECTRUM_FULL puan fark ve üstü en koyu ton.
 ## 0.0.356: spektrum uçları grupların KENDİ renkleri (eskiden kırmızı / mavi).
@@ -5931,7 +5957,7 @@ var _view_legend: HBoxContainer
 ## (harita üstündeki üçgenler) kaldırıldı. Renk anahtarı haritanın sağ altında.
 const MAP_RAIL_W := 50.0
 const MAP_RAIL_GAP := 8.0
-const MAP_RAIL_BUTTON := 40.0
+const MAP_RAIL_BUTTON := 36.0
 var _map_overlay: Control
 var _map_legend_card: PanelContainer
 
@@ -6146,6 +6172,10 @@ func _rebuild_layer_legend() -> void:
 			for level in GameRules.ORG_EPIC_LEVEL + 1:
 				stops.append(_map_tint(mine, float(level) / GameRules.ORG_EPIC_LEVEL))
 			_view_legend.add_child(_legend_bar(stops, "0", "3", true))
+		"ideoloji":
+			for id in Ideology.IDS:
+				_view_legend.add_child(UiIcons.rect("tri", 14.0, Ideology.color(id), 3.4))
+				_view_legend.add_child(_legend_note(Ideology.title(id)))
 		_:
 			var groups: Array = VoterGroups.PAIRS.get(_map_color, [])
 			if groups.size() == 2:
@@ -6226,6 +6256,20 @@ func _apply_map_layer_colors() -> void:
 					colors[province_id] = gradient.sample(_strength_t(projection[province_id], me))
 				else:
 					colors[province_id] = MAP_UNKNOWN_COLOR
+		"ideoloji":
+			for province_id in map_holder.get_all_province_ids():
+				var leans := Ideology.leans(CardManager.province_ideology(province_id))
+				var tint := SPECTRUM_EVEN
+				var total := 0.0
+				var mix := Color(0, 0, 0)
+				for id in leans:
+					# Kareyle ağırlık: baskın yönelimin rengi okunur kalır.
+					total += float(leans[id]) * float(leans[id])
+					mix += Ideology.color(id) * float(leans[id]) * float(leans[id])
+				if total > 0.000001:
+					# Karekök: oyun başındaki küçük kaymalar da görünür.
+					tint = tint.lerp(Color(mix / total, 1.0), sqrt(Ideology.commitment(CardManager.province_ideology(province_id))))
+				colors[province_id] = tint
 		_:
 			var groups: Array = VoterGroups.PAIRS.get(_map_color, [])
 			for province_id in map_holder.get_all_province_ids():

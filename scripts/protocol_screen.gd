@@ -249,7 +249,7 @@ func _bloc_line(owner: int) -> Control:
 		var pawn := PartyBadge.build(PartyManager.data_of(int(pid)), Vector2(26, 26), 64)
 		pawn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(pawn)
-	var label := _small(L.t("Protokol gücü %s · %d ortak") % [VoterGroups.percent_text(CardManager.protocol_bloc_share(owner)), members.size()], UiTheme.TEXT, 14)
+	var label := _small(L.t("Protokol gücü %s · %d ortak") % [_power_text(_bloc_power(owner)), members.size()], UiTheme.TEXT, 14)
 	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(label)
 	var points := 0
@@ -436,7 +436,7 @@ func _draft_bar() -> Control:
 func _list_order() -> Array:
 	var me := _me()
 	var ids: Array = CardManager._group_profiles().keys().filter(func(p): return int(p) != me)
-	ids.sort_custom(func(a, b): return CardManager.protocol_strength(int(a)) > CardManager.protocol_strength(int(b)))
+	ids.sort_custom(func(a, b): return _power(int(a)) > _power(int(b)))
 	return ids
 
 func _refresh_list() -> void:
@@ -518,7 +518,7 @@ func _party_row(pid: int) -> Control:
 	elif not CardManager.protocol_members(pid).is_empty():
 		sub = L.t("aday · %d ortak") % CardManager.protocol_members(pid).size()
 	else:
-		var closeness := CardManager.group_closeness(me, pid)
+		var closeness := CardManager.party_closeness(me, pid)
 		sub = L.t("yakınlık %s") % VoterGroups.percent_text(closeness * 100.0)
 		sub_color = UiTheme.GREEN_DARK if closeness >= 0.66 else (UiTheme.GOLD_DIM if closeness >= 0.4 else UiTheme.CRISIS)
 	var sub_label := _small(sub, sub_color, 11)
@@ -537,7 +537,7 @@ func _party_row(pid: int) -> Control:
 	power.add_theme_constant_override("separation", -4)
 	power.custom_minimum_size.x = 50
 	inner.add_child(power)
-	var value := UiTheme.mono_label(VoterGroups.percent_text(CardManager.protocol_strength(pid)), 17, UiTheme.TEXT, true)
+	var value := UiTheme.mono_label(_power_text(_power(pid)), 17, UiTheme.TEXT, true)
 	var unit := _small(L.t("güç"), UiTheme.TEXT_MUTED, 10)
 	for label in [value, unit]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -615,7 +615,7 @@ func _offer_card(owner: int, posts: Array) -> Control:
 	name_label.clip_text = true
 	name_label.custom_minimum_size.x = 1
 	texts.add_child(name_label)
-	var power := _small(L.t("protokol gücü %s") % VoterGroups.percent_text(CardManager.protocol_bloc_share(owner)), UiTheme.TEXT_MUTED, 11)
+	var power := _small(L.t("protokol gücü %s") % _power_text(_bloc_power(owner)), UiTheme.TEXT_MUTED, 11)
 	power.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(power)
 	var titles: Array = [L.t("Başkan yardımcılığı")]
@@ -686,9 +686,25 @@ func _on_send_pressed() -> void:
 
 # --- Parçalar -------------------------------------------------------------------
 
+## Oyuncunun bildiği güç (rakip: son anket ya da son seçim; −1 bilinmiyor).
+func _power(pid: int) -> float:
+	return CardManager.known_strength(multiplayer.get_unique_id(), pid)
+
+func _bloc_power(owner: int) -> float:
+	var total := _power(owner)
+	for pid in CardManager.protocol_members(owner):
+		var part := _power(int(pid))
+		if total < 0.0 or part < 0.0:
+			return -1.0
+		total += part
+	return total
+
+static func _power_text(value: float) -> String:
+	return VoterGroups.percent_text(value) if value >= 0.0 else "—"
+
 func _groups_of(pid: int) -> Dictionary:
 	if not _group_cache.has(pid):
-		_group_cache[pid] = CardManager.voter_group_totals(pid)
+		_group_cache[pid] = CardManager.visible_group_totals(multiplayer.get_unique_id(), pid)
 	return _group_cache[pid]
 
 func _party_color(pid: int) -> Color:

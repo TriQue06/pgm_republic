@@ -685,7 +685,7 @@ func _initialize() -> void:
 	pm.parties[1]["groups"] = all_first.duplicate()
 	pm.parties[2]["groups"] = all_second.duplicate()
 	pm.parties[3]["groups"] = all_first.duplicate()
-	check("yakinlik: ayni grup profili 1, tamamen zit 0", is_equal_approx(cm.group_closeness(1, 3), 1.0) and is_equal_approx(cm.group_closeness(1, 2), 0.0))
+	check("yakinlik: ayni grup profili 1, tamamen zit 0", is_equal_approx(cm.party_closeness(1, 3), 1.0) and is_equal_approx(cm.party_closeness(1, 2), 0.0))
 	var typical := VoterGroups.party_closeness(VoterGroups.start_affinities(["isci", "dindar"]), VoterGroups.start_affinities(["isveren", "ilerici"]))
 	# Hitap modeli: herkes %0'dan (çekirdekte %10'dan) başlar; profiller oyun içinde ayrışır.
 	check("baslangicta zit cekirdekli partiler henuz birbirine yakin ama ayni degil", typical > 0.6 and typical < 1.0, "%.2f" % typical)

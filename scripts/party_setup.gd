@@ -1,7 +1,7 @@
 extends Control
 ## PARTİ KURMA SİHİRBAZI (0.0.230) — eski "Siyasetçini Oluştur" ve "Partini Kur"
 ## ekranları TEK ekranda (0.0.365: siyasetçi adımı kalktı, oyuncu takma
-## adıyla anılır): 1 Parti kimliği (ad, logo, renk) · 2 Seçmen (2 çekirdek grup)
+## adıyla anılır): 1 Parti kimliği (ad, logo, renk) · 2 Seçmen (ideolojik eğilim ve 2 çekirdek grup)
 ## Adımlar sırayla gelir ama üstteki adım şeridinden istenen adıma atlanabilir.
 ## Sağda hep görünen ADAY KARTI (portre, meslek, parti) ve
 ## ODA listesi (herkesin partisi, hazır durumu; oda sahibine bot düzenleme).
@@ -31,6 +31,7 @@ var _party_name: String = ""
 var _icon_index: int = 0
 var _bg_color: Color = PartyPresets.COLORS[0]
 var _core: Array = []
+var _leaning := ""
 
 var _step: int = 0
 var _visited: Dictionary = {0: true}
@@ -60,6 +61,8 @@ var _icon_category := 0
 var _color_row: HFlowContainer
 # 2 seçmen
 var _core_grid: GridContainer
+var _triangle: IdeologyTriangle
+var _leaning_box: VBoxContainer
 # sağ sütun
 var _card_box: VBoxContainer
 var _players_list: VBoxContainer
@@ -70,7 +73,8 @@ func _ready() -> void:
 	if GameMap.province_ids().is_empty():
 		# Tek başına çalıştırılan sahne (oyun yok): örnek bir harita kur.
 		GameMap.generate_new(GameMap.DEFAULT_SEED)
-	_core = VoterGroups.random_core()
+	_leaning = String(Ideology.IDS[randi() % Ideology.IDS.size()])
+	_core = PoliticalMoves.random_core_for(_leaning)
 	_restore_own()
 	_build_ui()
 	_load_fields()
@@ -92,6 +96,8 @@ func _restore_own() -> void:
 		_icon_index = PartyPresets.clamp_icon_index(int(draft.get("icon_index", 0)))
 		if VoterGroups.is_valid_core(draft.get("core", [])):
 			_core = (draft["core"] as Array).duplicate()
+		if Ideology.is_id(String(draft.get("leaning", ""))):
+			_leaning = String(draft["leaning"])
 	if draft.has("bg_color"):
 		_bg_color = draft["bg_color"]
 	_bg_color = _first_free_color(_bg_color)
@@ -318,6 +324,20 @@ func _build_color_row() -> void:
 func _build_voters_page() -> Control:
 	var built := _scroll_page()
 	var page: VBoxContainer = built[1]
+	page.add_child(PopupKit.section(L.t("İdeoloji")))
+	var ideology := HBoxContainer.new()
+	ideology.add_theme_constant_override("separation", 16)
+	page.add_child(ideology)
+	_triangle = IdeologyTriangle.make(Vector2(270, 176))
+	_triangle.set_pickable()
+	_triangle.pole_pressed.connect(_on_leaning_pressed)
+	ideology.add_child(_triangle)
+	_leaning_box = VBoxContainer.new()
+	_leaning_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_leaning_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	_leaning_box.add_theme_constant_override("separation", 8)
+	ideology.add_child(_leaning_box)
+	page.add_child(PopupKit.section(L.t("Seçmen grupları")))
 	_core_grid = GridContainer.new()
 	_core_grid.columns = 2
 	_core_grid.add_theme_constant_override("h_separation", 8)
@@ -338,13 +358,42 @@ func _build_core_buttons() -> void:
 	for group in VoterGroups.GROUP_IDS:
 		_core_grid.add_child(_core_button(String(group)))
 
+func _build_leaning() -> void:
+	_triangle.clear()
+	_triangle.add_party({"bg_color": _bg_color, "icon_color": ICON_COLOR, "icon_index": _icon_index},
+		Ideology.at(_leaning, VoterBalance.PARTY_START), 30.0)
+	for child in _leaning_box.get_children():
+		_leaning_box.remove_child(child)
+		child.queue_free()
+	for id in Ideology.IDS:
+		var selected: bool = id == _leaning
+		var button := Button.new()
+		button.text = Ideology.title(id)
+		button.focus_mode = Control.FOCUS_NONE
+		button.custom_minimum_size = Vector2(0, 44)
+		button.add_theme_font_size_override("font_size", 15)
+		var face := Ideology.color(id).darkened(0.12) if selected else UiTheme.PANEL_LIGHT
+		UiSkin.skin_color_button(button, face)
+		var ink := UiSkin.text_on(face) if selected else UiTheme.TEXT
+		for prop in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			button.add_theme_color_override(prop, ink)
+		button.pressed.connect(_on_leaning_pressed.bind(id))
+		_leaning_box.add_child(button)
+
+func _on_leaning_pressed(id: String) -> void:
+	if id == _leaning or (_is_locked and not _editing_bot()):
+		return
+	_leaning = id
+	_push_party()
+	_refresh()
+
 func _core_button(group: String) -> Button:
 	var selected := _core.has(group)
 	var button := Button.new()
 	button.toggle_mode = true
 	button.focus_mode = Control.FOCUS_NONE
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.custom_minimum_size = Vector2(0, 58)
+	button.custom_minimum_size = Vector2(0, 52)
 	button.button_pressed = selected
 	var blocked := not selected and _core.size() >= VoterGroups.CORE_COUNT
 	button.disabled = blocked
@@ -449,6 +498,7 @@ func _refresh_card() -> void:
 	var core_row := HFlowContainer.new()
 	core_row.add_theme_constant_override("h_separation", 4)
 	party_texts.add_child(core_row)
+	core_row.add_child(PopupKit.chip(Ideology.title(_leaning), Ideology.color(_leaning)))
 	for group in _core:
 		core_row.add_child(PopupKit.chip(VoterGroups.title(String(group)), VoterGroups.color(String(group))))
 
@@ -574,6 +624,7 @@ func _refresh() -> void:
 		for prop in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 			b.add_theme_color_override(prop, font_color)
 	_refresh_identity()
+	_build_leaning()
 	_build_core_buttons()
 	_refresh_card()
 	_refresh_players()
@@ -628,7 +679,7 @@ func _on_ready_pressed() -> void:
 		return
 	_is_locked = not _is_locked
 	if _is_locked:
-		PartyManager.set_party_and_ready(_party_name, _icon_index, ICON_COLOR, _bg_color, _core, true)
+		PartyManager.set_party_and_ready(_party_name, _icon_index, ICON_COLOR, _bg_color, _core, true, _leaning)
 	else:
 		PartyManager.set_ready(false)
 	_refresh()
@@ -732,9 +783,9 @@ func _push_party() -> void:
 			PartyManager.set_my_color(_bg_color)
 		return
 	if _editing_bot():
-		PartyManager.set_bot_party(_edit_target, _party_name, _icon_index, _bg_color, _core)
+		PartyManager.set_bot_party(_edit_target, _party_name, _icon_index, _bg_color, _core, _leaning)
 		return
-	PartyManager.set_my_party(_party_name, _icon_index, ICON_COLOR, _bg_color, _core)
+	PartyManager.set_my_party(_party_name, _icon_index, ICON_COLOR, _bg_color, _core, _leaning)
 
 ## Parti verisi değişti: seçtiğim renk başka bir oyuncuya geçtiyse (aynı anda
 ## seçildi, host ilkini kabul etti) boş bir renge geçerim; düzenlenen botun
@@ -753,7 +804,7 @@ func _on_parties_updated() -> void:
 # --- Bot düzenleme -------------------------------------------------------------------
 
 func _own_snapshot() -> Dictionary:
-	return {"party": _party_name, "icon": _icon_index, "color": _bg_color, "core": _core.duplicate(),
+	return {"party": _party_name, "icon": _icon_index, "color": _bg_color, "core": _core.duplicate(), "leaning": _leaning,
 		"step": _step, "visited": _visited.duplicate()}
 
 ## Oda sahibi: bir botu düzenlemeye başla ya da kendine dön (bot_id = -1).
@@ -770,6 +821,7 @@ func _start_editing(bot_id: int) -> void:
 		_icon_index = int(b.get("icon", 0))
 		_bg_color = b.get("color", _bg_color)
 		_core = (b.get("core", _core) as Array).duplicate()
+		_leaning = String(b.get("leaning", _leaning))
 		_visited = b.get("visited", {0: true})
 		_step = int(b.get("step", 0))
 		_title.text = L.t("YENİ BİR PARTİ")
@@ -792,6 +844,9 @@ func _load_from_bot(bot_id: int) -> void:
 	_bg_color = party.get("bg_color", _bg_color)
 	var bot_core: Array = party.get("core", [])
 	_core = bot_core.duplicate() if VoterGroups.is_valid_core(bot_core) else VoterGroups.random_core()
+	_leaning = String(party.get("leaning", ""))
+	if not Ideology.is_id(_leaning):
+		_leaning = PoliticalMoves.default_leaning(_core)
 
 ## Taslağı metin alanlarına yazar (yazılırken çağrılmaz: imleç kaçmasın).
 func _load_fields() -> void:

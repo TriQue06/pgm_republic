@@ -111,9 +111,12 @@ func run_client() -> void:
 	cm.pack_opened.connect(func(event): opened.append(event.duplicate(true)))
 	var early_deeds := [false]
 	var foreign := [false]
+	var foreign_base := [false]
+	var pm = root.get_node("PartyManager")
 	cm.inventories_updated.connect(func():
 		var me_now: int = root.multiplayer.get_unique_id()
 		foreign[0] = foreign[0] or cm.inventories.keys().any(func(k): return k != me_now) or cm.polls.keys().any(func(k): return k != me_now)
+		foreign_base[0] = foreign_base[0] or cm.voter_base.keys().any(func(k): return k != cm.party_of(me_now))
 		if not cm.game_finished and not (cm.game_stats.get("deeds", []) as Array).is_empty():
 			early_deeds[0] = true)
 	var peer := ENetMultiplayerPeer.new()
@@ -125,6 +128,19 @@ func run_client() -> void:
 	var me: int = root.multiplayer.get_unique_id()
 	check("ağdan gelen durumda el ve anket alanı yok", not cm._received_snapshot.has("inventories") and not cm._received_snapshot.has("polls"))
 	check("başkasının eli ve anketi hiç görülmedi", not foreign[0])
+	# SEÇMEN (0.0.406): ideoloji ve memnuniyet herkese açık, taban yalnız sahibinde.
+	var pid: int = cm.party_of(me)
+	check("ağdan gelen durumda seçmen tabanı yok", not cm._received_snapshot.has("voter_base") and not cm._received_snapshot.has("election_groups"))
+	check("rakibin seçmen tabanı hiç görülmedi", not foreign_base[0])
+	check("kendi tabanı geldi", cm.voter_base.has(pid) and cm.group_vote_estimates(pid).size() == 8)
+	var hidden := true
+	for p in cm.party_ids():
+		if int(p) != pid:
+			hidden = hidden and cm.visible_group_votes(me, int(p)).is_empty() and cm.visible_loyalty(me, int(p)) < 0.0 \
+				and not pm.parties[int(p)].has("groups")
+	check("rakibin grup desteği ve gücü bilinmez", hidden)
+	check("ideoloji ve memnuniyet herkese açık", cm.society.parties.size() == 3 and cm.society.satisfaction.size() == 8)
+	check("tahmin yalnız teşkilatlı illerde", cm.projection_all(me).keys().all(func(id): return cm.sees_province_strength(me, id)))
 	check("anonim kartın yapanı oyun bitmeden gelmedi", not early_deeds[0])
 	check("oyun sonunda perde arkası geldi", (cm.game_stats.get("deeds", []) as Array).size() == 1)
 	var by_type := {}

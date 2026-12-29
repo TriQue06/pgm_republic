@@ -632,7 +632,7 @@ func _count_presidential() -> void:
 			var weights := {}
 			var total := 0.0
 			for candidate in running:
-				var weight := VoterGroups.party_closeness(effective_groups(int(pid)), effective_groups(int(candidate)))
+				var weight := party_closeness(int(pid), int(candidate))
 				weights[candidate] = weight
 				total += weight
 			for candidate in running:
@@ -694,6 +694,8 @@ const LARGE_MITING_TIER := 1
 const INVEST_TIERS := [{"cost": 50.0}, {"cost": 100.0}, {"cost": 150.0}]
 const DEFAULT_TIER := 1
 var enforce_turn_flow := true
+## Testler kapatabilir: tur sonunda pasif oy hareketi, memnuniyet ve protesto yok (0.0.406).
+var society_rounds := true
 ## Testler kapatabilir: tur başında kabine toplantısı açılmaz (0.0.360).
 var cabinet_meetings := true
 ## Testler kapatabilir: afet çıkınca kriz ekranı açılmaz (0.0.405).
@@ -955,22 +957,19 @@ func _apply_instant(peer_id: int, card_type: String, entry: Dictionary = {}) -> 
 func national_poll_snapshot(_peer_id: int) -> Dictionary:
 	var votes := {}
 	var seats := {}
-	var total := 0.0
 	var parties_now := party_ids()
 	var projection := projection_all()
 	for province_id in projection:
 		var entry: Dictionary = projection[province_id]
-		var weight := float(province_seat_count(province_id))
 		for pid in parties_now:
-			votes[pid] = float(votes.get(pid, 0.0)) + float(entry[pid]["percent"]) * weight
 			seats[pid] = int(seats.get(pid, 0)) + int(entry[pid]["seats"])
-		total += weight
-	for pid in votes:
-		votes[pid] = float(votes[pid]) / maxf(total, 1.0)
+	for pid in parties_now:
+		votes[pid] = expected_national_percent(int(pid))
 	var national_alloc := ElectionModel.allocate(votes, projected_eligible(), ElectionModel.NATIONAL_LIST_SEATS, true)
 	var result := {}
 	for pid in parties_now:
-		result[pid] = {"percent": float(votes.get(pid, 0.0)), "seats": int(seats.get(pid, 0)) + int(national_alloc.get(pid, 0))}
+		result[pid] = {"percent": float(votes.get(pid, 0.0)), "seats": int(seats.get(pid, 0)) + int(national_alloc.get(pid, 0)),
+			"groups": group_vote_estimates(int(pid)), "loyalty": loyalty_of(int(pid))}
 	return result
 
 ## Bu oyuncunun son anketi (yoksa boş): {"round", "parties"}.
@@ -1641,6 +1640,10 @@ func _resolve_cabinet() -> void:
 			for group in effects.keys():
 				scaled[group] = float(effects[group]) * mult
 			_cabinet_apply(int(pid), scaled)
+			apply_ideology_move(int(pid), "cabinet", PoliticalMoves.effects_direction(effects), mult, "", scaled.keys())
+		if approved:
+			for group in effects.keys():
+				add_social(String(group), "cabinet_good" if float(effects[group]) > 0.0 else "cabinet_bad")
 	_national_cache_frame = -1
 	cabinet["stage"] = "reveal"
 	var watchers := MultiplayerManager.players.size() - MultiplayerManager.bot_ids().size()
@@ -2463,7 +2466,8 @@ func miting_preset_focus(peer_id: int, province_id: String, reinforce: bool) -> 
 		var profile := province_profile(province_id)
 		var value := {}
 		for group in groups:
-			value[group] = VoterGroups.group_count(profile, group) * miting_identity_mult(party_of(peer_id), group)
+			value[group] = VoterGroups.group_count(profile, group) * miting_identity_mult(party_of(peer_id), group) \
+				* VoterModel.active_mult(local_affinity(peer_id, group, province_id), 1.0)
 		groups.sort_custom(func(a, b): return float(value[a]) > float(value[b]))
 	if reinforce:
 		_vb_ensure()
@@ -2766,9 +2770,9 @@ func pending_investments(peer_id: int) -> Array:
 				"rounds_left": int(entry["rounds_left"]), "investor": int(entry.get("party", -1))})
 	return result
 
-## İki partinin seçmen grubu yakınlığı: 1 aynı profil, 0 çok farklı.
-func group_closeness(a: int, b: int) -> float:
-	return VoterGroups.party_closeness(PartyManager.groups_of(party_of(a)), PartyManager.groups_of(party_of(b)))
+## İki partinin ideolojik yakınlığı: 1 aynı konum, 0 çok uzak.
+func party_closeness(a: int, b: int) -> float:
+	return clampf(1.0 - ideology_of(a).distance_to(ideology_of(b)) / VoterBalance.PARTY_DISTANCE, 0.0, 1.0)
 
 func organization_level(province_id: String, peer_id: int) -> int:
 	return int(organizations.get(province_id, {}).get(party_of(peer_id), 0))
@@ -2797,23 +2801,11 @@ func province_poll(peer_id: int, province_id: String) -> Dictionary:
 ## beklenen ulusal oyu baraj ve üstü olanlar (seçimle aynı kural; kimse
 ## geçemezse herkes).
 func projected_eligible() -> Array:
-	var national := {}
-	var total := 0.0
-	_vb_ensure()
+	_national_cache_frame = -1
+	var national := _expected_national()
 	var parties := _election_parties()
-	for province_id in _province_ids:
-		var seats := float(province_seat_count(province_id))
-		var shares := _expected_province_shares(province_id, parties)
-		for peer_id in shares.keys():
-			national[peer_id] = float(national.get(peer_id, 0.0)) + float(shares[peer_id]) * seats
-		total += seats
-	var eligible: Array = []
-	for peer_id in parties:
-		if total > 0.0 and float(national.get(peer_id, 0.0)) / total >= MultiplayerManager.election_threshold:
-			eligible.append(peer_id)
-	if eligible.is_empty():
-		eligible = parties
-	return eligible
+	var eligible := parties.filter(func(pid): return float(national.get(pid, 0.0)) * 100.0 >= MultiplayerManager.election_threshold)
+	return eligible if not eligible.is_empty() else parties
 
 ## Gürültüsüz beklenen il payları (peer -> yüzde): bağlı seçmen + kararsızların
 ## sandığa giden kısmı eşit bölünür (bkz. ElectionModel.voter_shares).
@@ -2837,18 +2829,16 @@ var _national_cache: Dictionary = {}
 func _expected_national() -> Dictionary:
 	if _national_cache_frame == Engine.get_process_frames() and not _national_cache.is_empty():
 		return _national_cache
-	var profiles := {}
-	var seats := {}
-	for province_id in _province_ids:
-		profiles[province_id] = province_profile(province_id)
-		seats[province_id] = province_seat_count(province_id)
+	_vb_ensure()
+	var parties := _election_parties()
 	var national := {}
 	var total := 0.0
 	for province_id in _province_ids:
-		var n := float(province_profile(province_id).get("_electorate", province_seat_count(province_id)))
-		var shares := expected_province_shares(province_id)
+		var state := _vb_province_state(String(province_id), parties)
+		var n := float(state.get("cast", 0.0))
+		var shares := ElectionModel.voter_shares(state, parties, {})
 		for peer_id in shares.keys():
-			national[peer_id] = float(national.get(peer_id, 0.0)) + float(shares[peer_id]) / 100.0 * n
+			national[peer_id] = float(national.get(peer_id, 0.0)) + float(shares[peer_id]) * n
 		total += n
 	if total > 0.0:
 		for peer_id in national.keys():
@@ -2860,6 +2850,8 @@ func _expected_national() -> Dictionary:
 ## Şimdi seçim olsa bu ilde: peer_id -> {"percent", "seats"} (gürültüsüz beklenen
 ## oylar, ildeki vekiller D'Hondt ile; baraj yok sayılır). Gözcü raporu için.
 func province_projection(province_id: String) -> Dictionary:
+	if _hides_rivals():
+		return (_voter_view.get("projection", {}) as Dictionary).get(province_id, {})
 	var shares := expected_province_shares(province_id)
 	var alloc := ElectionModel.allocate(shares, projected_eligible(), province_seat_count(province_id))
 	var result := {}
@@ -2872,6 +2864,8 @@ func province_projection(province_id: String) -> Dictionary:
 ## "seat_count"}. quotient: ildeki son kazanan D'Hondt bölümü (bir vekile ne
 ## kadar yakın olunduğunu ölçmek için). viewer = -1: tüm iller, gürültüsüz.
 func projection_all(viewer: int = -1) -> Dictionary:
+	if _hides_rivals():
+		return _voter_view.get("projection", {})
 	var eligible: Array = []
 	var result := {}
 	var parties_now := party_ids()
@@ -3050,6 +3044,7 @@ func init_game() -> void:
 	last_vote_shares = {}
 	last_seats = {}
 	last_province_results = {}
+	last_turnout = 0.0
 	passed_threshold = []
 	election_seats = {}
 	early_election_pending = false
@@ -3077,7 +3072,9 @@ func init_game() -> void:
 	# SEÇMEN TABANI: başlangıç hitabından (çekirdek gruplar, geçmiş) kurulur.
 	voter_base = {}
 	_vb_ready = false
+	society.reset(_province_ids.size())
 	_vb_ensure()
+	record_axis_positions(0)
 	credibility = {}
 	for peer_id in MultiplayerManager.players.keys():
 		credibility[peer_id] = CREDIBILITY_START
@@ -3159,6 +3156,8 @@ func abandon_game() -> void:
 	_secret_news.clear()
 	province_events = {}
 	province_profiles = {}
+	society = Society.new()
+	last_turnout = 0.0
 	miting_fatigue = {}
 	election_groups = {}
 	economy = Economy.start_state()
@@ -3396,6 +3395,7 @@ func _set_organization_level(peer_id: int, province_id: String, level: int) -> v
 	organizations[province_id] = entry
 	_national_cache_frame = -1
 	_log_province(province_id, L.t("%s teşkilatı · Seviye %d") % [_party_name(peer_id), level])
+	apply_ideology_move(peer_id, "organization", Vector2.ZERO, 1.0, province_id)
 	if level == 1:
 		_add_local(province_id, peer_id, PublicOpinion.org_activity(level), true)
 		_ease_turmoil(peer_id, PublicOpinion.TURMOIL_EASE_ORG)
@@ -3554,6 +3554,9 @@ func _apply_miting_positioning(peer_id: int, province_id: String, focus: Array =
 	var fatigue: Dictionary = miting_fatigue.get(pid, {})
 	# SEÇMEN TABANI (0.0.228): ildeki seçmenin bir kısmı çekilir (bkz. _vb_miting).
 	var gains := _vb_miting(pid, province_id, focus, _miting_mult(peer_id, province_id) * tier_mult * _own_effect(pid, 1.0), tier_mult)
+	apply_ideology_move(pid, "miting", PoliticalMoves.focus_direction(focus), tier_mult, province_id, focus)
+	apply_ideology_move(pid, "miting_other", Vector2.ZERO, tier_mult, province_id,
+		VoterGroups.GROUP_IDS.filter(func(group): return not focus.has(group)))
 	var national := national_group_counts()
 	for group in gains.keys():
 		var points := float(gains[group]) / maxf(1.0, float(national.get(group, 1.0))) * 100.0
@@ -3624,6 +3627,7 @@ func _apply_investment(peer_id: int, province_id: String, amount: float = Econom
 		parts[int(pid)] = float(shares[pid]) / maxf(0.0001, share_total) 			* PublicOpinion.org_action_mult(organization_level(province_id, int(pid)))
 		later[pid] = float(parts[int(pid)]) * scale * (1.0 - Economy.INVEST_IMMEDIATE) / float(Economy.INVEST_DELAY_ROUNDS)
 	_vb_invest(province_id, parts, scale * Economy.INVEST_IMMEDIATE)
+	_invest_satisfaction(province_id, scale)
 	if Economy.INVEST_IMMEDIATE < 1.0:
 		var pending: Array = economy.get("investments", [])
 		pending.append({"province": province_id, "party": investor, "round": round_number,
@@ -3661,23 +3665,10 @@ func group_vote_estimates(peer_id: int) -> Dictionary:
 		var result_vb := {}
 		if not voter_base.has(pid_vb):
 			return result_vb
-		var parties := _vb_parties()
-		for gi in VB_GROUPS:
-			var mine := 0.0
-			var attached_all := 0.0
-			var electorate := 0.0
-			for pi in _province_ids.size():
-				electorate += _vb_count(pi, gi)
-				for other in parties:
-					if voter_base.has(other):
-						var n := _vb_cell(voter_base[other], pi, gi)
-						attached_all += n
-						if other == pid_vb:
-							mine += n
-			var turnout := maxf(0.0, electorate - attached_all) * ElectionModel.UNDECIDED_TURNOUT
-			var cast := attached_all + turnout
-			var share := (mine + turnout / float(maxi(1, parties.size()))) / cast * 100.0 if cast > 0.0 else 0.0
-			result_vb[VoterGroups.GROUP_IDS[gi]] = share
+		if _hides_rivals():
+			return _voter_view.get("groups", {}) if pid_vb == party_of(multiplayer.get_unique_id()) else {}
+		for group in VoterGroups.GROUP_IDS:
+			result_vb[group] = float((_group_votes(String(group)) as Dictionary).get(pid_vb, 0.0))
 		return result_vb
 	var pid := party_of(peer_id)
 	var parties := _group_profiles()
@@ -3729,6 +3720,7 @@ func _apply_propaganda(peer_id: int, target_peer_id: int, province_id: String) -
 	_vb_scandal(target_peer_id, province_id, demote)
 	var lost := before - float(vb_province_state(province_id)["attached"].get(party_of(target_peer_id), 0.0))
 	_add_local(province_id, peer_id, PublicOpinion.PROPAGANDA_GAIN * org_mult, true)
+	apply_ideology_move(peer_id, "smear", Vector2.ZERO, 1.0, province_id)
 	_log_province(province_id, L.t("%s, %s karşıtı kampanya yaptı (%s ildeki seçmeninin %%%s'ini kaybetti)") % [
 		_party_name(peer_id), _party_name(target_peer_id), _party_name(target_peer_id), L.dec(lost / maxf(before, 0.0001) * 100.0, 0)])
 	_event_message = L.t("%s, %s'da %s karşıtı karalama kampanyası yaptı.") % [
@@ -3747,6 +3739,7 @@ func apply_law_result(proposer: int, law_type: String, votes: Dictionary, passed
 		stat_add(proposer, "laws")
 	if CardPresets.is_tax_law(law_type):
 		_apply_tax_stance(proposer, CardPresets.tax_law_level(law_type), votes)
+		_apply_law_ideology(proposer, law_type, votes, passed)
 		_apply_tax_result(proposer, CardPresets.tax_law_level(law_type), passed)
 		return
 	var law := CardPresets.law_data(law_type)
@@ -3764,6 +3757,8 @@ func apply_law_result(proposer: int, law_type: String, votes: Dictionary, passed
 	# GÜNDEM: gündemdeki gruba yasa sunanın kazancı büyür, kaybı aynı (+9 / −7).
 	if crisis_group() == group:
 		gain = PublicOpinion.LAW_CRISIS_GAIN_PASSED if passed else PublicOpinion.LAW_CRISIS_GAIN_REJECTED
+	# Memnuniyetsiz grubun talebini karşılamak daha çok seçmen getirir.
+	gain *= VoterModel.demand_mult(satisfaction_of(group))
 	var changes: Array = [
 		{"peer": proposer_party, "group": group, "amount": _own_effect(proposer_party, gain)},
 		{"peer": proposer_party, "group": opposite, "amount": -loss * backlash},
@@ -3789,6 +3784,7 @@ func apply_law_result(proposer: int, law_type: String, votes: Dictionary, passed
 				changes.append({"peer": voter_party, "group": opposite, "amount": _own_effect(voter_party, PublicOpinion.LAW_VOTE_NO_GAIN)})
 				changes.append({"peer": voter_party, "group": group, "amount": _own_effect(voter_party, -PublicOpinion.LAW_VOTE_NO_GAIN * backlash)})
 	_shift_law_groups(changes)
+	_apply_law_ideology(proposer, law_type, votes, passed)
 	# KOALİSYON UYUMU: başbakanın partisinin yasasına hükümet ortağının oyu
 	# ulusal puana yansır (kısmi).
 	var pm_party := GovernmentManager.main_gov_peer_id
@@ -4114,6 +4110,8 @@ const VB_SIZE_MIN := 0.35
 const VB_SIZE_MAX := 3.0
 
 var voter_base: Dictionary = {}
+## İdeoloji, memnuniyet ve protestolar (bkz. Society, VoterModel).
+var society := Society.new()
 var _vb_index: Dictionary = {}
 var _vb_counts := PackedFloat32Array()
 var _vb_size := PackedFloat32Array()
@@ -4188,7 +4186,15 @@ func _vb_ensure() -> void:
 	for pid in voter_base.keys():
 		if not parties.has(int(pid)):
 			voter_base.erase(pid)
+	society.ensure(_province_ids.size())
+	if _hides_rivals():
+		return
+	for pid in society.parties.keys():
+		if not parties.has(int(pid)):
+			society.parties.erase(pid)
 	for pid in parties:
+		if not society.parties.has(pid):
+			society.set_party(pid, _start_ideology(pid))
 		if not voter_base.has(pid) or (voter_base[pid] as PackedFloat32Array).size() != _province_ids.size() * VB_GROUPS * VB_LEVELS:
 			_vb_init_party(pid)
 
@@ -4343,13 +4349,8 @@ func _vb_opposite_loss(pid: int, pi: int, gi: int, gained: float, ratio: float =
 	if opposite >= 0:
 		_vb_demote_own(pid, pi, opposite, gained * ratio)
 
-## MİTİNG. mult: teşkilat × geçmiş × popülizm. Dönüş: grup -> çekilen seçmen.
-func _vb_miting(pid: int, province_id: String, focus: Array, mult: float, tier_mult: float = 1.0) -> Dictionary:
-	_vb_ensure()
-	var pi: int = _vb_index.get(province_id, -1)
-	var result := {}
-	if pi < 0 or not voter_base.has(pid):
-		return result
+## Mitingin her grupta seslendiği seçmen sayısı (grup sırasıyla).
+func _miting_amounts(pid: int, pi: int, focus: Array, mult: float) -> Array:
 	var electorate := 0.0
 	var weights := []
 	var weight_total := 0.0
@@ -4359,7 +4360,35 @@ func _vb_miting(pid: int, province_id: String, focus: Array, mult: float, tier_m
 		var w := n * (MITING_FOCUS_WEIGHT if focus.has(VoterGroups.GROUP_IDS[gi]) else 1.0)
 		weights.append(w)
 		weight_total += w
-	if weight_total <= 0.0:
+	var fatigue: Dictionary = miting_fatigue.get(pid, {})
+	var out := []
+	for gi in VB_GROUPS:
+		var group := String(VoterGroups.GROUP_IDS[gi])
+		out.append(electorate * MITING_PULL * mult * float(weights[gi]) / maxf(1.0, weight_total)
+			* PublicOpinion.miting_fatigue_mult(float(fatigue.get(group, 0.0))) * miting_identity_mult(pid, group) * active_mult(pid, pi, gi))
+	return out
+
+## Ön izleme: hedef gruplarda ildeki seçmenin yüzde kaçı kazanılabilir.
+func miting_reach(peer_id: int, province_id: String, focus: Array, tier_mult: float) -> Array:
+	var pid := party_of(peer_id)
+	_vb_check()
+	var pi: int = _vb_index.get(province_id, -1)
+	if pi < 0 or not society.parties.has(pid):
+		return []
+	var amounts := _miting_amounts(pid, pi, focus, _miting_mult(peer_id, province_id) * tier_mult * _own_effect(pid, 1.0))
+	var out: Array = []
+	for group in focus:
+		var gi := VoterGroups.GROUP_IDS.find(group)
+		if gi >= 0:
+			out.append({"group": String(group), "share": float(amounts[gi]) / maxf(1.0, _vb_count(pi, gi)) * 100.0})
+	return out
+
+## MİTİNG. mult: teşkilat × geçmiş × popülizm. Dönüş: grup -> çekilen seçmen.
+func _vb_miting(pid: int, province_id: String, focus: Array, mult: float, tier_mult: float = 1.0) -> Dictionary:
+	_vb_ensure()
+	var pi: int = _vb_index.get(province_id, -1)
+	var result := {}
+	if pi < 0 or not voter_base.has(pid):
 		return result
 	# Önce mevcut tabanı güçlendir. Bu mitingde kazanılanlar 1. seviyede başlar.
 	for group in focus:
@@ -4368,12 +4397,9 @@ func _vb_miting(pid: int, province_id: String, focus: Array, mult: float, tier_m
 			continue
 		var rates := miting_loyalty_rates(pid, province_id, String(group), focus.size(), tier_mult)
 		_vb_promote(pid, pi, gi, rates.x * vb_size_factor(pi), rates.y * vb_size_factor(pi))
-	var total := electorate * MITING_PULL * mult
-	var fatigue: Dictionary = miting_fatigue.get(pid, {})
+	var amounts := _miting_amounts(pid, pi, focus, mult)
 	for gi in VB_GROUPS:
-		var group := String(VoterGroups.GROUP_IDS[gi])
-		var amount: float = total * float(weights[gi]) / weight_total * PublicOpinion.miting_fatigue_mult(float(fatigue.get(group, 0.0))) 			* miting_identity_mult(pid, group)
-		result[group] = _vb_pull(pid, pi, gi, amount, MITING_STEAL, MITING_DEMOTE)
+		result[String(VoterGroups.GROUP_IDS[gi])] = _vb_pull(pid, pi, gi, float(amounts[gi]), MITING_STEAL, MITING_DEMOTE)
 	# 0.0.316: önce bütün kazançlar, sonra zıt grup kayıpları: zıt iki grup
 	# birlikte hedeflenince sıra fark etmez (işveren 5 / işçi 5 -> ikisinde +2).
 	for gi in VB_GROUPS:
@@ -4426,7 +4452,7 @@ func _vb_national_group(pid: int, group: String, amount: float, promote: Array =
 	var before := float(PartyManager.groups_of(pid).get(group, 0.0))
 	for pi in _province_ids.size():
 		if amount > 0.0:
-			var got := _vb_pull(pid, pi, gi, _vb_count(pi, gi) * amount / 100.0 * NATIONAL_PULL_MULT, NATIONAL_STEAL, NATIONAL_DEMOTE)
+			var got := _vb_pull(pid, pi, gi, _vb_count(pi, gi) * amount / 100.0 * NATIONAL_PULL_MULT * active_mult(pid, pi, gi), NATIONAL_STEAL, NATIONAL_DEMOTE)
 			if opposite:
 				_vb_opposite_loss(pid, pi, gi, got, loss_ratio)
 			_vb_promote(pid, pi, gi, float(promote[0]), float(promote[1]))
@@ -4459,28 +4485,56 @@ func vb_province_state(province_id: String) -> Dictionary:
 ## Callers scanning the country validate the base once, outside the province loop.
 func _vb_province_state(province_id: String, parties: Array) -> Dictionary:
 	var pi: int = _vb_index.get(province_id, -1)
-	var attached := {}
-	var undecided := 0.0
 	if pi < 0:
-		return {"attached": attached, "undecided": 0.0}
-	var used := 0.0
-	var electorate := 0.0
+		return {"attached": {}, "undecided": 0.0}
+	var attached := {}
+	var votes := {}
+	var split := {}
+	var campaign := {}
 	var protected_parties: Array = []
+	var campaign_mean := 0.0
+	var active: Array = parties.filter(func(pid): return voter_base.has(pid))
+	_refresh_pull()
+	for pid in parties:
+		attached[pid] = 0.0
+		votes[pid] = 0.0
+		split[pid] = 0.0
+		var org := organization_level(province_id, int(pid))
+		campaign[pid] = VoterModel.campaign_turnout(_campaign_activity(int(pid)), org)
+		campaign_mean += float(campaign[pid]) / parties.size()
+		if org == GameRules.ORG_EPIC_LEVEL:
+			protected_parties.append(pid)
+	var in_disaster := _province_in_disaster(province_id)
+	var undecided := 0.0
+	var cast := 0.0
 	for gi in VB_GROUPS:
-		electorate += _vb_count(pi, gi)
-	var all_parties := parties
-	for pid in all_parties:
-		var n := 0.0
-		if voter_base.has(pid):
-			for gi in VB_GROUPS:
-				n += _vb_cell(voter_base[pid], pi, gi)
-		if parties.has(pid):
-			attached[pid] = n
-			if organization_level(province_id, int(pid)) == GameRules.ORG_EPIC_LEVEL:
-				protected_parties.append(pid)
-		used += n
-	undecided = maxf(0.0, electorate - used)
-	return {"attached": attached, "undecided": undecided, "protected": protected_parties}
+		var conditions := VoterModel.condition_turnout(society.satisfaction_of(VoterGroups.GROUP_IDS[gi]), in_disaster)
+		var cell := pi * VB_GROUPS + gi
+		var i := cell * VB_LEVELS
+		var used := 0.0
+		var weights := {}
+		var weight_total := 0.0
+		for pid in active:
+			var arr: PackedFloat32Array = voter_base[pid]
+			var n := arr[i] + arr[i + 1] + arr[i + 2]
+			used += n
+			attached[pid] += n
+			var c := float(campaign[pid])
+			var voted := arr[i] * VoterModel.attached_turnout(0, c, conditions) + arr[i + 1] * VoterModel.attached_turnout(1, c, conditions) \
+				+ arr[i + 2] * VoterModel.attached_turnout(2, c, conditions)
+			votes[pid] += voted
+			cast += voted
+			weights[pid] = VoterModel.undecided_weight((_pull[pid] as PackedFloat32Array)[cell])
+			weight_total += float(weights[pid])
+		var free := maxf(0.0, _vb_count(pi, gi) - used)
+		undecided += free
+		var free_votes := free * VoterModel.undecided_turnout(campaign_mean, conditions)
+		if weight_total > 0.0:
+			cast += free_votes
+			for pid in weights:
+				split[pid] += free_votes * float(weights[pid]) / weight_total
+	return {"attached": attached, "undecided": undecided, "protected": protected_parties,
+		"votes": votes, "undecided_votes": split, "cast": cast}
 
 func vb_election_state() -> Dictionary:
 	_vb_ensure()
@@ -4521,6 +4575,297 @@ func _vb_unpack(data) -> void:
 		for pid in data:
 			voter_base[int(pid)] = PackedFloat32Array(data[pid])
 	_vb_ready = false
+	if _hides_rivals():
+		_vb_check()
+		_vb_sync_all()
+
+# --- İDEOLOJİ, KATILIM VE MEMNUNİYET (0.0.406) ------------------------------------
+## Durum Society'de, formüller VoterModel'de, katsayılar VoterBalance'ta,
+## hamlelerin anlamı PoliticalMoves'tadır. Burası yalnız bağlar.
+
+## Son seçimde sandığa giden seçmenin yüzdesi.
+var last_turnout := 0.0
+## parti -> her (il, grup) hücresindeki çekicilik; _pull_key değişince yenilenir.
+var _pull: Dictionary = {}
+var _pull_key: Array = []
+
+func _start_ideology(pid: int) -> Vector2:
+	var data := PartyManager.data_of(pid)
+	var leaning := String(data.get("leaning", ""))
+	if not Ideology.is_id(leaning):
+		leaning = PoliticalMoves.default_leaning(data.get("core", []))
+	return Ideology.at(leaning, VoterBalance.PARTY_START)
+
+## Partinin tek ulusal ideolojik konumu.
+func ideology_of(peer_id: int) -> Vector2:
+	return society.party(party_of(peer_id))
+
+## Tutarlılık (0..1): son turlardaki kaymadan hesaplanır.
+func consistency_of(peer_id: int) -> float:
+	var pid := party_of(peer_id)
+	return VoterModel.consistency(axis_history.get(pid, {}).get("path", []), society.party(pid), round_number)
+
+## Ani dönüşün bedelsiz payından kalan (hamle ön izlemesi için).
+func consistency_after(peer_id: int, direction: Vector2, step: float) -> float:
+	var pid := party_of(peer_id)
+	return VoterModel.consistency(axis_history.get(pid, {}).get("path", []), VoterModel.party_shift(society.party(pid), direction, step), round_number)
+
+## Grubun ildeki ideolojik konumu ("" = ülke geneli, seçmen ağırlıklı).
+func voter_ideology(group: String, province_id: String = "") -> Vector2:
+	_vb_check()
+	var gi := VoterGroups.GROUP_IDS.find(group)
+	if gi < 0:
+		return Vector2.ZERO
+	if province_id != "":
+		return society.cell(int(_vb_index.get(province_id, -1)), gi)
+	var sum := Vector2.ZERO
+	var total := 0.0
+	for pi in _province_ids.size():
+		sum += society.cell(pi, gi) * _vb_count(pi, gi)
+		total += _vb_count(pi, gi)
+	return sum / total if total > 0.0 else Vector2.ZERO
+
+## İlin ortalama ideolojik konumu (seçmen ağırlıklı).
+func province_ideology(province_id: String) -> Vector2:
+	_vb_check()
+	var pi := int(_vb_index.get(province_id, -1))
+	if pi < 0:
+		return Vector2.ZERO
+	var sum := Vector2.ZERO
+	var total := 0.0
+	for gi in VB_GROUPS:
+		sum += society.cell(pi, gi) * _vb_count(pi, gi)
+		total += _vb_count(pi, gi)
+	return sum / total if total > 0.0 else Vector2.ZERO
+
+## Partinin bu ildeki gruba ideolojik yakınlığı (0..1; 0,5 nötr).
+func local_affinity(peer_id: int, group: String, province_id: String) -> float:
+	return VoterModel.affinity(ideology_of(peer_id), voter_ideology(group, province_id))
+
+func active_mult(pid: int, pi: int, gi: int) -> float:
+	return VoterModel.active_mult(VoterModel.affinity(society.party(pid), society.cell(pi, gi)), consistency_of(pid))
+
+## MERKEZİ HAMLE ETKİSİ: partinin konumu yöne kayar, ulaşılan seçmen partinin
+## yeni konumuna yaklaşır. kind: VoterBalance.MOVES anahtarı. province_id "" =
+## bütün iller, groups [] = bütün gruplar.
+func apply_ideology_move(peer_id: int, kind: String, direction: Vector2, scale: float = 1.0, province_id: String = "", groups: Array = []) -> void:
+	var pid := party_of(peer_id)
+	if not _is_authority() or not society.parties.has(pid) or not is_finite(scale) or scale <= 0.0:
+		return
+	society.shift_party(pid, direction, PoliticalMoves.party_step(kind) * scale)
+	var step := PoliticalMoves.voter_step(kind) * scale
+	if step <= 0.0:
+		return
+	_vb_check()
+	var target := society.party(pid)
+	for pi in _province_ids.size():
+		if province_id != "" and String(_province_ids[pi]) != province_id:
+			continue
+		for gi in VB_GROUPS:
+			if groups.is_empty() or groups.has(VoterGroups.GROUP_IDS[gi]):
+				society.persuade(pi, gi, target, step)
+
+## Yasa: sunan ve oy veren partiler yasanın yönüne (HAYIR: tersine) kayar;
+## geçerse grupların memnuniyeti de değişir.
+func _apply_law_ideology(proposer: int, law_type: String, votes: Dictionary, passed: bool) -> void:
+	var direction := PoliticalMoves.law_direction(law_type)
+	var kind := "tax" if CardPresets.is_tax_law(law_type) else ("law" if passed else "law_rejected")
+	var vote_kind := "tax_vote" if kind == "tax" else "law_vote"
+	var touched: Array = PoliticalMoves.law_social(law_type)
+	var pleased: Array = []
+	for item in touched:
+		if float(VoterBalance.SOCIAL[item["key"]][0]) > 0.0:
+			pleased.append(String(item["group"]))
+	if not direction.is_zero_approx():
+		apply_ideology_move(proposer, kind, direction, 1.0, "", pleased)
+		for voter in votes.keys():
+			var pid := party_of(int(voter))
+			if pid == party_of(proposer) or int(voter) != pid:
+				continue
+			match GovernmentManager.normalize_vote(votes[voter]):
+				GovernmentManager.VOTE_YES:
+					apply_ideology_move(pid, vote_kind, direction)
+				GovernmentManager.VOTE_NO:
+					apply_ideology_move(pid, vote_kind, -direction)
+	if passed:
+		for item in touched:
+			add_social(String(item["group"]), String(item["key"]))
+
+## Gruba tanımlı bir toplumsal etki (bkz. VoterBalance.SOCIAL).
+func add_social(group: String, key: String) -> void:
+	add_social_effect(group, float(VoterBalance.SOCIAL[key][0]), int(VoterBalance.SOCIAL[key][1]))
+
+## Serbest toplumsal etki: tur başına puan ve tur sayısı.
+func add_social_effect(group: String, amount: float, rounds: int) -> void:
+	if _is_authority():
+		society.add_effect(group, amount, rounds)
+
+## Yatırım, ildeki grupları ülkedeki paylarına göre memnun eder.
+func _invest_satisfaction(province_id: String, scale: float) -> void:
+	var here := province_profile(province_id)
+	var national := national_group_counts()
+	for group in VoterGroups.GROUP_IDS:
+		var share := VoterGroups.group_count(here, group) / maxf(1.0, float(national.get(group, 1.0)))
+		add_social_effect(group, VoterBalance.INVEST_SATISFACTION * scale * share / VoterBalance.INVEST_TURNS, VoterBalance.INVEST_TURNS)
+
+func satisfaction_of(group: String) -> float:
+	return society.satisfaction_of(group)
+
+## Tur sonunda beklenen memnuniyet değişimi.
+func satisfaction_trend(group: String) -> float:
+	return society.trend(group, crisis_group())
+
+## Partinin sadakati (0..100): ülke genelindeki seviye dağılımından.
+func loyalty_of(peer_id: int, province_id: String = "") -> float:
+	_vb_ensure()
+	var pid := party_of(peer_id)
+	if not voter_base.has(pid):
+		return 0.0
+	var arr: PackedFloat32Array = voter_base[pid]
+	var levels := [0.0, 0.0, 0.0]
+	for pi in _province_ids.size():
+		if province_id != "" and String(_province_ids[pi]) != province_id:
+			continue
+		for gi in VB_GROUPS:
+			for level in VB_LEVELS:
+				levels[level] += arr[_vb_i(pi, gi, level)]
+	return VoterModel.loyalty(levels) * 100.0
+
+## Partinin sürmekte olan kampanyası (mitinglerle ulaştığı seçmen puanı).
+func _campaign_activity(pid: int) -> float:
+	var total := 0.0
+	for value in (miting_fatigue.get(pid, {}) as Dictionary).values():
+		total += float(value)
+	return total
+
+func _province_in_disaster(province_id: String) -> bool:
+	for entry in open_disasters():
+		if (entry["provinces"] as Array).has(province_id):
+			return true
+	return false
+
+## Çekicilik tablosu: yalnız ideoloji, memnuniyet ya da hükümet değişince.
+func _refresh_pull() -> void:
+	var gov: Array = GovernmentManager.government_party_ids() if GovernmentManager.has_government() else []
+	var parties := _vb_parties()
+	var key := [society.get_instance_id(), society.revision, _province_ids.size(), gov, parties]
+	if key == _pull_key:
+		return
+	_pull_key = key
+	_pull = {}
+	var cells: Array = []
+	var weights := PackedFloat32Array()
+	for pi in _province_ids.size():
+		for gi in VB_GROUPS:
+			var cell := society.cell(pi, gi)
+			cells.append(cell)
+			weights.append(Ideology.commitment(cell))
+	for pid in parties:
+		var position := society.party(pid)
+		var core: Array = PartyManager.data_of(pid).get("core", [])
+		var table := PackedFloat32Array()
+		table.resize(cells.size())
+		# İki terim: ideolojiye bakmayan seçmendeki değer ve yakınlıkla değişen kısım.
+		for gi in VB_GROUPS:
+			var group := String(VoterGroups.GROUP_IDS[gi])
+			var interest := VoterModel.interest(position, group, core)
+			var base := VoterModel.attraction(0.5, interest, society.satisfaction_of(group), gov.has(pid))
+			for pi in _province_ids.size():
+				var i := pi * VB_GROUPS + gi
+				table[i] = base
+				if weights[i] > 0.0:
+					table[i] += VoterBalance.WEIGHT_IDEOLOGY * (VoterModel.affinity(position, cells[i]) - 0.5)
+		_pull[pid] = table
+
+## TUR SONU: memnuniyet ilerler, protestolar çıkar, seçmen pasif olarak hareket eder.
+func _society_round() -> void:
+	_vb_ensure()
+	society.advance_satisfaction(crisis_group())
+	_roll_protests()
+	_passive_voters()
+	_national_cache_frame = -1
+
+func _roll_protests() -> void:
+	var profiles := province_voters()
+	var ranked := {}
+	for group in VoterGroups.GROUP_IDS:
+		if society.satisfaction_of(group) >= VoterBalance.PROTEST_THRESHOLD:
+			continue
+		var share := {}
+		for id in _province_ids:
+			share[id] = VoterGroups.share(profiles.get(id, {}), group)
+		var ids: Array = _province_ids.duplicate()
+		ids.sort_custom(func(a, b): return float(share[a]) > float(share[b]))
+		ranked[group] = ids
+	for protest in society.roll_protests(_crisis_rng, ranked, round_number):
+		var group := String(protest["group"])
+		var province_id := String(protest["province"])
+		var text := L.t("%s: %s protestosu") % [_province_name(province_id), VoterGroups.title(group)]
+		_log_province(province_id, L.t("%s protestosu") % VoterGroups.title(group))
+		_approval_add(text, VoterModel.protest_approval(society.satisfaction_of(group)))
+		_pending_log.append({"text": text, "peer_id": -1, "province": province_id, "kind": "protest"})
+
+## PASİF OY HAREKETİ: her (il, grup) hücresinde VoterModel.passive_step.
+func _passive_voters() -> void:
+	_refresh_pull()
+	var parties := _vb_parties()
+	var trust := {}
+	for pid in parties:
+		trust[pid] = consistency_of(pid)
+	for pi in _province_ids.size():
+		for gi in VB_GROUPS:
+			var i := _vb_i(pi, gi, 0)
+			var cells := {}
+			var pull := {}
+			for pid in parties:
+				var arr: PackedFloat32Array = voter_base[pid]
+				cells[pid] = [arr[i], arr[i + 1], arr[i + 2]]
+				pull[pid] = (_pull[pid] as PackedFloat32Array)[pi * VB_GROUPS + gi]
+			var next := VoterModel.passive_step(cells, _vb_undecided(pi, gi), pull, trust, society.satisfaction_of(VoterGroups.GROUP_IDS[gi]))
+			for pid in parties:
+				var arr: PackedFloat32Array = voter_base[pid]
+				for level in VB_LEVELS:
+					arr[i + level] = maxf(0.0, float(next[pid][level]))
+				voter_base[pid] = arr
+	_vb_sync_all()
+
+## Grubun kullanılan oylarının partilere dağılımı (yüzde; toplam 100).
+func _group_votes(group: String) -> Dictionary:
+	_vb_ensure()
+	_refresh_pull()
+	var gi := VoterGroups.GROUP_IDS.find(group)
+	var parties := _vb_parties()
+	var activity := {}
+	for pid in parties:
+		activity[pid] = _campaign_activity(pid)
+	var out := {}
+	var total := 0.0
+	for pi in _province_ids.size():
+		var province_id := String(_province_ids[pi])
+		var conditions := VoterModel.condition_turnout(society.satisfaction_of(group), _province_in_disaster(province_id))
+		var i := _vb_i(pi, gi, 0)
+		var used := 0.0
+		var campaign_mean := 0.0
+		var weights := {}
+		var weight_total := 0.0
+		for pid in parties:
+			var arr: PackedFloat32Array = voter_base[pid]
+			var campaign := VoterModel.campaign_turnout(float(activity[pid]), organization_level(province_id, pid))
+			campaign_mean += campaign / parties.size()
+			for level in VB_LEVELS:
+				used += arr[i + level]
+				var voted := arr[i + level] * VoterModel.attached_turnout(level, campaign, conditions)
+				out[pid] = float(out.get(pid, 0.0)) + voted
+				total += voted
+			weights[pid] = VoterModel.undecided_weight((_pull[pid] as PackedFloat32Array)[pi * VB_GROUPS + gi])
+			weight_total += float(weights[pid])
+		var free := maxf(0.0, _vb_count(pi, gi) - used) * VoterModel.undecided_turnout(campaign_mean, conditions)
+		for pid in weights:
+			out[pid] = float(out[pid]) + free * float(weights[pid]) / weight_total
+		total += free if not weights.is_empty() else 0.0
+	for pid in out:
+		out[pid] = float(out[pid]) / total * 100.0 if total > 0.0 else 0.0
+	return out
 
 # --- Grup yakınlıkları -------------------------------------------------
 
@@ -4709,7 +5054,7 @@ func _redistribute_rebellion(actor: int, target: int) -> int:
 	var weights := {}
 	for pid in _vb_parties():
 		if pid != victim:
-			weights[pid] = maxf(0.001, group_closeness(victim, int(pid)))
+			weights[pid] = maxf(0.001, party_closeness(victim, int(pid)))
 	if weights.is_empty():
 		return 0
 	var allocation := ElectionModel.largest_remainder(weights, weights.keys(), seats)
@@ -4747,7 +5092,7 @@ func on_government_formed(peer_ids: Array) -> void:
 ## Kartın vereceği vekil aralığı. Meclis dışı partide yarıya iner (arayüzde de
 ## bu aralık gösterilir, sürpriz olmasın).
 func steal_range(peer_id: int, target_peer_id: int, card_type: String) -> Dictionary:
-	var base := CardPresets.steal_range(card_type, group_closeness(peer_id, target_peer_id), GovernmentManager.total_seats())
+	var base := CardPresets.steal_range(card_type, party_closeness(peer_id, target_peer_id), GovernmentManager.total_seats())
 	var efficiency := steal_efficiency(peer_id)
 	if is_equal_approx(efficiency, 1.0):
 		return base
@@ -4954,7 +5299,7 @@ func next_election_round() -> int:
 	return GameRules.next_election_round(round_number)
 
 ## POLİTİK EKSEN GEÇMİŞİ (0.0.304): her tur sonunda partilerin eksendeki
-## konumu (bkz. VoterGroups.axis_position). Oyun sonunda jenerik sonrası
+## konumu (bkz. Ideology). Oyun sonunda jenerik sonrası
 ## sahnede logolar bu yolda kayar. pid -> {"name", "bg_color", "icon_index",
 ## "icon_color", "path": [[tur, x, y], ...]}; dağılan partinin yolu kalır.
 var axis_history: Dictionary = {}
@@ -5055,11 +5400,11 @@ func record_axis_positions(step: int = -1) -> void:
 		entry["bg_color"] = party.get("bg_color", Color.GRAY)
 		entry["icon_index"] = int(party.get("icon_index", 0))
 		entry["icon_color"] = party.get("icon_color", Color.WHITE)
-		var p := VoterGroups.axis_position(party.get("groups", {}))
+		var p := society.party(int(pid))
 		var path: Array = entry["path"]
 		if not path.is_empty() and int(path[path.size() - 1][0]) == step:
 			path.pop_back()
-		path.append([step, snappedf(p.x, 0.001), snappedf(p.y, 0.001)])
+		path.append([step, snappedf(p.x, 0.001), snappedf(p.y, 0.001), round_number if step > 0 else 0])
 		entry["path"] = path
 		axis_history[int(pid)] = entry
 
@@ -5092,6 +5437,8 @@ func _finish_round() -> void:
 	# HÜKÜMET ONAYI tur sonunda (afet sonucu ve yatırım istekleri dahil)
 	# güncellenir; seçim yeni değeri görür. Sonra yeni turun istekleri seçilir.
 	_settle_invest_requests()
+	if society_rounds:
+		_society_round()
 	_settle_approval()
 	_roll_invest_requests()
 	if nominations_reopened or not finalists.is_empty():
@@ -5184,6 +5531,7 @@ func _hold_election(finished_round: int, early: bool) -> void:
 		PartyManager.parties.erase(PartyManager.BLOC_ID)
 		PartyManager.broadcast()
 	_update_credibility(last_vote_shares, result["vote_shares"])
+	last_turnout = float(result.get("turnout", 0.0))
 	previous_vote_shares = last_vote_shares.duplicate()
 	last_vote_shares = result["vote_shares"]
 	# Seçim: gerçek sonuç ayrı tutulur (grafik çizgisi tahmini oranla kesintisiz
@@ -5543,7 +5891,7 @@ func _scatter_seats(pid: int) -> Array:
 	if rest > 0 and not others.is_empty():
 		var weights := {}
 		for other in others:
-			weights[other] = group_closeness(pid, other) + 0.01
+			weights[other] = party_closeness(pid, other) + 0.01
 		var alloc := ElectionModel.dhondt(weights, others, rest)
 		for other in others:
 			if int(alloc.get(other, 0)) > 0:
@@ -5638,7 +5986,8 @@ func _rekey_party(old_id: int, new_id: int, new_member: int) -> void:
 	if voter_base.has(old_id):
 		voter_base[new_id] = voter_base[old_id]
 		voter_base.erase(old_id)
-	for table in [populism, turmoil, law_rounds,
+	society.rekey(old_id, new_id)
+	for table in [populism, turmoil, law_rounds, axis_history,
 			miting_fatigue, election_groups,
 			national_list, last_seats, election_seats, last_vote_shares, previous_vote_shares]:
 		if table.has(old_id):
@@ -5681,6 +6030,8 @@ func _pack_state(include_results: bool) -> Dictionary:
 		"turn_index": current_turn_index,
 		"world_settings": MultiplayerManager.world_settings,
 		"voter_base": _vb_pack(),
+		"society": society.pack(),
+		"last_turnout": last_turnout,
 		"turn_flow": turn_flow,
 		"law_rounds": law_rounds,
 		"tax_rounds": tax_rounds,
@@ -5757,6 +6108,8 @@ func _apply_state(state: Dictionary) -> void:
 	var base: Dictionary = state.get("voter_base", {})
 	if base != voter_base:
 		_vb_unpack(base)
+	society.unpack(state.get("society", {}))
+	last_turnout = float(state.get("last_turnout", 0.0))
 	turn_flow = state.get("turn_flow", {})
 	_turn_serial = maxi(_turn_serial, int(turn_flow.get("serial", 0)))
 	law_rounds = state.get("law_rounds", {})
@@ -5877,10 +6230,14 @@ func _public_state(state: Dictionary) -> Dictionary:
 	var out := state.duplicate()
 	out.erase("inventories")
 	out.erase("polls")
+	# Rakiplerin desteği ve sadakati ankete bağlıdır (bkz. _voter_payload).
+	out.erase("voter_base")
+	out.erase("election_groups")
 	# Kaset / iç karışıklığı kimin yaptığı oyun sonundaki perde arkasında açılır.
 	if not game_finished and not game_stats.is_empty():
 		var stats := game_stats.duplicate()
 		stats["deeds"] = []
+		stats["shares"] = {}
 		out["game_stats"] = stats
 	return out
 
@@ -5907,7 +6264,69 @@ func _private_payload(peer_id: int, event: Dictionary = {}) -> Dictionary:
 	for key in fields:
 		if fields[key] == peer_id:
 			own[key] = event[key]
-	return {"version": state_version, "hand": inventories.get(peer_id, []), "poll": polls.get(peer_id, {}), "event": own}
+	return {"version": state_version, "hand": inventories.get(peer_id, []), "poll": polls.get(peer_id, {}), "event": own,
+		"voters": _voter_payload(peer_id)}
+
+## İSTEMCİNİN SEÇMEN GÖRÜNÜMÜ: kendi tabanı, gruplardaki kendi oyu ve yalnız
+## teşkilatı olan illerin tahmini. Rakiplerin tabanı hiç gönderilmez.
+var _voter_view: Dictionary = {}
+var _view_cache: Dictionary = {}
+
+func _voter_payload(peer_id: int) -> Dictionary:
+	var pid := party_of(peer_id)
+	if not voter_base.has(pid):
+		return {}
+	if int(_view_cache.get("version", -1)) != state_version:
+		_view_cache = {"version": state_version, "groups": {}, "projection": projection_all()}
+		for group in VoterGroups.GROUP_IDS:
+			_view_cache["groups"][group] = _group_votes(group)
+	var groups := {}
+	for group in VoterGroups.GROUP_IDS:
+		groups[group] = float(_view_cache["groups"][group].get(pid, 0.0))
+	var projection := {}
+	for province_id in _view_cache["projection"]:
+		if sees_province_strength(peer_id, province_id):
+			projection[province_id] = _view_cache["projection"][province_id]
+	return {"party": pid, "base": voter_base[pid], "groups": groups, "projection": projection,
+		"percent": expected_national_percent(pid)}
+
+## Bu cihazda rakiplerin seçmen tabanı yok (istemci).
+func _hides_rivals() -> bool:
+	return not _is_authority()
+
+## OYUNCUNUN GÖREBİLDİĞİ SEÇMEN VERİSİ: kendi partisi tam; rakip yalnız son
+## ankette göründüğü kadar (yoksa boş). Arayüz partilerin seçmenini buradan okur.
+func visible_group_votes(viewer: int, pid: int) -> Dictionary:
+	if pid == party_of(viewer):
+		return group_vote_estimates(pid)
+	return ((my_poll(viewer).get("parties", {}) as Dictionary).get(pid, {}) as Dictionary).get("groups", {})
+
+## Aynı bilgi seçmen sayısı olarak (partinin tabanının gruplara dağılımı).
+func visible_group_totals(viewer: int, pid: int) -> Dictionary:
+	if pid == party_of(viewer):
+		return voter_group_totals(pid)
+	var votes := visible_group_votes(viewer, pid)
+	var national := national_group_counts()
+	var out := {}
+	for group in votes:
+		out[group] = float(votes[group]) * float(national.get(group, 0.0)) / 100.0
+	return out
+
+## Partinin sadakati (0..100); −1: bilinmiyor.
+func visible_loyalty(viewer: int, pid: int) -> float:
+	if pid == party_of(viewer):
+		return loyalty_of(pid)
+	return float(((my_poll(viewer).get("parties", {}) as Dictionary).get(pid, {}) as Dictionary).get("loyalty", -1.0))
+
+## Partinin bilinen gücü (yüzde): kendi partisi tam; rakip için son anket,
+## yoksa son seçim. −1: bilinmiyor.
+func known_strength(viewer: int, pid: int) -> float:
+	if pid == party_of(viewer) and voter_base.has(pid):
+		return float(_voter_view.get("percent", -1.0)) if _hides_rivals() else expected_national_percent(pid)
+	var polled: Dictionary = (my_poll(viewer).get("parties", {}) as Dictionary).get(pid, {})
+	if not polled.is_empty():
+		return float(polled["percent"])
+	return float(last_vote_shares.get(pid, -1.0))
 
 func _send_private(event: Dictionary) -> void:
 	for peer_id in multiplayer.get_peers():
@@ -5930,6 +6349,8 @@ func _with_private(state: Dictionary) -> Dictionary:
 	out["inventories"] = {me: (_private_state.get("hand", []) as Array).duplicate()}
 	var poll: Dictionary = _private_state.get("poll", {})
 	out["polls"] = {} if poll.is_empty() else {me: poll}
+	_voter_view = _private_state.get("voters", {})
+	out["voter_base"] = {} if _voter_view.is_empty() else {int(_voter_view["party"]): _voter_view["base"]}
 	return out
 
 func _state_delta(state: Dictionary, previous: Dictionary) -> Dictionary:

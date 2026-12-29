@@ -148,10 +148,9 @@ func _ready() -> void:
 	_me = CardManager.party_of(multiplayer.get_unique_id())
 	_party_order = _sim.peer_ids.duplicate()
 	_party_order.sort_custom(func(a, b):
-		var ia: Dictionary = _party(a).get("groups", {})
-		var ib: Dictionary = _party(b).get("groups", {})
-		var ea := float(ia.get("isveren", 50)) - float(ia.get("isci", 50))
-		var eb := float(ib.get("isveren", 50)) - float(ib.get("isci", 50))
+		# Soldan sağa: sosyal demokrat uçtan muhafazakâr uca.
+		var ea := CardManager.ideology_of(int(a)).x
+		var eb := CardManager.ideology_of(int(b)).x
 		if ea != eb:
 			return ea < eb
 		return int(a) < int(b))

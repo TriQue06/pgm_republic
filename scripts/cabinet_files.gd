@@ -139,8 +139,12 @@ static func ministries_at(cursor: int) -> Array:
 ## Dosyanın partiye değeri (bot kararları): grup yakınlığıyla ağırlıklı toplam.
 static func value_for(pid: int, effects: Dictionary) -> float:
 	var affinity := PartyManager.groups_of(pid)
+	var in_gov := CardManager.is_government_party(pid)
 	var value := 0.0
 	for group in effects.keys():
 		var w := 0.5 + clampf(float(affinity.get(group, 0.0)) / 20.0, 0.0, 2.5)
+		w *= 0.6 + 0.8 * VoterModel.affinity(CardManager.ideology_of(pid), CardManager.voter_ideology(String(group)))
+		if in_gov:  # memnuniyetsiz grubu kazanmak protestoyu önler
+			w *= VoterModel.demand_mult(CardManager.satisfaction_of(String(group)))
 		value += float(effects[group]) * w
 	return value

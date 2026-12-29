@@ -21,6 +21,7 @@ const NAME_MAX_LENGTH := 18
 # peer_id -> {
 #   "name": String, "icon_index": int, "icon_color": Color, "bg_color": Color,
 #   "core": Array[String] (kuruluşta seçilen 2 çekirdek seçmen grubu),
+#   "leaning": String (kuruluşta seçilen ideolojik eğilim, bkz. Ideology),
 #   "groups": {grup_id: 0..100} (8 seçmen grubundaki ULUSAL yakınlık; bkz. VoterGroups),
 #   "ready": bool,
 # }
@@ -162,23 +163,23 @@ static func is_valid_colors(icon_color: Color, bg_color: Color) -> bool:
 ## Bu oyuncunun parti verisini ayarlar (isim/ikon/renk/çekirdek grup seçimi
 ## değiştikçe çağrılır). core: VoterGroups.is_valid_core()'u geçmeli (farklı
 ## çiftlerden 2 grup).
-func set_my_party(party_name: String, icon_index: int, icon_color: Color, bg_color: Color, core: Array) -> void:
+func set_my_party(party_name: String, icon_index: int, icon_color: Color, bg_color: Color, core: Array, leaning: String = "") -> void:
 	if not is_valid_name(party_name):
 		return
 	if not is_valid_colors(icon_color, bg_color):
 		return
-	if not VoterGroups.is_valid_core(core):
+	if not VoterGroups.is_valid_core(core) or not is_valid_leaning(leaning):
 		return
 	if MultiplayerManager.is_standalone_preview():
 		# Aktif bir oyun yok (örn. sahne editörde tek başına çalıştırılıyor)
 		# — RPC atmadan sadece yerel önizlemeye izin ver.
-		_apply_party_local_only(party_name, icon_index, icon_color, bg_color, core)
+		_apply_party_local_only(party_name, icon_index, icon_color, bg_color, core, leaning)
 		return
 	var my_id := multiplayer.get_unique_id()
 	if MultiplayerManager.is_host:
-		_apply_party(my_id, party_name, icon_index, icon_color, bg_color, core)
+		_apply_party(my_id, party_name, icon_index, icon_color, bg_color, core, leaning)
 	else:
-		_request_set_party.rpc_id(1, party_name, icon_index, icon_color, bg_color, core)
+		_request_set_party.rpc_id(1, party_name, icon_index, icon_color, bg_color, core, leaning)
 
 ## Parti verisini ve hazır durumunu AYNI ANDA, TEK bir RPC ile ayarlar.
 ## "Kilitle ve Hazır Ver"e basınca kullanılmalı — set_my_party() sonra ayrı
@@ -186,18 +187,18 @@ func set_my_party(party_name: String, icon_index: int, icon_color: Color, bg_col
 ## hızlıca art arda basılırsa) host'un "hazır" bayrağını partinin SON
 ## değişikliği ulaşmadan uygulayıp oyunu erken başlatma riski olurdu — bu
 ## fonksiyon ikisini TEK mesajda birleştirerek bunu imkansız kılar.
-func set_party_and_ready(party_name: String, icon_index: int, icon_color: Color, bg_color: Color, core: Array, is_ready_value: bool) -> void:
+func set_party_and_ready(party_name: String, icon_index: int, icon_color: Color, bg_color: Color, core: Array, is_ready_value: bool, leaning: String = "") -> void:
 	if not is_valid_name(party_name):
 		return
 	if not is_valid_colors(icon_color, bg_color):
 		return
-	if not VoterGroups.is_valid_core(core):
+	if not VoterGroups.is_valid_core(core) or not is_valid_leaning(leaning):
 		return
 	# ÇEVRİM DIŞI OYUN BURAYA GİRMEZ: girdiğinde "hazır" bayrağı sadece
 	# yerelde işaretlenip finish_party_setup() hiç çağrılmıyordu, yani
 	# hazır verince oyun başlamıyordu.
 	if MultiplayerManager.is_standalone_preview():
-		_apply_party_local_only(party_name, icon_index, icon_color, bg_color, core)
+		_apply_party_local_only(party_name, icon_index, icon_color, bg_color, core, leaning)
 		var id := multiplayer.get_unique_id()
 		if parties.has(id):
 			parties[id]["ready"] = is_ready_value
@@ -205,9 +206,9 @@ func set_party_and_ready(party_name: String, icon_index: int, icon_color: Color,
 		return
 	var my_id := multiplayer.get_unique_id()
 	if MultiplayerManager.is_host:
-		_apply_party_and_ready(my_id, party_name, icon_index, icon_color, bg_color, core, is_ready_value)
+		_apply_party_and_ready(my_id, party_name, icon_index, icon_color, bg_color, core, is_ready_value, leaning)
 	else:
-		_request_set_party_and_ready.rpc_id(1, party_name, icon_index, icon_color, bg_color, core, is_ready_value)
+		_request_set_party_and_ready.rpc_id(1, party_name, icon_index, icon_color, bg_color, core, is_ready_value, leaning)
 
 ## Bu oyuncunun hazır durumunu ayarlar ("Kilitle ve Hazır Ver" / iptal).
 func set_ready(is_ready_value: bool) -> void:
@@ -314,6 +315,8 @@ func auto_ready_away(peer_id: int) -> void:
 	if not VoterGroups.is_valid_core(party.get("core", [])):
 		party["core"] = VoterGroups.random_core()
 		party["groups"] = VoterGroups.start_affinities(party["core"])
+	if not Ideology.is_id(String(party.get("leaning", ""))):
+		party["leaning"] = PoliticalMoves.default_leaning(party["core"])
 	party["ready"] = true
 	parties[peer_id] = party
 	if not politicians.has(peer_id):
@@ -337,7 +340,9 @@ func add_bot_party(peer_id: int) -> void:
 		"bg_color": Color.TRANSPARENT,
 		"ready": true,
 	}
-	var bot_core := VoterGroups.random_core()
+	var bot_leaning := _bot_leaning(peer_id)
+	var bot_core := PoliticalMoves.random_core_for(bot_leaning)
+	parties[peer_id]["leaning"] = bot_leaning
 	parties[peer_id]["core"] = bot_core
 	parties[peer_id]["groups"] = VoterGroups.start_affinities(bot_core)
 	var bot_name := PoliticianPresets.random_name(PoliticianPresets.used_surnames(peer_id))
@@ -347,6 +352,23 @@ func add_bot_party(peer_id: int) -> void:
 	if MultiplayerManager.room_code != "":
 		_broadcast_parties()
 	parties_updated.emit()
+
+## Yeni bot, odada en az temsil edilen yönelimlerden birini alır.
+func _bot_leaning(bot_id: int) -> String:
+	var used := {}
+	for id in Ideology.IDS:
+		used[id] = 0
+	for pid in parties:
+		var id := String(parties[pid].get("leaning", ""))
+		if int(pid) != bot_id and used.has(id):
+			used[id] += 1
+	var least: int = used.values().min()
+	var pool: Array = Ideology.IDS.filter(func(id): return used[id] == least)
+	return String(pool[randi() % pool.size()])
+
+## "" = verilmedi (çekirdek gruplardan çıkarılır).
+static func is_valid_leaning(leaning: String) -> bool:
+	return leaning == "" or Ideology.is_id(leaning)
 
 ## Partinin 8 seçmen grubundaki ulusal yakınlığı (yoksa nötr).
 func groups_of(peer_id: int) -> Dictionary:
@@ -401,7 +423,7 @@ func _take_group_share(peer_id: int, group: String, gained: float, before: float
 		groups[group] = maxf(0.0, value - gained * value / universe)
 		parties[other]["groups"] = groups
 
-func _apply_party_local_only(party_name: String, icon_index: int, icon_color: Color, bg_color: Color, core: Array) -> void:
+func _apply_party_local_only(party_name: String, icon_index: int, icon_color: Color, bg_color: Color, core: Array, leaning: String = "") -> void:
 	var id := multiplayer.get_unique_id()
 	if not _claim_color(id, bg_color):
 		parties_updated.emit()
@@ -413,12 +435,13 @@ func _apply_party_local_only(party_name: String, icon_index: int, icon_color: Co
 		"icon_color": icon_color,
 		"bg_color": bg_color,
 		"core": core.duplicate(),
+		"leaning": leaning if leaning != "" else PoliticalMoves.default_leaning(core),
 		"groups": VoterGroups.start_affinities(core),
 		"ready": was_ready,
 	}
 	parties_updated.emit()
 
-func _apply_party(peer_id: int, party_name: String, icon_index: int, icon_color: Color, bg_color: Color, core: Array) -> void:
+func _apply_party(peer_id: int, party_name: String, icon_index: int, icon_color: Color, bg_color: Color, core: Array, leaning: String = "") -> void:
 	if not _claim_color(peer_id, bg_color):
 		_broadcast_parties()  # reddedildi: istemci güncel renkleri görsün
 		parties_updated.emit()
@@ -430,13 +453,14 @@ func _apply_party(peer_id: int, party_name: String, icon_index: int, icon_color:
 		"icon_color": icon_color,
 		"bg_color": bg_color,
 		"core": core.duplicate(),
+		"leaning": leaning if leaning != "" else PoliticalMoves.default_leaning(core),
 		"groups": VoterGroups.start_affinities(core),
 		"ready": was_ready,
 	}
 	_broadcast_parties()
 	parties_updated.emit()
 
-func _apply_party_and_ready(peer_id: int, party_name: String, icon_index: int, icon_color: Color, bg_color: Color, core: Array, is_ready_value: bool) -> void:
+func _apply_party_and_ready(peer_id: int, party_name: String, icon_index: int, icon_color: Color, bg_color: Color, core: Array, is_ready_value: bool, leaning: String = "") -> void:
 	if not _claim_color(peer_id, bg_color):
 		_broadcast_parties()
 		parties_updated.emit()
@@ -447,6 +471,7 @@ func _apply_party_and_ready(peer_id: int, party_name: String, icon_index: int, i
 		"icon_color": icon_color,
 		"bg_color": bg_color,
 		"core": core.duplicate(),
+		"leaning": leaning if leaning != "" else PoliticalMoves.default_leaning(core),
 		"groups": VoterGroups.start_affinities(core),
 		"ready": is_ready_value,
 	}
@@ -491,17 +516,17 @@ func _apply_color(peer_id: int, bg_color: Color) -> void:
 	parties_updated.emit()
 
 @rpc("any_peer", "reliable")
-func _request_set_party(party_name: String, icon_index: int, icon_color: Color, bg_color: Color, core: Array) -> void:
+func _request_set_party(party_name: String, icon_index: int, icon_color: Color, bg_color: Color, core: Array, leaning: String = "") -> void:
 	if not MultiplayerManager.is_host:
 		return
 	if not is_valid_name(party_name):
 		return
 	if not is_valid_colors(icon_color, bg_color):
 		return
-	if not VoterGroups.is_valid_core(core):
+	if not VoterGroups.is_valid_core(core) or not is_valid_leaning(leaning):
 		return
 	var sender_id := multiplayer.get_remote_sender_id()
-	_apply_party(sender_id, party_name, icon_index, icon_color, bg_color, core)
+	_apply_party(sender_id, party_name, icon_index, icon_color, bg_color, core, leaning)
 
 @rpc("any_peer", "reliable")
 func _request_set_ready(is_ready_value: bool) -> void:
@@ -511,17 +536,17 @@ func _request_set_ready(is_ready_value: bool) -> void:
 	_apply_ready(sender_id, is_ready_value)
 
 @rpc("any_peer", "reliable")
-func _request_set_party_and_ready(party_name: String, icon_index: int, icon_color: Color, bg_color: Color, core: Array, is_ready_value: bool) -> void:
+func _request_set_party_and_ready(party_name: String, icon_index: int, icon_color: Color, bg_color: Color, core: Array, is_ready_value: bool, leaning: String = "") -> void:
 	if not MultiplayerManager.is_host:
 		return
 	if not is_valid_name(party_name):
 		return
 	if not is_valid_colors(icon_color, bg_color):
 		return
-	if not VoterGroups.is_valid_core(core):
+	if not VoterGroups.is_valid_core(core) or not is_valid_leaning(leaning):
 		return
 	var sender_id := multiplayer.get_remote_sender_id()
-	_apply_party_and_ready(sender_id, party_name, icon_index, icon_color, bg_color, core, is_ready_value)
+	_apply_party_and_ready(sender_id, party_name, icon_index, icon_color, bg_color, core, is_ready_value, leaning)
 
 # --- Siyasetçi profili (bkz. PoliticianPresets) ---------------------------------------
 
@@ -633,19 +658,19 @@ func _request_set_politician(data: Dictionary) -> void:
 ## Oda sahibi bir botun partisinin adını, logosunu ve rengini değiştirir
 ## (çekirdek grupları ve hazır durumu korunur). Renk başka bir partideyse reddedilir.
 ## core boş verilirse botun çekirdek grupları değişmez.
-func set_bot_party(bot_id: int, party_name: String, icon_index: int, bg_color: Color, core: Array = []) -> void:
+func set_bot_party(bot_id: int, party_name: String, icon_index: int, bg_color: Color, core: Array = [], leaning: String = "") -> void:
 	if not MultiplayerManager.is_local_owner() or not MultiplayerManager.is_bot(bot_id):
 		return
 	if not is_valid_name(party_name) or not is_valid_colors(Color.WHITE, bg_color):
 		return
-	if not core.is_empty() and not VoterGroups.is_valid_core(core):
+	if (not core.is_empty() and not VoterGroups.is_valid_core(core)) or not is_valid_leaning(leaning):
 		return
 	if MultiplayerManager.room_code == "" or MultiplayerManager.is_host:
-		_apply_bot_party(bot_id, party_name, icon_index, bg_color, core)
+		_apply_bot_party(bot_id, party_name, icon_index, bg_color, core, leaning)
 	else:
-		_request_set_bot_party.rpc_id(1, bot_id, party_name, icon_index, bg_color, core)
+		_request_set_bot_party.rpc_id(1, bot_id, party_name, icon_index, bg_color, core, leaning)
 
-func _apply_bot_party(bot_id: int, party_name: String, icon_index: int, bg_color: Color, core: Array = []) -> void:
+func _apply_bot_party(bot_id: int, party_name: String, icon_index: int, bg_color: Color, core: Array = [], leaning: String = "") -> void:
 	if not parties.has(bot_id) or icon_index < 0 or icon_index >= PartyPresets.icon_count():
 		return
 	if color_owner(bg_color, bot_id) != -1:
@@ -661,25 +686,38 @@ func _apply_bot_party(bot_id: int, party_name: String, icon_index: int, bg_color
 	if not core.is_empty():
 		parties[bot_id]["core"] = core.duplicate()
 		parties[bot_id]["groups"] = VoterGroups.start_affinities(core)
+	if leaning != "":
+		parties[bot_id]["leaning"] = leaning
 	if MultiplayerManager.room_code != "":
 		_broadcast_parties()
 	parties_updated.emit()
 
 @rpc("any_peer", "reliable")
-func _request_set_bot_party(bot_id: int, party_name: String, icon_index: int, bg_color: Color, core: Array = []) -> void:
+func _request_set_bot_party(bot_id: int, party_name: String, icon_index: int, bg_color: Color, core: Array = [], leaning: String = "") -> void:
 	if not MultiplayerManager.is_host:
 		return
 	if multiplayer.get_remote_sender_id() != MultiplayerManager.owner_id or not MultiplayerManager.is_bot(bot_id):
 		return
 	if not is_valid_name(party_name) or not is_valid_colors(Color.WHITE, bg_color):
 		return
-	if not core.is_empty() and not VoterGroups.is_valid_core(core):
+	if (not core.is_empty() and not VoterGroups.is_valid_core(core)) or not is_valid_leaning(leaning):
 		return
-	_apply_bot_party(bot_id, party_name, icon_index, bg_color, core)
+	_apply_bot_party(bot_id, party_name, icon_index, bg_color, core, leaning)
 
 func _broadcast_parties() -> void:
 	state_version += 1
-	_sync_parties.rpc(parties, politicians, state_version)
+	_sync_parties.rpc(_public_parties(), politicians, state_version)
+
+## Gruplardaki destek herkese yayınlanmaz (0.0.406): istemci yalnız kendi
+## partisininkini, seçmen tabanıyla birlikte ayrıca alır.
+func _public_parties() -> Dictionary:
+	var out := {}
+	for pid in parties:
+		var party: Dictionary = (parties[pid] as Dictionary).duplicate()
+		if not is_independent(int(pid)):
+			party.erase("groups")
+		out[pid] = party
+	return out
 
 ## İstemci: tam durumu host'tan ister (heartbeat sürüm uyuşmazlığında).
 func request_full_sync() -> void:
@@ -691,10 +729,13 @@ func request_full_sync() -> void:
 func _request_full_sync() -> void:
 	if not MultiplayerManager.is_host:
 		return
-	_sync_parties.rpc_id(multiplayer.get_remote_sender_id(), parties, politicians, state_version)
+	_sync_parties.rpc_id(multiplayer.get_remote_sender_id(), _public_parties(), politicians, state_version)
 
 @rpc("authority", "reliable")
 func _sync_parties(new_parties: Dictionary, new_politicians: Dictionary, version: int) -> void:
+	for pid in new_parties:
+		if not new_parties[pid].has("groups") and parties.get(pid, {}).has("groups"):
+			new_parties[pid]["groups"] = parties[pid]["groups"]
 	parties = new_parties
 	politicians = new_politicians
 	state_version = version

@@ -60,6 +60,15 @@ static func fill_province(box: VBoxContainer, province_id: String, on_close: Cal
 	else:
 		box.add_child(_locked(L.t("1. seviye teşkilat gerekli")))
 
+	# İdeolojik dağılım herkese açık.
+	box.add_child(_section(L.t("İdeoloji")))
+	var triangle := IdeologyTriangle.make(Vector2(0, d(230)))
+	for group in VoterGroups.GROUP_IDS:
+		triangle.add_group(String(group), CardManager.voter_ideology(String(group), province_id), d(26))
+	if CardManager.society.parties.has(CardManager.party_of(me)):
+		triangle.add_party(PartyManager.data_of(me), CardManager.ideology_of(me), d(34), true)
+	box.add_child(triangle)
+
 	box.add_child(_section(L.t("Sandık")))
 	box.add_child(_province_ballot(province_id, me, results))
 
@@ -232,9 +241,16 @@ static func fill_party(box: VBoxContainer, peer_id: int, on_close: Callable) -> 
 	box.add_child(_section(L.t("Sandık"), L.t("ülke geneli")))
 	box.add_child(_party_ballot(pid, me, color))
 
-	box.add_child(_section(L.t("Seçmen grupları"), L.t("halka: seçmen seviyeleri")))
-	var votes := CardManager.group_vote_estimates(pid)
-	var levels := CardManager.group_level_shares(pid)
+	if not independent:
+		box.add_child(_section(L.t("İdeoloji")))
+		box.add_child(_party_ideology(peer_id, pid == CardManager.party_of(me)))
+
+	box.add_child(_section(L.t("Seçmen grupları"), L.t("halka: seçmen seviyeleri") if pid == CardManager.party_of(me) else L.t("son anket")))
+	var votes := CardManager.visible_group_votes(me, pid)
+	if votes.is_empty():
+		box.add_child(_locked(L.t("bu dönem anket yok")))
+		return
+	var levels := CardManager.group_level_shares(pid) if pid == CardManager.party_of(me) else {}
 	# 0.0.362: halka partinin o gruptaki seçmenini seviyelerine böler
 	# (koyu kemik kitle, grup rengi bağlı, açık yeni seçmen).
 	# 0.0.363: renkli kısım grubun oylarındaki pay kadar, kalanı beyaz.
@@ -247,7 +263,36 @@ static func fill_party(box: VBoxContainer, peer_id: int, on_close: Callable) -> 
 		if parts.size() == 3 and total > 0.0:
 			splits[group] = [float(parts[0]) / total, float(parts[1]) / total, float(parts[2]) / total]
 	box.add_child(_tokens(votes, votes, splits))
-	box.add_child(_level_legend())
+	if not splits.is_empty():
+		box.add_child(_level_legend())
+
+## Partinin üçgendeki yeri ve gelen seçmen grupları; altında baskın yönelim,
+## tutarlılık ve (biliniyorsa) sadakat.
+static func _party_ideology(peer_id: int, own: bool) -> Control:
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", int(d(6)))
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var at := CardManager.ideology_of(peer_id)
+	var triangle := IdeologyTriangle.make(Vector2(0, d(210)))
+	triangle.add_party(PartyManager.data_of(peer_id), at, d(38), own)
+	col.add_child(triangle)
+	var row := HFlowContainer.new()
+	row.alignment = FlowContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("h_separation", int(d(6)))
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pole := Ideology.dominant(at)
+	if pole != "":
+		row.add_child(EffectChips.chip(UiIcons.rect("tri", 16.0, Ideology.color(pole), 3.4), L.pct(float(Ideology.leans(at)[pole]) * 100.0, 0), 0.0))
+	row.add_child(EffectChips.chip(UiIcons.rect("shield", 16.0, UiTheme.INK), L.pct(CardManager.consistency_of(peer_id) * 100.0, 0), 0.0))
+	if own:
+		var strength := CardManager.known_strength(multiplayer_id(), CardManager.party_of(peer_id))
+		if strength >= 0.0:
+			row.add_child(EffectChips.chip(UiIcons.rect("people", 16.0, UiTheme.INK), L.pct(strength, 1), 0.0))
+	var loyalty := CardManager.visible_loyalty(multiplayer_id(), CardManager.party_of(peer_id))
+	if loyalty >= 0.0:
+		row.add_child(EffectChips.chip(UiIcons.rect("heart", 16.0, UiTheme.CRISIS), L.pct(loyalty, 0), 0.0))
+	col.add_child(row)
+	return col
 
 ## SON SEÇİM ve SON ANKET (oyuncunun anket kartı; yoksa boş kutu).
 static func _party_ballot(pid: int, me: int, color: Color) -> Control:
@@ -435,7 +480,7 @@ static func _card() -> PanelContainer:
 	return panel
 
 ## Sekiz grup jetonu: halka (ring %) ve altında yüzde (values) ile ad.
-static func _tokens(values: Dictionary, rings: Dictionary, splits: Dictionary = {}) -> Control:
+static func _tokens(values: Dictionary, rings: Dictionary, splits: Dictionary = {}, deltas: Dictionary = {}, alerts: Array = []) -> Control:
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", int(d(6)))
@@ -453,7 +498,18 @@ static func _tokens(values: Dictionary, rings: Dictionary, splits: Dictionary = 
 		ring.custom_minimum_size = Vector2(d(62), d(62))
 		ring.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		col.add_child(ring)
-		col.add_child(_center(_lbl(L.pct(float(values.get(group, 0.0)), 0), 17, UiTheme.TEXT, true)))
+		if deltas.is_empty():
+			col.add_child(_center(_lbl(L.pct(float(values.get(group, 0.0)), 0), 17, UiTheme.TEXT, true)))
+		else:
+			var line := HBoxContainer.new()
+			line.alignment = BoxContainer.ALIGNMENT_CENTER
+			line.add_theme_constant_override("separation", int(d(4)))
+			line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			if alerts.has(group):
+				line.add_child(UiIcons.rect("mega", d(16), UiTheme.CRISIS, 3.0))
+			line.add_child(_lbl(str(roundi(float(values.get(group, 0.0)))), 17, UiTheme.TEXT, true))
+			line.add_child(_delta(snappedf(float(deltas.get(group, 0.0)), 0.1), 1))
+			col.add_child(line)
 		var name := _center(_lbl(VoterGroups.title(String(group)), 11, UiTheme.TEXT_MUTED, false, true))
 		name.clip_text = true
 		col.add_child(name)
@@ -484,7 +540,7 @@ static func _level_legend() -> Control:
 	return row
 
 static func _delta(value: float, decimals: int) -> Label:
-	var text := ("+" if value > 0.0 else ("−" if value < 0.0 else "±")) + String.num(absf(value), decimals).replace(".", ",")
+	var text := ("+" if value > 0.0 else ("−" if value < 0.0 else "±")) + L.dec(absf(value), decimals)
 	var color := UiTheme.GREEN_DARK if value > 0.0 else (UiTheme.CRISIS if value < 0.0 else muted2())
 	var label := _lbl(text, 11, UiTheme.ON_COLOR, true)
 	var style := BoardBox.new()

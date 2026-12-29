@@ -1,17 +1,9 @@
 class_name PoliticalAxisReplay
 extends Control
-## SİYASİ YOLCULUK (0.0.304, politik eksen konsepti A "Masa haritası", bkz.
-## konseptler/politik_eksen_konseptleri.html): oyun sonunda partilerin
-## politik eksendeki yolu tur tur oynatılır. Kareli pano dört renkli bölgeye
-## ayrılır (köşelerde bölge adları); parti logoları kayar, arkalarında solan
-## iz kalır. 0.0.325: bütün partiler AYNI ANDA hareket eder (adımlar tura göre
-## birleşir, sıra sıra gösterilmez); eksen uçlarında grup pulu yok, bölgeler
-## sol üst kırmızı, sağ üst mavi, sol alt yeşil, sağ alt sarı. 0.0.326: yalnız
-## eksen panosu; yanında parti listesi ve düğme yok (kendi başına açıldığında
-## herhangi bir yere tıklamak kapatır). Sağda partiler ve bulundukları
-## bölge. Veri: CardManager.axis_history.
-## 0.0.314: oy grafiğiyle aynı oynatma: tek bir akan konum (kesirli adım),
-## köşesiz (Catmull-Rom) yollar, durmadan ve daha kısa sürede.
+## SİYASİ YOLCULUK (0.0.304; üçgen 0.0.406): oyun sonunda partilerin ideoloji
+## üçgenindeki yolu tur tur oynatılır. Bütün partiler aynı anda kayar, arkada
+## solan iz kalır. Yalnız pano vardır; kendi başına açıldığında herhangi bir
+## yere tıklamak kapatır. Veri: CardManager.axis_history.
 
 signal closed
 ## Oyun sonu sahne dizisinde (EndgameSequence) oynatma bitince.
@@ -20,8 +12,7 @@ signal finished
 ## Sahne dizisinin içinde: kendi zemini ve düğmeleri yok, bitince finished.
 var embedded := false
 
-const MAP := 440.0
-const MARGIN := 40.0
+const MAP := Vector2(560, 500)
 ## Toplam oynatma süresi adım sayısına göre bu aralıkta kalır (adım başına 0,25 sn).
 const MIN_SECONDS := 8.0
 const MAX_SECONDS := 16.0
@@ -32,8 +23,6 @@ const PAWN := 34.0
 const C_TEAL := Color("1f6e70")
 const C_MUTED := Color("7a7166")
 const C_INK := Color("2d2a26")
-const QUADS := [[Color("f2b8b0"), "MUHAFAZAKÂR SOL"], [Color("b9cff0"), "MUHAFAZAKÂR SAĞ"],
-	[Color("bfe1c0"), "İLERİCİ SOL"], [Color("f5df98"), "İLERİCİ SAĞ"]]
 
 var _parties: Array = []        # [{pid, name, color, data, path: [[round, Vector2]], values: [Vector2 her adımda], start}]
 var _rounds: Array = []
@@ -94,7 +83,7 @@ func _ready() -> void:
 	head.add_child(_round_label)
 	_map = _Map.new()
 	_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_map.custom_minimum_size = Vector2(MAP + MARGIN * 2.0, MAP + MARGIN * 2.0)
+	_map.custom_minimum_size = MAP
 	_map.replay = self
 	col.add_child(_map)
 	for p in _parties:
@@ -171,7 +160,7 @@ static func _position_at(path: Array, round_value: int) -> Variant:
 	return found
 
 func _to_map(p: Vector2) -> Vector2:
-	return Vector2(MARGIN, MARGIN) + Vector2((p.x + 1.0) * 0.5, (1.0 - p.y) * 0.5) * MAP
+	return _map.to_px(p)
 
 ## Catmull-Rom: köşesiz yol; i..i+1 arasında t (0..1), eksen koordinatında.
 static func _curve(values: Array, i: int, t: float) -> Vector2:
@@ -183,7 +172,7 @@ static func _curve(values: Array, i: int, t: float) -> Vector2:
 	var t2 := t * t
 	var t3 := t2 * t
 	var v := 0.5 * ((2.0 * p1) + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3)
-	return v.clamp(Vector2(-1, -1), Vector2(1, 1))
+	return Ideology.clamp_point(v)
 
 ## Partinin p anındaki konumu (harita koordinatında).
 func _map_at(values: Array, p: float) -> Vector2:
@@ -217,7 +206,7 @@ func _process(delta: float) -> void:
 ## Tur yazısı ve sağdaki partiler (adım değişince).
 func _show_step(i: int) -> void:
 	var round_value := int(_rounds[i])
-	_round_label.text = L.t("%d. tur") % int(_turns.get(round_value, round_value))
+	_round_label.text = L.t("%d. tur") % maxi(1, int(_turns.get(round_value, round_value)))
 
 ## İz: son TRAIL_STEPS adımın yolu, eskisi solarak (harita koordinatında örnekler).
 func trail_points(p: Dictionary) -> Array:
@@ -238,40 +227,11 @@ static func _text(text: String, display: bool, size_px: int, color: Color) -> La
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return label
 
-## Kareli pano, dört bölge, eksenler ve noktalı izler.
-class _Map extends Control:
+## Üçgen ve partilerin izleri (eski ucu solarak).
+class _Map extends IdeologyTriangle:
 	var replay: PoliticalAxisReplay
 	func _draw() -> void:
-		var m := PoliticalAxisReplay.MARGIN
-		var s := PoliticalAxisReplay.MAP
-		var half := s * 0.5
-		var origins := [Vector2(m, m), Vector2(m + half, m), Vector2(m, m + half), Vector2(m + half, m + half)]
-		for i in 4:
-			draw_rect(Rect2(origins[i], Vector2(half, half)), PoliticalAxisReplay.QUADS[i][0])
-		var grid := Color(0.12, 0.43, 0.44, 0.09)
-		var cell := s / 20.0
-		for k in 21:
-			draw_line(Vector2(m + k * cell, m), Vector2(m + k * cell, m + s), grid, 1.0)
-			draw_line(Vector2(m, m + k * cell), Vector2(m + s, m + k * cell), grid, 1.0)
-		var font := UiTheme.mono_regular()
-		var label_color := Color(0.18, 0.16, 0.15, 0.45)
-		for i in 4:
-			var text := L.t(String(PoliticalAxisReplay.QUADS[i][1]))
-			var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-			var x: float = origins[i].x + 10.0 if i % 2 == 0 else origins[i].x + half - 10.0 - w
-			var y: float = origins[i].y + 20.0 if i < 2 else origins[i].y + half - 10.0
-			draw_string(font, Vector2(x, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, label_color)
-		# Kesikli eksenler.
-		var axis := Color(0.12, 0.43, 0.44, 0.5)
-		draw_dashed_line(Vector2(m + half, m), Vector2(m + half, m + s), axis, 2.0, 6.0)
-		draw_dashed_line(Vector2(m, m + half), Vector2(m + s, m + half), axis, 2.0, 6.0)
-		var frame := StyleBoxFlat.new()
-		frame.draw_center = false
-		frame.border_color = Color("1f6e70")
-		frame.set_border_width_all(3)
-		frame.set_corner_radius_all(6)
-		draw_style_box(frame, Rect2(Vector2(m, m), Vector2(s, s)))
-		# İzler: oy grafiği gibi kesintisiz çizgi, eski ucu solarak.
+		super()
 		for p in replay._parties:
 			if replay._p < float(p["start"]):
 				continue

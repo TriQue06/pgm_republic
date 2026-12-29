@@ -244,6 +244,7 @@ func _initialize() -> void:
 	check("aynı turda ikinci toplantı yok", cm.cabinet_stage() == "")
 
 	print("=== 3) GÖREV ONAYI ===")
+	cm.society_rounds = false  # pasif oy hareketi ayrı testte (smoke_test_society)
 	new_game()
 	check("onay %50'den başlar", is_equal_approx(cm.approval_value(), 50.0))
 	# Başbakan eriyor, ortak yükseliyor: toplam artıysa onay yüksek.

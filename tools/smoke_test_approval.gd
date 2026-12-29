@@ -60,6 +60,7 @@ func _initialize() -> void:
 	cm = root.get_node("CardManager")
 	cm.enforce_turn_flow = false
 	cm.cabinet_meetings = false
+	cm.society_rounds = false  # pasif oy hareketi ayrı testte (smoke_test_society)
 	gm = root.get_node("GovernmentManager")
 	cp = root.get_node("CardPresets")
 	cm.fixed_map_seed = 1950

@@ -7625,3 +7625,99 @@ msgstr "Most disasters per term"
 
 msgid "Bir dönemde en fazla %d afet"
 msgstr "At most %d disasters per term"
+
+msgid "Sosyal Demokrat"
+msgstr "Social Democrat"
+
+msgid "Muhafazakâr Demokrat"
+msgstr "Conservative Democrat"
+
+msgid "Liberal Demokrat"
+msgstr "Liberal Democrat"
+
+msgid "İdeoloji"
+msgstr "Ideology"
+
+msgid "%s: %s protestosu"
+msgstr "%s: %s protest"
+
+msgid "%s protestosu"
+msgstr "%s protest"
+
+msgid "son anket"
+msgstr "latest poll"
+
+msgid "Memnuniyet"
+msgstr "Satisfaction"
+
+msgid "katılım %s"
+msgstr "turnout %s"
+
+msgid "TOPLUM"
+msgstr "SOCIETY"
+
+msgid "ONAY"
+msgstr "APPROVAL"
+
+msgid "PAKET"
+msgstr "PACK"
+
+msgid "+%50"
+msgstr "+50%"
+
+msgid "Elindeki kartlar"
+msgstr "Cards in hand"
+
+msgid "Açılmamış paketler"
+msgstr "Unopened packs"
+
+msgid "HÜK %d"
+msgstr "GOV %d"
+
+msgid "Hükümetin vekilleri"
+msgstr "Government seats"
+
+msgid "ÇOĞ %d"
+msgstr "MAJ %d"
+
+msgid "Çoğunluk için gereken"
+msgstr "Needed for a majority"
+
+msgid "MUH %d"
+msgstr "OPP %d"
+
+msgid "Muhalefetin vekilleri"
+msgstr "Opposition seats"
+
+msgid "Hükümet ortağı"
+msgstr "Coalition partner"
+
+msgid "Oy bekleniyor"
+msgstr "Vote pending"
+
+msgid "%%%.1f oy · %d vekil"
+msgstr "%.1f%% of votes · %d seats"
+
+msgid "Sıra bu partide"
+msgstr "This party's turn"
+
+msgid "Vekil noktaları"
+msgstr "Seat dots"
+
+msgid "Başkan yardımcıları"
+msgstr "Vice presidents"
+
+msgid "Başbakan yardımcıları"
+msgstr "Deputy prime ministers"
+
+msgid "Şimdi"
+msgstr "Now"
+
+msgid "GRUP"
+msgstr "GROUP"
+
+msgid "Başlangıç yılı"
+msgstr "Starting year"
+
+msgid "yok"
+msgstr "none"

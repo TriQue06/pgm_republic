@@ -168,8 +168,11 @@ static func role_text(peer_id: int) -> String:
 ## payları ülke geneli oy oranı hakkında doğrudan fikir verir.
 static func _add_group_section(box: VBoxContainer, peer_id: int) -> void:
 	var pid := CardManager.party_of(peer_id)
-	var votes := CardManager.group_vote_estimates(pid)
-	var levels := CardManager.group_level_shares(pid)
+	var me := InspectCard.multiplayer_id()
+	var votes := CardManager.visible_group_votes(me, pid)
+	if votes.is_empty():
+		return
+	var levels := CardManager.group_level_shares(pid) if pid == CardManager.party_of(me) else {}
 	box.add_child(PopupKit.section(L.t("Seçmen grupları"), L.t("sana bağlı seçmen")))
 	box.add_child(_group_chart(votes, levels))
 	# 0.0.265: sütunlar yeterli; altta ayrıca oy listesi yok.

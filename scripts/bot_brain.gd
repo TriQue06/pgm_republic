@@ -83,7 +83,8 @@ static func reset_skills() -> void:
 
 # --- BOT İDEOLOJİSİ (0.0.320) ------------------------------------------------------
 ## Her bot partisi dört eksenin her birinde bir taraf tutar: parti kurulumunda
-## seçilen iki çekirdek grup + kalan iki eksende rastgele seçilen birer grup.
+## seçilen iki çekirdek grup + kalan iki eksende talepleri partinin ideolojik
+## eğilimine daha yakın olan birer grup (0.0.406).
 ## Kararların IDEOLOGY_RATE kadarı (hangi yasa, yasa oyu, miting odağı) bu
 ## gruplar doğrultusunda verilir; kalanı serbest hesapla (gündem, kriz...).
 ## Böylece kriz zıt gruptaysa bot o yönde nadiren oy kullanır.
@@ -96,16 +97,20 @@ static func leaning(peer_id: int) -> Array:
 	var pid := CardManager.party_of(peer_id)
 	var data := PartyManager.data_of(pid)
 	var core: Array = data.get("core", [])
-	var key := "%d|%s|%s" % [pid, String(data.get("name", "")), ",".join(PackedStringArray(core))]
+	var home := String(data.get("leaning", ""))
+	var key := "%d|%s|%s|%s" % [pid, String(data.get("name", "")), ",".join(PackedStringArray(core)), home]
 	if _leanings.has(key):
 		return _leanings[key]
 	var result: Array = core.duplicate()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(key)
+	var pole: Vector2 = Ideology.POLES.get(home, Vector2.ZERO)
 	for group in VoterGroups.GROUP_IDS:
 		if result.has(group) or result.has(VoterGroups.opposite(group)):
 			continue
-		result.append(String(group) if rng.randf() < 0.5 else VoterGroups.opposite(String(group)))
+		var other := VoterGroups.opposite(String(group))
+		var edge := (PoliticalMoves.group_direction(group) - PoliticalMoves.group_direction(other)).dot(pole)
+		result.append(String(group) if edge + rng.randf_range(-0.2, 0.2) > 0.0 else other)
 	_leanings[key] = result
 	return result
 
@@ -181,9 +186,27 @@ static func is_ally(bot: int, other: int) -> bool:
 static func _groups(peer_id: int) -> Dictionary:
 	return PartyManager.groups_of(CardManager.party_of(peer_id))
 
-## İki partinin seçmen grubu profilleri arasındaki mesafe.
+## İki partinin ideolojik uzaklığı (0 aynı konum, DISTANCE_RANGE zıt uçlar).
+const DISTANCE_RANGE := 3.0
 static func _distance(a: int, b: int) -> float:
-	return VoterGroups.party_distance(_groups(a), _groups(b))
+	return (1.0 - CardManager.party_closeness(a, b)) * DISTANCE_RANGE
+
+## HAMLENİN SİYASİ DEĞERİ (0.0.406): yön partinin eğilimine uyuyorsa artar,
+## ani dönüşle tutarlılık kaybettiriyorsa düşer.
+const DIRECTION_VALUE := 0.4
+const CONSISTENCY_VALUE := 4.0
+static func _direction_value(bot: int, direction: Vector2, step: float) -> float:
+	if direction.is_zero_approx():
+		return 0.0
+	var pole: Vector2 = Ideology.POLES.get(String(PartyManager.data_of(CardManager.party_of(bot)).get("leaning", "")), Vector2.ZERO)
+	return direction.normalized().dot(pole) * DIRECTION_VALUE \
+		- maxf(0.0, CardManager.consistency_of(bot) - CardManager.consistency_after(bot, direction, step)) * CONSISTENCY_VALUE
+
+## Memnuniyetsiz grubun yasası: hükümet protestoyu önler, muhalefet açığı kullanır.
+const UNREST_LAW_VALUE := 2.0
+static func _unrest_value(bot: int, group: String) -> float:
+	var need := clampf((50.0 - CardManager.satisfaction_of(group)) / 50.0, 0.0, 1.0)
+	return need * UNREST_LAW_VALUE * (1.0 if CardManager.is_government_party(bot) else 0.5)
 
 static func _seats() -> Dictionary:
 	return CardManager._province_seat_counts
@@ -494,7 +517,7 @@ static func _best_law(bot: int) -> Dictionary:
 	var lean := leaning(bot)
 	# 0.0.182: her grup için yasa sunulabilir; gündemdeki grup daha güçlü.
 	for group in VoterGroups.GROUP_IDS:
-		if ideological and not lean.has(group):
+		if ideological and not lean.has(group) and CardManager.satisfaction_of(group) >= VoterBalance.PROTEST_THRESHOLD:
 			continue
 		var law_type := CardPresets.law_type(String(group))
 		var pass_chance := _law_pass_chance(bot, law_type) if in_parliament else 0.0
@@ -507,6 +530,8 @@ static func _best_law(bot: int) -> Dictionary:
 			value += CRISIS_LAW_BONUS
 		# Kabul edilen yasa puan tablosuna ciddi puan yazar.
 		value += pass_chance * CardManager.law_pass_score(CardManager.is_government_party(bot)) * 0.12
+		value += _unrest_value(bot, String(group)) * maxf(0.4, pass_chance)
+		value += _direction_value(bot, PoliticalMoves.law_direction(law_type), PoliticalMoves.party_step("law"))
 		var score := LAW_BASE_SCORE + value * 3.0 - _repeat_penalty(bot, law_type)
 		if best.is_empty() or score > float(best["score"]):
 			best = {"law": law_type, "score": score}
@@ -660,6 +685,10 @@ static func _best_law_vote(voter: int, law_type: String, proposer: int, gov_ids:
 		return _tax_law_vote(voter, law_type, proposer, gov_ids)
 	# 0.0.320: çoğunlukla tuttuğu grubun yasasına EVET, karşıtınınkine HAYIR.
 	var law := CardPresets.law_data(law_type)
+	# Sokağa dökülen grubun yasasını hükümet ortakları geçirir.
+	if not law.is_empty() and gov_ids.has(CardManager.party_of(voter)) \
+			and CardManager.satisfaction_of(String(law["group"])) < VoterBalance.PROTEST_THRESHOLD:
+		return GovernmentManager.VOTE_YES
 	if not law.is_empty() and (not roll or _follows_ideology()):
 		var lean := leaning(voter)
 		if lean.has(String(law["group"])):
@@ -839,7 +868,7 @@ static func _ideology_fit(bot: int, province_id: String, core: Array) -> float:
 		return 0.0
 	var fit := 0.0
 	for group in VoterGroups.GROUP_IDS:
-		var share := float(counts[group]) / electorate
+		var share := float(counts[group]) / electorate * CardManager.local_affinity(bot, String(group), province_id) * 2.0
 		if core.has(group):
 			fit += share
 		elif core.has(VoterGroups.opposite(group)):
@@ -877,7 +906,8 @@ static func miting_focus(bot: int, province_id: String, slots: int) -> Array:
 			continue
 		if ideological and not lean.has(group):
 			continue
-		var value := VoterGroups.group_count(profile, group) * (3.0 if core.has(group) else (2.0 if lean.has(group) else 1.0)) 			* CardManager.miting_identity_mult(CardManager.party_of(bot), group)
+		var value := VoterGroups.group_count(profile, group) * (3.0 if core.has(group) else (2.0 if lean.has(group) else 1.0)) 			* CardManager.miting_identity_mult(CardManager.party_of(bot), group) \
+			* CardManager.local_affinity(bot, String(group), province_id) * 2.0
 		ranked.append({"group": String(group), "value": value})
 	ranked.sort_custom(func(a, b): return float(a["value"]) > float(b["value"]))
 	var focus: Array = []

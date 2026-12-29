@@ -75,6 +75,38 @@ static func _changes(kind: String, peer_id: int, params: Dictionary) -> Dictiona
 				"income_change": float(GameRules.ORG_INCOME[next]) - float(GameRules.ORG_INCOME[level]) if next > level else 0.0}
 		TurnPhases.MITING:
 			# Ham grup kazançları (azalan getiri ve kapma hariç).
-			return {"group_gains": CardManager.miting_group_gains(peer_id, province_id,
-				params.get("focus", []), CardManager.miting_tier_mult(_tier(params)))}
+			var focus: Array = params.get("focus", [])
+			var mult := CardManager.miting_tier_mult(_tier(params))
+			var out := ideology_change(peer_id, PoliticalMoves.focus_direction(focus), PoliticalMoves.party_step("miting") * mult)
+			out["group_gains"] = CardManager.miting_group_gains(peer_id, province_id, focus, mult)
+			out["groups"] = CardManager.miting_reach(peer_id, province_id, focus, mult)
+			return out
 	return {}
+
+## Hamlenin partinin konumuna etkisi: en çok güçlenen yönelim, puanı (0..100)
+## ve tutarlılıktaki değişim. {} = yön yok.
+static func ideology_change(peer_id: int, direction: Vector2, step: float) -> Dictionary:
+	if direction.is_zero_approx() or step <= 0.0:
+		return {}
+	var from := CardManager.ideology_of(peer_id)
+	var to := VoterModel.party_shift(from, direction, step)
+	var before := Ideology.leans(from)
+	var after := Ideology.leans(to)
+	var best := ""
+	var gain := 0.0
+	for id in Ideology.IDS:
+		var change := (float(after[id]) - float(before[id])) * 100.0
+		if best == "" or absf(change) > absf(gain):
+			best = id
+			gain = change
+	return {"pole": best, "lean": gain, "from": from, "to": to,
+		"consistency": (CardManager.consistency_after(peer_id, direction, step) - CardManager.consistency_of(peer_id)) * 100.0}
+
+## Yasa geçerse: partinin kayması ve grupların toplam memnuniyet değişimi.
+static func law_changes(peer_id: int, law_type: String) -> Dictionary:
+	var kind := "tax" if CardPresets.is_tax_law(law_type) else "law"
+	var out := ideology_change(peer_id, PoliticalMoves.law_direction(law_type), PoliticalMoves.party_step(kind))
+	out["satisfaction"] = PoliticalMoves.law_social(law_type).map(func(item):
+		var effect: Array = VoterBalance.SOCIAL[item["key"]]
+		return {"group": item["group"], "amount": float(effect[0]) * int(effect[1])})
+	return out

@@ -122,6 +122,17 @@ func _kv_voter(effect: float) -> void:
 	face.mouse_filter = Control.MOUSE_FILTER_PASS
 	row.add_child(face)
 
+## Yasa geçerse: partinin üçgendeki kayması ve etkiler (çip).
+func _effects(law_type: String) -> void:
+	var me := multiplayer.get_unique_id()
+	var changes := MoveRules.law_changes(me, law_type)
+	if changes.has("to"):
+		var triangle := IdeologyTriangle.make(Vector2(0, 84), false)
+		triangle.add_party(PartyManager.data_of(me), changes["from"], 20.0, true)
+		triangle.arrow = [changes["from"], changes["to"]]
+		_side.add_child(triangle)
+	_side.add_child(EffectChips.row(changes))
+
 ## Özetin dibi: gereken oy, varsa engel nedeni ve MECLİSE SUN.
 func _footer(needed: String, reason: String, action: Callable) -> void:
 	var filler := Control.new()
@@ -236,10 +247,7 @@ func _build_group() -> void:
 		if TargetHelper.has(id):
 			TargetHelper.attach_snake(button, id)
 	if _group != "":
-		var opposite := String(VoterGroups.data(_group).get("opposite", ""))
-		_kv(VoterGroups.title(_group), "", UiTheme.GREEN_DARK, "up").add_child(UiIcons.rect("smile", 20.0, UiTheme.GREEN))
-		if opposite != "":
-			_kv(VoterGroups.title(opposite), "", UiTheme.RED_DARK, "down").add_child(UiIcons.rect("frown", 20.0, UiTheme.RED))
+		_effects(CardPresets.law_type(_group))
 		if _group == crisis:
 			_kv(L.t("Kriz"), L.t("çok etkili"), UiTheme.GOLD_DIM, "bolt")
 	_kv(L.t("Geçerse"), L.t("+%d puan") % CardManager.law_pass_score(CardManager.is_government_party(me)), UiTheme.GREEN_DARK, "target")
@@ -268,6 +276,7 @@ func _build_tax() -> void:
 		var diff := CardManager.expected_revenue(_tax) - CardManager.expected_revenue(current)
 		_kv(L.t("Hazine"), ("+" if diff >= 0.0 else "") + GameRules.amount(diff), UiTheme.GREEN if diff >= 0.0 else UiTheme.RED, "bank")
 		_kv_voter(CardManager.tax_turn_effect(_tax))
+		_effects(CardPresets.tax_law_type(_tax))
 	_kv(L.t("Bedel"), _cost_text(), UiTheme.TEXT, "wallet")
 	var reason := String(reason_for.call("tax"))
 	if reason == "" and not picked:

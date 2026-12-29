@@ -400,8 +400,8 @@ func _list_order() -> Array:
 	var ids: Array = _party_ids().filter(func(p): return int(p) != mandate)
 	if _sort_mode == SORT_CLOSENESS:
 		ids.sort_custom(func(a, b):
-			var ca := CardManager.group_closeness(mandate, int(a))
-			var cb := CardManager.group_closeness(mandate, int(b))
+			var ca := CardManager.party_closeness(mandate, int(a))
+			var cb := CardManager.party_closeness(mandate, int(b))
 			if is_equal_approx(ca, cb):
 				return GovernmentManager.seats_of(a) > GovernmentManager.seats_of(b)
 			return ca > cb)
@@ -480,7 +480,7 @@ func _party_row(peer_id: int) -> Control:
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	name_row.add_child(name_label)
 	if not is_mandate:
-		var closeness := CardManager.group_closeness(mandate, peer_id)
+		var closeness := CardManager.party_closeness(mandate, peer_id)
 		var near := _small(L.t("yakınlık %s") % VoterGroups.percent_text(closeness * 100.0), _closeness_color(closeness), 11)
 		near.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		name_row.add_child(near)
@@ -528,7 +528,7 @@ func _closeness_color(closeness: float) -> Color:
 
 func _groups_of(peer_id: int) -> Dictionary:
 	if not _group_cache.has(peer_id):
-		_group_cache[peer_id] = CardManager.voter_group_totals(peer_id)
+		_group_cache[peer_id] = CardManager.visible_group_totals(multiplayer.get_unique_id(), peer_id)
 	return _group_cache[peer_id]
 
 ## GÖREV KARTLARI: simge, kısa ad, atanan partinin pulu, puan, alt renk şeridi.

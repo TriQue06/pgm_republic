@@ -123,7 +123,7 @@ func _initialize() -> void:
 	cm.election_seats = {1: 0, 3: 110}
 	check("meclis disi parti de calabilir", cm.is_valid_steal_target(1, 3))
 	check("meclis disi yari verim", is_equal_approx(cm.steal_efficiency(1), 0.5), str(cm.steal_efficiency(1)))
-	var full: Dictionary = cp.steal_range("steal_strong", cm.group_closeness(1, 3), gm.total_seats())
+	var full: Dictionary = cp.steal_range("steal_strong", cm.party_closeness(1, 3), gm.total_seats())
 	var halved: Dictionary = cm.steal_range(1, 3, "steal_strong")
 	check("araliklar yariya indi", int(halved["max"]) <= int(full["max"]) / 2 + 1, "%s vs %s" % [halved, full])
 	cm.election_seats = {1: 150, 3: 110}

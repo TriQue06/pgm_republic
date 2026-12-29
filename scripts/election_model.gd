@@ -10,13 +10,12 @@ extends RefCounted
 ##   2. Her partinin 8 grupta ULUSAL YAKINLIĞI var (0..100). Partinin ildeki UYUMU = 4 çiftte (pay × yakınlık)
 ##      toplamlarının ortalaması; ham destek = exp(SHARPNESS × (uyum − 50)).
 ##      Aynı gruplara hitap eden iki parti o gruptaki oyu BÖLER.
-##   3. SEÇMEN TABANI (oyunda): ildeki bağlı seçmen partisine oy verir;
-##      kararsızların UNDECIDED_TURNOUT'u sandığa gider ve partilere EŞİT
-##      bölünür. Ayrı bir kamuoyu çarpanı yoktur (0.0.284): bütün hamleler
-##      seçmen tabanını değiştirir. Taban yoksa (menü, testler) 2. madde.
+##   3. SEÇMEN TABANI (oyunda): sandığa giden bağlı seçmen partisine oy verir;
+##      sandığa giden kararsızlar partilerin çekiciliğine göre bölünür.
+##      Katılım sadakat, kampanya ve ülke koşullarından hesaplanır (0.0.406,
+##      bkz. VoterModel). Taban yoksa (menü, testler) 2. madde.
 ##   4. Küçük rastgelelik: parti başına ulusal dalga + il başına sapma.
-##   5. Ulusal oy oranı, il paylarının milletvekili sayısıyla ağırlıklı
-##      ortalamasıdır (milletvekili sayısı nüfusun vekili).
+##   5. Ulusal oy oranı, il paylarının KULLANILAN OYLA ağırlıklı ortalamasıdır.
 ##   6. BARAJ: ulusal oyu barajın altında kalan parti hiçbir ilde vekil
 ##      çıkaramaz (hiçbir parti geçemezse baraj uygulanmaz).
 ##   7. Vekiller her ilde, barajı geçenler arasında geçerli sayım yöntemiyle
@@ -180,6 +179,8 @@ static func cap_shares(shares: Dictionary, cap: float = PROVINCE_MAX_SHARE) -> D
 ## state: {"attached": {peer -> n}, "undecided": n}. noise: peer -> çarpan.
 const UNDECIDED_TURNOUT := 0.5
 static func voter_shares(state: Dictionary, peer_ids: Array, noise: Dictionary) -> Dictionary:
+	if state.has("votes"):
+		return _cast_shares(state, peer_ids, noise)
 	var attached: Dictionary = state.get("attached", {})
 	var undecided := float(state.get("undecided", 0.0)) * UNDECIDED_TURNOUT
 	var weight_total := 0.0
@@ -196,6 +197,24 @@ static func voter_shares(state: Dictionary, peer_ids: Array, noise: Dictionary) 
 	for peer_id in peer_ids:
 		raw[peer_id] = float(raw[peer_id]) / total if total > 0.0 else 1.0 / float(maxi(1, peer_ids.size()))
 	return _apply_vote_floor(raw, state.get("protected", []))
+
+## Oyundaki sandık (0.0.406): katılım ve kararsızların bölünmesi hesaplanmış
+## gelir. votes: parti -> bağlı seçmenin oyu; undecided_votes: parti -> ona
+## giden kararsız oyu (bkz. CardManager._vb_province_state, VoterModel).
+static func _cast_shares(state: Dictionary, peer_ids: Array, noise: Dictionary) -> Dictionary:
+	var shares := {}
+	var total := 0.0
+	for peer_id in peer_ids:
+		shares[peer_id] = (float(state["votes"].get(peer_id, 0.0)) + float(state["undecided_votes"].get(peer_id, 0.0))) * float(noise.get(peer_id, 1.0))
+		total += float(shares[peer_id])
+	for peer_id in peer_ids:
+		shares[peer_id] = float(shares[peer_id]) / total if total > 0.0 else 1.0 / float(maxi(1, peer_ids.size()))
+	return _apply_vote_floor(shares, state.get("protected", []))
+
+## İlin ulusal orandaki ağırlığı: kullanılan oy (taban yoksa seçmen sayısı).
+static func _province_weight(province_id, voter_state: Dictionary, voters: Dictionary, seats: Dictionary) -> float:
+	var cast := float((voter_state.get(province_id, {}) as Dictionary).get("cast", 0.0))
+	return cast if cast > 0.0 else float(voters.get(province_id, {}).get("_electorate", seats[province_id]))
 
 ## Reserve the guaranteed shares, then distribute the remainder proportionally.
 ## Recheck unpinned protected parties after each reduction of the remainder.
@@ -246,12 +265,14 @@ static func compute(parties: Dictionary, province_seats: Dictionary, voters: Dic
 	var province_ids: Array = []
 	var total_seats := 0
 	var electorate_total := 0.0
+	var cast_total := 0.0
 	for province_id in province_seats.keys():
 		var n: int = int(province_seats[province_id])
 		if n > 0:
 			province_ids.append(province_id)
 			total_seats += n
 			electorate_total += float(voters.get(province_id, {}).get("_electorate", n))
+			cast_total += _province_weight(province_id, voter_state, voters, province_seats)
 	province_ids.sort()
 	if peer_ids.is_empty() or total_seats <= 0:
 		return result
@@ -266,7 +287,6 @@ static func compute(parties: Dictionary, province_seats: Dictionary, voters: Dic
 	var province_shares: Dictionary = {}
 
 	for province_id in province_ids:
-		var seats_here: float = float(voters.get(province_id, {}).get("_electorate", province_seats[province_id]))
 		var profile: Dictionary = voters.get(province_id, {})
 		var weights: Dictionary = {}
 		for peer_id in peer_ids:
@@ -276,22 +296,23 @@ static func compute(parties: Dictionary, province_seats: Dictionary, voters: Dic
 			shares = voter_shares(voter_state[province_id], peer_ids, weights)
 		else:
 			shares = group_vote_shares(parties, profile, weights)
-		for peer_id in peer_ids:
-			national[peer_id] = float(national[peer_id]) + float(shares[peer_id]) * seats_here
 		province_shares[province_id] = shares
 
 	# İl tavanı; ulusal oy yeniden toplanır.
 	for peer_id in peer_ids:
 		national[peer_id] = 0.0
 	for province_id in province_ids:
+		var weight := _province_weight(province_id, voter_state, voters, province_seats)
 		var shares: Dictionary = cap_shares(province_shares[province_id])
 		province_shares[province_id] = shares
 		for peer_id in peer_ids:
-			national[peer_id] = float(national[peer_id]) + float(shares[peer_id]) * float(voters.get(province_id, {}).get("_electorate", province_seats[province_id]))
+			national[peer_id] = float(national[peer_id]) + float(shares[peer_id]) * weight
 
+	if not voter_state.is_empty():
+		result["turnout"] = cast_total / electorate_total * 100.0
 	var eligible: Array = []
 	for peer_id in peer_ids:
-		var percent: float = float(national[peer_id]) / electorate_total * 100.0
+		var percent: float = float(national[peer_id]) / cast_total * 100.0
 		vote_shares[peer_id] = percent
 		seats[peer_id] = 0
 		if percent >= threshold_percent:
