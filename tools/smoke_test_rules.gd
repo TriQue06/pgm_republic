@@ -80,6 +80,7 @@ func _initialize() -> void:
 	mm = root.get_node("MultiplayerManager")
 	pm = root.get_node("PartyManager")
 	cm = root.get_node("CardManager")
+	cm.disaster_scenes = false  # turlar elle döner, kriz ekranı beklemesin (bkz. smoke_test_disaster)
 	# Eski serbest akış: bu test mekanikleri sınar (tur akışı: smoke_test_turn_flow).
 	cm.enforce_turn_flow = false
 	cm.cabinet_meetings = false

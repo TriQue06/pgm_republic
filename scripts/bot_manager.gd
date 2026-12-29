@@ -72,17 +72,6 @@ func _handle_turn(now: float) -> void:
 		return
 	if now < _turn_due:
 		return
-	# TUR BAŞI: paket sıra gelince kendiliğinden ele girer; varsa afet kararı.
-	if CardManager.aid_pending(bot):
-		var aid := BotBrain.choose_aid(bot)
-		if aid.is_empty():
-			CardManager._apply_skip_aid(bot)
-		else:
-			CardManager._apply_aid_move(bot, float(aid["party"]), float(aid["state"]))
-			if CardManager.aid_pending(bot):
-				CardManager._apply_skip_aid(bot)  # reddedildiyse karar yine kapanır
-		_turn_due = now + _delay(PLAY_SECONDS)
-		return
 	# Hamle sınırı yok: bot her hamleden sonra biraz düşünüp devam eder,
 	# yapacak değerli bir şey kalmayınca turu bitirir.
 	_turn_due = now + _delay(PLAY_SECONDS)
@@ -134,7 +123,7 @@ static func do_action(bot: int) -> Dictionary:
 		"parl_pass":
 			CardManager._apply_parl_pass(bot, String(action["stage"]))
 		"aid":
-			CardManager._apply_aid_move(bot, float(action["party"]), float(action["state"]))
+			CardManager._apply_aid_move(bot, float(action["party"]), float(action["state"]), int(action["id"]))
 		"censure":
 			CardManager._apply_censure_move(bot)
 		"early_election":

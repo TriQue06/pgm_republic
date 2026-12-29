@@ -305,8 +305,8 @@ static func _choose_parliament(bot: int, stage: String) -> Dictionary:
 				return best
 	return skip
 
-## AFET KARARI: değerli bir yardım varsa yapılır ({"party", "state"}), yoksa boş
-## (bu tur yardım yapma).
+## KRİZ EKRANI KARARI: değerli bir yardım varsa yapılır ({"party", "state"}),
+## yoksa boş (yardım yapma).
 static func choose_aid(bot: int) -> Dictionary:
 	var aid := eval_aid(bot)
 	if aid.is_empty() or float(aid["score"]) - float(aid["party"]) * _funds_value(bot) <= PASS_ACTION_SCORE:
@@ -433,9 +433,9 @@ static func _choose_action_best(bot: int, candidates: Array) -> Dictionary:
 	var aid := eval_aid(bot)
 	if not aid.is_empty():
 		var aid_score := float(aid["score"]) - float(aid["party"]) * funds_value + _jitter(bot)
-		candidates.append({"type": "aid", "party": aid["party"], "state": aid["state"]})
+		candidates.append({"type": "aid", "party": aid["party"], "state": aid["state"], "id": aid["id"]})
 		if aid_score > best_score:
-			best = {"type": "aid", "party": aid["party"], "state": aid["state"]}
+			best = {"type": "aid", "party": aid["party"], "state": aid["state"], "id": aid["id"]}
 			best_score = aid_score
 
 	if CardManager.can_censure(bot) and _censure_worth_it(bot):
@@ -938,28 +938,39 @@ static func _eval_investment(bot: int) -> Dictionary:
 	# İl başkanlığı ve mitingle aynı ölçek (vekil/30).
 	return {"score": (0.8 + best_value / 30.0 * 1.2 * (1.3 if _election_soon() else 1.0)) * timing, "peer": -1, "province": best_province}
 
-## AFET YARDIMI: partisi bu afete henüz yardım etmediyse kasasının ~%40'ı,
-## hükümetteyse kotasının yarısı (en çok 60 milyon ¤) devletten. Değer:
-## miting ölçeğinde (vekil/30), afet yardımı güçlü olduğu için ×1,6.
+## AFET YARDIMI. Hükümetteki bot kendi payının eksiğini önce hazineden, sonra
+## kasasının yarısına kadar kapatır (seçimde ağır oy kaybettirir: her hamleden
+## önce gelir). Muhalefetteki bot aynı afete bir kez, kasasının ~%40'ı kadar
+## gönüllü yardım eder; değeri miting ölçeğinde (vekil/30), yardım güçlü
+## olduğu için ×1,6.
 static func eval_aid(bot: int) -> Dictionary:
+	if CardManager.is_government_party(bot):
+		var targets: Array = [CardManager.active_disaster()] if CardManager.disaster_stage() != "" else CardManager.aid_targets(bot)
+		for entry in targets:
+			var id := int(entry["id"])
+			var due := CardManager.disaster_due_left(bot, entry)
+			var limits := CardManager.aid_limits(bot, id)
+			var state := minf(due, float(limits["state_max"]))
+			var party := minf(due - state, Disaster.snap_amount(minf(float(limits["party_max"]), CardManager.funds_of(bot) * 0.5)))
+			if party + state >= Disaster.AID_MIN and CardManager.can_aid(bot, party, state, id):
+				return {"score": 8.0 + party * _funds_value(bot), "party": party, "state": state, "id": id}
+		return {}
 	if not CardManager.can_aid(bot) or CardManager.disaster_aid_of(bot) > 0.0:
 		return {}
-	var lim := CardManager.aid_limits(bot)
-	var party_m := Disaster.snap_amount(minf(float(lim["party_max"]), CardManager.funds_of(bot) * 0.4))
-	var state_m := Disaster.snap_amount(minf(float(lim["state_max"]), minf(60.0, CardManager.state_quota(bot) * 0.5)))
-	if party_m + state_m < Disaster.AID_MIN:
-		party_m = Disaster.AID_MIN if float(lim["party_max"]) >= Disaster.AID_MIN else party_m
-	if not CardManager.can_aid(bot, party_m, state_m):
+	var most := float(CardManager.aid_limits(bot)["party_max"])
+	var party_m := maxf(Disaster.AID_MIN, Disaster.snap_amount(minf(most, CardManager.funds_of(bot) * 0.4)))
+	if not CardManager.can_aid(bot, party_m, 0.0):
 		return {}
-	var provinces: Array = CardManager.active_disaster().get("provinces", [])
-	var gain := Disaster.local_gain(0.0, party_m + state_m, provinces.size())
+	var entry := CardManager.active_disaster()
+	var provinces: Array = entry["provinces"]
+	var gain := Disaster.local_gain(0.0, party_m, provinces.size())
 	var value := 0.0
 	for province_id in provinces:
 		var seats := float(CardManager.province_seat_count(String(province_id)))
 		var closeness := PublicOpinion.appeal_closeness(CardManager.appeal_of(String(province_id), bot))
 		value += gain / MITING_POINTS * seats / 30.0 * (0.5 + closeness)
-	value += Disaster.national_gain(0.0, party_m + state_m) * 0.5
-	return {"score": value * 1.4 * 1.6 * (1.4 if _election_soon() else 1.0), "party": party_m, "state": state_m}
+	value += Disaster.national_gain(0.0, party_m) * 0.5
+	return {"score": value * 1.4 * 1.6 * (1.4 if _election_soon() else 1.0), "party": party_m, "state": 0.0, "id": int(entry["id"])}
 
 ## İktidardaysa en büyük muhalefetten, muhalefetteyse hükümetten çal.
 static func _eval_steal(bot: int, card_type: String) -> Dictionary:

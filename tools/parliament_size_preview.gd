@@ -64,12 +64,6 @@ func _initialize() -> void:
 	await _wait(1.0)
 	scene._event_fx.skip_all()
 	await _wait(0.5)
-	cm.draw_turn_card()
-	await _wait(3.0)
-	for child in scene._turn_intro._layer.get_children():
-		if child is Button:
-			(child as Button).pressed.emit()
-	await _wait(0.5)
 	_shot("game")
 
 	print("=== ÜST BANT ===")

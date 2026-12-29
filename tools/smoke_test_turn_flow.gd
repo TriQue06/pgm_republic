@@ -82,6 +82,7 @@ func _initialize() -> void:
 	root.get_node("BotManager").set_process(false)
 	mm.room_code = ""
 	cm.fixed_map_seed = 1950
+	cm.disaster_scenes = false  # turlar elle döner: kriz ekranı tick beklemesin
 	gm.result_hold_seconds = 0.0
 	mm.election_threshold = 0.0
 	cm.set_rng_seed(77)
@@ -321,26 +322,16 @@ func _initialize() -> void:
 	cm.last_seats = {1: 300, 2: 120, 3: 80}
 	cm.funds = {1: 200.0, 2: 200.0, 3: 200.0}
 	give_turn(1)
-	check("afet yokken yardim sahnesi yok", not cm.aid_pending(1))
+	check("afet yokken yardim yapilamaz", not cm.can_aid(1))
 	cm.start_disaster("deprem", [province])
-	check("afet varken sira basinda yardim karari bekleniyor", cm.aid_pending(1))
-	cm._apply_skip_aid(1)
-	check("SIMDILIK ATLA: sahne kapandi", not cm.aid_pending(1) and cm.aid_decided(1))
-	# 0.0.260: atlanan yardim ayni sirada YARDIM hamlesiyle, ust uste de yapilabilir.
 	var aid_funds: float = cm.funds_of(1)
 	cm._apply_aid_move(1, 10.0, 0.0)
-	check("atlandiktan sonra ayni sira yardim yapilabilir", is_equal_approx(cm.funds_of(1), aid_funds - 10.0))
 	cm._apply_aid_move(1, 10.0, 0.0)
-	check("ust uste ikinci yardim", is_equal_approx(cm.funds_of(1), aid_funds - 20.0) and not cm.aid_pending(1))
+	check("kendi sirasinda ust uste yardim", is_equal_approx(cm.funds_of(1), aid_funds - 20.0))
+	check("sira baskasindayken yardim yok", not cm.can_aid(2))
 	give_turn(2)
-	check("sonraki oyuncu yardim karari verebilir", cm.aid_pending(2))
 	cm._apply_aid_move(2, 10.0, 0.0)
-	check("yardim yapildi, karar kapandi", not cm.aid_pending(2) and cm.disaster_aid_of(2) >= 10.0)
-	give_turn(3)
-	cm._apply_organization(3, cm._province_ids[1])
-	check("karar vermeden baska hamle: yardim sahnesi gecilmis sayilir", not cm.aid_pending(3))
-	give_turn(1)
-	check("yeni sirada yardim yeniden acilir", cm.aid_pending(1))
+	check("sonraki oyuncu da yardim edebilir", cm.disaster_aid_of(2) >= 10.0)
 
 	print("=== 9) MITINGTE KARALAMA ===")
 	new_game()

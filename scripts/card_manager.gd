@@ -78,6 +78,8 @@ signal pack_opened(event: Dictionary)
 signal economy_event(data: Dictionary)
 ## Kabine toplantısının durumu değişti (bkz. cabinet).
 signal cabinet_changed
+## Afet durumu ya da kriz ekranı değişti (bkz. disaster).
+signal disaster_changed
 
 const MAX_HAND_SIZE := 7  # 0.0.328: kart (paketler ayrı sayılır)
 const MAX_PACKS := 3  # 0.0.356: açılmamış paket
@@ -195,9 +197,12 @@ var funds: Dictionary = {}
 ## EKONOMİ (bkz. Economy): vergi kademesi, hissedilen vergi baskısı, ekonomi
 ## endeksi, yatırım ivmesi, DEVLET HAZİNESİ, bekleyen yatırım dilimleri.
 var economy: Dictionary = Economy.start_state()
-## AFET (bkz. Disaster): {"active": {} ya da {"id", "kind", "provinces",
-## "round", "aid": {parti: toplam milyon ¤}},
-## "next_id"}.
+## AFETLER (bkz. Disaster): {"next_id", "term": sayacın ait olduğu dönem (son
+## seçim turu), "count": bu dönem çıkan afet, "open": [{"id", "kind",
+## "provinces", "round", "need", "aid": {parti: kasadan}, "state": {parti:
+## hazineden}, "gov": {parti: gereken yardıma sayılan}, "resp": {parti: pay}}],
+## "scene": kriz ekranı {"id", "stage": decide / reveal, "left",
+## "decided": {oyuncu: toplam}}}.
 var disaster: Dictionary = {}
 ## HÜKÜMET ONAYI (bkz. PublicOpinion.APPROVAL_*): {"value", "delta", "history",
 ## "pending": [{"text", "amount"}]}. Hükümet kurulunca start_approval başlatır.
@@ -217,8 +222,6 @@ var cabinet_deck: Dictionary = {}
 ## YATIRIM İSTEKLERİ: province_id -> {"amount": milyon ¤, "done": bool}. Tur
 ## sonunda karşılanmayanlar cezalandırılır, sonra yeni tur için yenileri seçilir.
 var invest_requests: Dictionary = {}
-## Tur başında çıkan afetin gazete bilgisi (sonraki _push_state olaya ekler).
-var _pending_disaster_fx: Dictionary = {}
 ## TUR OLAYI (0.0.321, host): her tur başında tek zar — 1/3 hiçbir şey, 1/3
 ## AFET, 1/3 SİYASİ KRİZ (bir seçmen grubunu hedefler). İkisi aynı turda olmaz.
 ## Seçimden hemen sonraki tur afetsizdir (seçim gecesi haberleri arasında
@@ -671,12 +674,10 @@ var _pending_log: Array = []
 var _rng := RandomNumberGenerator.new()
 
 # --- TUR AKIŞI (0.0.231) ----------------------------------------------------------
-## Sıranın başı: paket otomatik ele girer (bkz. _grant_turn_pack) → varsa
-## AFET YARDIM kararı → serbest tur (il paneli, MECLİS akışı, Turu Bitir).
+## Sıranın başı: paket otomatik ele girer (bkz. _grant_turn_pack) → serbest tur (il paneli, MECLİS akışı, Turu Bitir).
 ## Durum host'ta tutulur ve yayılır (istemci kendi kararını bundan okur):
 ##   turn_flow = {"serial", "peer", "drawn", "draws": [{card, result}],
-##     "aid_for": bu sırada karar verilen afet id'si, "parl_closed": kapanan
-##     meclis aşamaları}. Miting ve yatırımın sıra sınırı yok (0.0.323): para belirler.
+##     "parl_closed": kapanan meclis aşamaları}. Miting ve yatırımın sıra sınırı yok (0.0.323): para belirler.
 ## MECLİS SEKMELERİ (0.0.246) PARL_STAGES: sıra yok, oyuncu istediği sekmeden
 ## başlar. Bir sekmenin hamlesi yapılınca (gensoru verildi,
 ## yasa / anayasa / erken seçim sunuldu) o sekme bu sıra kapanır, yeniden
@@ -695,6 +696,8 @@ const DEFAULT_TIER := 1
 var enforce_turn_flow := true
 ## Testler kapatabilir: tur başında kabine toplantısı açılmaz (0.0.360).
 var cabinet_meetings := true
+## Testler kapatabilir: afet çıkınca kriz ekranı açılmaz (0.0.405).
+var disaster_scenes := true
 ## Seçim sonrası herkese verilen paket (orta seviye) ve son seçimde alanlar.
 const ELECTION_PACK := "guclu_paket"
 var last_election_packs: Array = []
@@ -741,7 +744,7 @@ static func valid_tier(tier: int) -> bool:
 func _start_turn_flow(peer_id: int) -> void:
 	_turn_serial += 1
 	turn_flow = {"serial": _turn_serial, "peer": peer_id, "drawn": true,
-		"draws": [], "aid_for": -1, "parl_closed": []}
+		"draws": [], "parl_closed": []}
 
 ## Bu oyuncunun sırasının akışı (yoksa oluşturur). Sıra başında kurulmamış
 ## akış (eski kayıt, test) çekim hakkını kullanılmış sayar: çift kart olmaz.
@@ -749,7 +752,7 @@ func _flow_for(peer_id: int) -> Dictionary:
 	if int(turn_flow.get("peer", -1)) != peer_id:
 		_turn_serial += 1
 		turn_flow = {"serial": _turn_serial, "peer": peer_id, "drawn": true, "draws": [],
-			"aid_for": -1, "parl_closed": []}
+			"parl_closed": []}
 	return turn_flow
 
 func _flow_value(peer_id: int, key: String, default: Variant) -> Variant:
@@ -852,7 +855,6 @@ func _apply_buy(peer_id: int, card_type: String) -> void:
 	if not can_buy_card(peer_id, card_type):
 		return
 	var price := shop_price(card_type)
-	_note_main_action(peer_id)
 	funds[peer_id] = funds_of(peer_id) - price
 	if not inventories.has(peer_id):
 		inventories[peer_id] = []
@@ -979,41 +981,6 @@ func my_poll(peer_id: int) -> Dictionary:
 func province_card_poll(peer_id: int, province_id: String) -> Dictionary:
 	return province_poll(peer_id, province_id)
 
-## AFET SAHNESİ bekleniyor mu? (Kart çekildikten sonra bir kez açılır; yardım
-## ya da "şimdilik atla" ile kapanır. Sonra YARDIM hamlesi tur boyunca açık.)
-func aid_pending(peer_id: int) -> bool:
-	return has_disaster() and not aid_decided(peer_id) and can_aid(peer_id)
-
-## Bu sırada afet sahnesi geçildi mi (yardım yapıldı ya da "şimdilik atla")?
-func aid_decided(peer_id: int) -> bool:
-	return has_disaster() and int(_flow_value(peer_id, "aid_for", -1)) == int(active_disaster().get("id", 0))
-
-func skip_aid() -> void:
-	var me := multiplayer.get_unique_id()
-	if not has_disaster() or me != current_turn_peer_id() or aid_decided(me):
-		return
-	if _is_authority():
-		_apply_skip_aid(me)
-	else:
-		_request_skip_aid.rpc_id(1)
-
-@rpc("any_peer", "reliable")
-func _request_skip_aid() -> void:
-	if MultiplayerManager.is_host:
-		_apply_skip_aid(multiplayer.get_remote_sender_id())
-
-func _apply_skip_aid(peer_id: int) -> void:
-	if not has_disaster() or peer_id != current_turn_peer_id() or is_turn_blocked() or aid_decided(peer_id):
-		return
-	_flow_for(peer_id)["aid_for"] = int(active_disaster().get("id", 0))
-	_push_state({"type": "aid_skip", "peer_id": peer_id})
-
-## Oyuncu yardım kararı vermeden başka bir hamle yaptı: sahne geçilmiş sayılır
-## (eski istemci / doğrudan çağrı kararı delemesin).
-func _note_main_action(peer_id: int) -> void:
-	if enforce_turn_flow and has_disaster() and peer_id == current_turn_peer_id():
-		_flow_for(peer_id)["aid_for"] = int(active_disaster().get("id", 0))
-
 ## MECLİS AKIŞI: şu an açık aşama ("" = yapılacak aşama yok / akış bitti).
 ## Oylama ya da hükümet kurma sürerken ilk kapanmamış aşamada bekler.
 func parliament_stage(peer_id: int) -> String:
@@ -1089,7 +1056,6 @@ func _request_parl_pass(stage: String) -> void:
 func _apply_parl_pass(peer_id: int, stage: String) -> void:
 	if not PARL_STAGES.has(stage) or is_turn_blocked() or not _parl_stage_ok(peer_id, stage):
 		return
-	_note_main_action(peer_id)
 	_parl_close(peer_id, stage)
 	_push_state({"type": "parl_pass", "peer_id": peer_id, "stage": stage})
 
@@ -1128,6 +1094,7 @@ func _election_rng(at_round: int) -> RandomNumberGenerator:
 func tick(delta: float) -> void:
 	if not _is_authority():
 		return
+	_tick_disaster(delta)
 	_tick_cabinet(delta)
 	var held := election_hold_left > 0.0
 	if held:
@@ -1195,7 +1162,8 @@ func is_turn_blocked() -> bool:
 		or election_hold_active() \
 		or GovernmentManager.phase == GovernmentManager.Phase.FORMING \
 		or GovernmentManager.phase == GovernmentManager.Phase.VOTING \
-		or cabinet_stage() != ""
+		or cabinet_stage() != "" \
+		or disaster_stage() != ""
 
 ## Seçim gecesi yayını sürüyor mu (tur durur)?
 func election_hold_active() -> bool:
@@ -1341,7 +1309,6 @@ func _apply_constitution_proposal(peer_id: int, payload: Dictionary) -> void:
 	if payload.has("seat_method") and not ElectionModel.SEAT_METHODS.has(String(payload["seat_method"])):
 		return
 	_event_message = ""
-	_note_main_action(peer_id)
 	if not GovernmentManager.submit_constitution(peer_id, payload):
 		return
 	constitution_rounds[party_of(peer_id)] = round_number
@@ -1367,8 +1334,6 @@ func has_proposed_law_this_round(peer_id: int, kind: String = "") -> bool:
 		"constitution":
 			return int(constitution_rounds.get(pid, 0)) == round_number
 	return int(law_rounds.get(pid, 0)) == round_number or int(tax_rounds.get(pid, 0)) == round_number 		or int(constitution_rounds.get(pid, 0)) == round_number
-
-# --- Afet ve YARDIM GÖTÜR (bkz. Disaster) -------------------------------------
 
 # --- KABİNE: BAKAN DOSYALARI (0.0.379, bkz. CabinetFiles) -------------------------
 
@@ -1475,7 +1440,7 @@ func skip_cabinet_reveal() -> void:
 var _cabinet_due_round := -1
 
 func _maybe_open_cabinet() -> void:
-	if not _is_authority() or _cabinet_due_round != round_number or cabinet_stage() != "":
+	if not _is_authority() or _cabinet_due_round != round_number or cabinet_stage() != "" or disaster_stage() != "":
 		return
 	if GovernmentManager.main_gov_peer_id == -1 or party_of(current_turn_peer_id()) != GovernmentManager.main_gov_peer_id:
 		return
@@ -1789,8 +1754,9 @@ func _roll_invest_requests() -> void:
 		return
 	var count := maxi(PublicOpinion.REQUEST_MIN, int(roundf(float(_province_ids.size()) / float(PublicOpinion.REQUEST_PROVINCES_PER))))
 	var pool: Array = _province_ids.duplicate()
-	for province_id in active_disaster().get("provinces", []):
-		pool.erase(province_id)
+	for entry in open_disasters():
+		for province_id in entry["provinces"]:
+			pool.erase(province_id)
 	_shuffle(pool)
 	var average := average_province_seats()
 	for province_id in pool.slice(0, mini(count, pool.size())):
@@ -1896,30 +1862,144 @@ func _crisis_law_approval(votes: Dictionary, passed: bool, gov_ids: Array) -> vo
 	if said_no and not passed:
 		_approval_add(L.t("Kriz yasası hükümet oylarıyla düştü"), PublicOpinion.APPROVAL_CRISIS_LAW_FAILED)
 
-func active_disaster() -> Dictionary:
-	return disaster.get("active", {})
+# --- AFETLER ve YARDIM (0.0.405, bkz. Disaster) ------------------------------------
+
+## Kriz ekranında karar süresi; dolunca karar vermeyenler yardım etmemiş sayılır.
+const DISASTER_DECIDE_TIMEOUT := 45.0
+## Kararlar açıklanınca sonuç bu kadar ekranda kalır.
+const DISASTER_REVEAL_SECONDS := 6.0
+
+## Sürmekte olan afetler (en yenisi sonda).
+func open_disasters() -> Array:
+	return disaster.get("open", [])
 
 func has_disaster() -> bool:
-	return not active_disaster().is_empty()
+	return not open_disasters().is_empty()
 
-## Bu oyuncunun partisinin bu afete şimdiye kadar yaptığı yardım (milyon ¤).
-func disaster_aid_of(peer_id: int) -> float:
-	return float((active_disaster().get("aid", {}) as Dictionary).get(party_of(peer_id), 0.0))
+func disaster_by_id(id: int) -> Dictionary:
+	for entry in open_disasters():
+		if int(entry["id"]) == id:
+			return entry
+	return {}
+
+## Kriz ekranındaki afet, yoksa en yeni afet.
+func active_disaster() -> Dictionary:
+	if disaster_stage() != "":
+		return disaster_by_id(int(disaster_scene()["id"]))
+	return {} if open_disasters().is_empty() else open_disasters()[-1]
+
+func disaster_scene() -> Dictionary:
+	return disaster.get("scene", {})
+
+## "" / "decide" (herkes yardımına karar verir) / "reveal" (sonuç).
+func disaster_stage() -> String:
+	return String(disaster_scene().get("stage", ""))
+
+func disaster_seconds_left() -> float:
+	return maxf(0.0, float(disaster_scene().get("left", 0.0)))
+
+func disaster_decided(peer_id: int) -> bool:
+	return (disaster_scene().get("decided", {}) as Dictionary).has(peer_id)
+
+## Partinin bu afete KASASINDAN yaptığı toplam yardım (id -1: güncel afet).
+func disaster_aid_of(peer_id: int, id: int = -1) -> float:
+	var entry := active_disaster() if id == -1 else disaster_by_id(id)
+	return float((entry.get("aid", {}) as Dictionary).get(party_of(peer_id), 0.0))
+
+## Hükümetin henüz karşılamadığı yardım.
+func disaster_need_left(entry: Dictionary) -> float:
+	var paid := 0.0
+	for pid in entry.get("gov", {}).keys():
+		paid += float(entry["gov"][pid])
+	return maxf(0.0, float(entry.get("need", 0.0)) - paid)
+
+## Gereken yardımın koalisyondaki bölüşümü: {parti: {"due", "paid"}}. Pay
+## bakanlık payı kadardır. Hükümet değişirse eskilerin ödediği düşülür, kalanı
+## yeni ortaklar üstlenir; hükümet yoksa son hükümet sorumludur.
+func disaster_shares(entry: Dictionary) -> Dictionary:
+	var weights := {}
+	if GovernmentManager.has_government():
+		for pid in GovernmentManager.government_party_ids():
+			weights[int(pid)] = quota_share(int(pid))
+	else:
+		for pid in entry.get("resp", {}).keys():
+			if PartyManager.parties.has(int(pid)):
+				weights[int(pid)] = float(entry["resp"][pid])
+	var paid: Dictionary = entry.get("gov", {})
+	var base := float(entry.get("need", 0.0))
+	for pid in paid.keys():
+		if not weights.has(int(pid)):
+			base -= float(paid[pid])
+	var due := Disaster.split_need(maxf(0.0, base), weights)
+	var out := {}
+	for pid in weights.keys():
+		out[pid] = {"due": float(due[pid]), "paid": float(paid.get(pid, 0.0))}
+	return out
+
+## Partinin kendi payından eksik kalan tutar (başkası fazlasını ödediyse azalır).
+func disaster_due_left(peer_id: int, entry: Dictionary) -> float:
+	var share: Dictionary = disaster_shares(entry).get(party_of(peer_id), {})
+	if share.is_empty():
+		return 0.0
+	return minf(disaster_need_left(entry), maxf(0.0, float(share["due"]) - float(share["paid"])))
+
+## Bu oyuncunun yardım edebileceği afetler (gönüllü süre sürüyor ya da
+## hükümette ve eksik var); en yenisi önce.
+func aid_targets(peer_id: int) -> Array:
+	var out: Array = []
+	for i in range(open_disasters().size() - 1, -1, -1):
+		var entry: Dictionary = open_disasters()[i]
+		if int(entry["round"]) == round_number or (is_government_party(peer_id) and disaster_need_left(entry) > 0.0):
+			out.append(entry)
+	return out
+
+func _aid_entry(peer_id: int, id: int) -> Dictionary:
+	if disaster_stage() != "":
+		var shown := int(disaster_scene()["id"])
+		return disaster_by_id(shown) if id == -1 or id == shown else {}
+	if id != -1:
+		return disaster_by_id(id)
+	var targets := aid_targets(peer_id)
+	return active_disaster() if targets.is_empty() else targets[0]
 
 ## Yardım tutarlarının üst sınırları: {"party_max", "state_max", "state_allowed"}
-## (AID_STEP'e yuvarlanmış). Devlet payı hükümet partisinin hazine kotasıyla sınırlı.
-func aid_limits(peer_id: int) -> Dictionary:
-	# 0.0.238: devlet hazinesi yalnız yatırım içindir; afet yardımı parti kasasından.
-	return {"party_max": Disaster.snap_amount(funds_of(peer_id)), "state_max": 0.0, "state_allowed": false}
+## (AID_STEP'e yuvarlanmış). Devlet hazinesi yalnız gereken yardımın eksiği
+## kadar ve partinin hazine kotası içinde kullanılır. Gönüllü süre geçince
+## hükümet partisi kasasından da ancak eksik kadar ödeyebilir.
+func aid_limits(peer_id: int, id: int = -1) -> Dictionary:
+	var entry := _aid_entry(peer_id, id)
+	var limits := {"party_max": 0.0, "state_max": 0.0, "state_allowed": false}
+	if entry.is_empty():
+		return limits
+	var governing := is_government_party(peer_id)
+	var left := disaster_need_left(entry)
+	limits["party_max"] = Disaster.snap_amount(funds_of(peer_id))
+	if int(entry["round"]) != round_number:
+		limits["party_max"] = minf(float(limits["party_max"]), left) if governing else 0.0
+	if governing and not is_party_member(peer_id) and not PartyManager.is_independent(peer_id):
+		limits["state_allowed"] = true
+		limits["state_max"] = Disaster.snap_amount(minf(state_quota(peer_id), left))
+	return limits
 
 ## Yardım neden yapılamıyor ("" = yapılabilir). Tutarlar verilmezse (< 0)
 ## sadece "en az AID_MIN ödenebiliyor mu" bakılır.
-func aid_block_reason(peer_id: int, party_m: float = -1.0, state_m: float = -1.0) -> String:
-	if not has_disaster():
+func aid_block_reason(peer_id: int, party_m: float = -1.0, state_m: float = -1.0, id: int = -1) -> String:
+	var entry := _aid_entry(peer_id, id)
+	if entry.is_empty():
 		return L.t("Şu an yardım bekleyen bir afet yok.")
-	if not can_choose_main_action(peer_id):
+	if disaster_stage() != "":
+		if disaster_stage() != "decide" or disaster_decided(peer_id) or not turn_order.has(peer_id) or game_finished:
+			return L.t("Bu afet için kararını verdin.")
+	elif not can_choose_main_action(peer_id):
 		return L.t("Sıra sende değil.")
-	var lim := aid_limits(peer_id)
+	var left := disaster_need_left(entry)
+	var governing := is_government_party(peer_id)
+	var late := int(entry["round"]) != round_number
+	if late and not governing:
+		return L.t("Gönüllü yardım süresi doldu; kalan yardımı hükümet tamamlamalı.")
+	if late and left <= 0.0:
+		return L.t("Bu afet için gereken yardım tamamlandı.")
+	var lim := aid_limits(peer_id, id)
 	if party_m < 0.0 or state_m < 0.0:
 		if float(lim["party_max"]) + float(lim["state_max"]) < Disaster.AID_MIN:
 			return L.t("Yardım için en az %s gerekir.") % Economy.money_full(Disaster.AID_MIN)
@@ -1929,7 +2009,9 @@ func aid_block_reason(peer_id: int, party_m: float = -1.0, state_m: float = -1.0
 	if not is_equal_approx(Disaster.snap_amount(party_m + 0.001), party_m) or not is_equal_approx(Disaster.snap_amount(state_m + 0.001), state_m):
 		return L.t("Tutar %s adımlarla seçilir.") % Economy.money_full(Disaster.AID_STEP)
 	if state_m > 0.0 and not bool(lim["state_allowed"]):
-		return L.t("Afet yardımı parti kasasından yapılır; devlet hazinesi yalnız yatırım içindir.")
+		return L.t("Devlet hazinesini sadece hükümet partileri kullanabilir.")
+	if state_m > left + 0.001 or (late and party_m + state_m > left + 0.001):
+		return L.t("Gereken yardımdan fazlası ödenemez (%s eksik).") % Economy.money_full(left)
 	if state_m > state_treasury() + 0.001:
 		return L.t("Devlet hazinesi yetmiyor (%s var).") % Economy.money_full(state_treasury())
 	if state_m > state_quota(peer_id) + 0.001:
@@ -1938,126 +2020,294 @@ func aid_block_reason(peer_id: int, party_m: float = -1.0, state_m: float = -1.0
 		return L.t("Parti kasası yetmiyor (%s gerekir).") % GameRules.cost_text(party_m)
 	return ""
 
-func can_aid(peer_id: int, party_m: float = -1.0, state_m: float = -1.0) -> bool:
-	return aid_block_reason(peer_id, party_m, state_m) == ""
+func can_aid(peer_id: int, party_m: float = -1.0, state_m: float = -1.0, id: int = -1) -> bool:
+	return aid_block_reason(peer_id, party_m, state_m, id) == ""
 
-## YARDIM GÖTÜR: party_m parti kasasından, state_m devlet hazinesinden (milyon ¤).
-func aid(party_m: float, state_m: float) -> void:
-	if not can_aid(multiplayer.get_unique_id(), party_m, state_m):
+## YARDIM: party_m parti kasasından, state_m devlet hazinesinden (milyon ¤).
+func aid(party_m: float, state_m: float, id: int = -1) -> void:
+	if not can_aid(multiplayer.get_unique_id(), party_m, state_m, id):
 		return
 	if _is_authority():
-		_apply_aid_move(multiplayer.get_unique_id(), party_m, state_m)
+		_apply_aid_move(multiplayer.get_unique_id(), party_m, state_m, id)
 	else:
-		_request_aid.rpc_id(1, party_m, state_m)
+		_request_aid.rpc_id(1, party_m, state_m, id)
 
 @rpc("any_peer", "reliable")
-func _request_aid(party_m: float, state_m: float) -> void:
+func _request_aid(party_m: float, state_m: float, id: int) -> void:
 	if not MultiplayerManager.is_host:
 		return
-	_apply_aid_move(multiplayer.get_remote_sender_id(), party_m, state_m)
+	_apply_aid_move(multiplayer.get_remote_sender_id(), party_m, state_m, id)
 
-func _apply_aid_move(peer_id: int, party_m: float, state_m: float) -> void:
+func _apply_aid_move(peer_id: int, party_m: float, state_m: float, id: int = -1) -> void:
 	# Negatif tutar can_aid'de "tutar verilmedi" demektir; ağdan gelirse kasaya
 	# para eklerdi.
 	if party_m < 0.0 or state_m < 0.0:
 		return
-	if not can_aid(peer_id, party_m, state_m):
+	if not can_aid(peer_id, party_m, state_m, id):
 		return
-	var active := active_disaster()
-	if peer_id == current_turn_peer_id():
-		_flow_for(peer_id)["aid_for"] = int(active.get("id", 0))
-	var provinces: Array = active.get("provinces", [])
+	var entry := _aid_entry(peer_id, id)
+	var provinces: Array = entry["provinces"]
 	var total := party_m + state_m
+	var pid := party_of(peer_id)
 	funds[peer_id] = funds_of(peer_id) - party_m
 	var before := state_treasury()
 	if state_m > 0.0:
 		_spend_quota(peer_id, state_m)
 		economy["treasury"] = before - state_m
-	var pid := party_of(peer_id)
-	stat_add(peer_id, "aid", total)
-	record_action("aid", peer_id, {"party": party_m, "state": state_m})
-	var aid_map: Dictionary = active.get("aid", {})
-	var prev := float(aid_map.get(pid, 0.0))
-	aid_map[pid] = prev + total
-	active["aid"] = aid_map
-	var gain := Disaster.local_gain(prev, prev + total, provinces.size())
+		entry["state"][pid] = float(entry["state"].get(pid, 0.0)) + state_m
+	if is_government_party(peer_id):
+		entry["gov"][pid] = float(entry["gov"].get(pid, 0.0)) + total
+	if party_m > 0.0:
+		stat_add(peer_id, "aid", party_m)
+		var prev := float(entry["aid"].get(pid, 0.0))
+		entry["aid"][pid] = prev + party_m
+		var gain := Disaster.local_gain(prev, prev + party_m, provinces.size())
+		for province_id in provinces:
+			# 0.0.327: ildeki teşkilat yardımın etkisini büyütür (×1,5 / ×3).
+			_add_local(String(province_id), peer_id, gain * PublicOpinion.org_action_mult(organization_level(String(province_id), peer_id)))
+		_add_national(peer_id, Disaster.national_gain(prev, prev + party_m))
+	record_action("aid", peer_id, {"disaster": int(entry["id"]), "party": party_m, "state": state_m})
 	for province_id in provinces:
-		# 0.0.327: ildeki teşkilat yardımın etkisini büyütür (×1,5 / ×3).
-		_add_local(String(province_id), peer_id, gain * PublicOpinion.org_action_mult(organization_level(String(province_id), peer_id)))
 		_log_province(String(province_id), L.t("%s yardımı — %s getirdi (%s)") % [
-			Disaster.title(String(active["kind"])), _party_name(peer_id), Economy.money_full(total)])
-	_add_national(peer_id, Disaster.national_gain(prev, prev + total))
-	var message := L.t("%s, afet bölgesi %s iline %s yardım götürdü.") % [_party_name(peer_id), _province_name(String(provinces[0])), Economy.money_full(total)] 		if provinces.size() == 1 else L.t("%s, afetteki %d ile %s yardım götürdü.") % [_party_name(peer_id), provinces.size(), Economy.money_full(total)]
+			Disaster.title(String(entry["kind"])), _party_name(peer_id), Economy.money_full(total)])
+	var message := L.t("%s, afet bölgesi %s iline %s yardım götürdü.") % [_party_name(peer_id), _province_name(String(provinces[0])), Economy.money_full(total)] \
+		if provinces.size() == 1 else L.t("%s, afetteki %d ile %s yardım götürdü.") % [_party_name(peer_id), provinces.size(), Economy.money_full(total)]
 	var event := {"type": "aid", "peer_id": peer_id, "province": String(provinces[0]), "message": message,
 		"fx": {"provinces": provinces.duplicate()}}
 	if state_m > 0.0:
 		event["econ"] = {"kind": "invest", "peer_id": peer_id, "province": String(provinces[0]), "cost": state_m,
 			"party_cost": party_m, "before": before, "after": state_treasury()}
+	if disaster_stage() == "decide":
+		disaster_scene()["decided"][peer_id] = total
 	_push_state(event)
+	_disaster_advance()
+
+## KRİZ EKRANI: "yardım yapma" kararı (yalnız kendi adına).
+func pass_disaster() -> void:
+	if disaster_stage() != "decide" or disaster_decided(multiplayer.get_unique_id()):
+		return
+	if _is_authority():
+		_apply_disaster_pass(multiplayer.get_unique_id())
+	else:
+		_request_disaster_pass.rpc_id(1)
+
+@rpc("any_peer", "reliable")
+func _request_disaster_pass() -> void:
+	if MultiplayerManager.is_host:
+		_apply_disaster_pass(multiplayer.get_remote_sender_id())
+
+func _apply_disaster_pass(peer_id: int) -> void:
+	if disaster_stage() != "decide" or not turn_order.has(peer_id) or disaster_decided(peer_id):
+		return
+	disaster_scene()["decided"][peer_id] = 0.0
+	record_action("aid_pass", peer_id, {"disaster": int(disaster_scene()["id"])})
+	_push_state({"type": "disaster"})
+	_disaster_advance()
+
+## Sonuç ekranını kapatır: yalnız tek insanlı oyunda (kabineyle aynı kural).
+func skip_disaster_reveal() -> void:
+	if _is_authority() and disaster_stage() == "reveal" and MultiplayerManager.players.size() - MultiplayerManager.bot_ids().size() <= 1:
+		_close_disaster_scene()
+
+## Tur başında açılacak kriz ekranının afeti (-1: yok).
+var _disaster_due := -1
+## Botların karar anı: oyuncu -> kriz ekranı açılalı geçen saniye (host).
+var _disaster_bot_at: Dictionary = {}
+
+func _open_disaster_scene(id: int) -> void:
+	_disaster_due = -1
+	if not _is_authority() or not disaster_scenes or game_finished or disaster_by_id(id).is_empty():
+		return
+	disaster["scene"] = {"id": id, "stage": "decide", "left": DISASTER_DECIDE_TIMEOUT, "decided": {}}
+	_disaster_bot_at = {}
+
+func _disaster_human(peer_id: int) -> bool:
+	return not MultiplayerManager.is_ai_controlled(peer_id) and not MultiplayerManager.is_passive_away(peer_id)
+
+## Kararı beklenen oyuncular. Oyundan ayrılan beklenmez.
+func disaster_waiting() -> Array:
+	return turn_order.filter(func(p): return not disaster_decided(int(p)))
+
+func _disaster_bot_decide(peer_id: int) -> void:
+	if MultiplayerManager.is_ai_controlled(peer_id):
+		var plan := BotBrain.choose_aid(peer_id)
+		if not plan.is_empty():
+			_apply_aid_move(peer_id, float(plan["party"]), float(plan["state"]), int(plan["id"]))
+	_apply_disaster_pass(peer_id)  # yardım yaptıysa etkisizdir
+
+## Beklenen kimse kalmadıysa sonuca geçer. Ekranı izleyen insan yoksa botlar
+## hemen karar verir, sonuç beklenmez.
+func _disaster_advance() -> void:
+	if not _is_authority() or disaster_stage() != "decide":
+		return
+	var watched := turn_order.any(func(p): return _disaster_human(int(p)))
+	if not watched:
+		for peer_id in disaster_waiting():
+			if disaster_stage() == "decide":
+				_disaster_bot_decide(int(peer_id))
+	if disaster_stage() != "decide" or not disaster_waiting().is_empty():
+		return
+	disaster_scene()["stage"] = "reveal"
+	disaster_scene()["left"] = DISASTER_REVEAL_SECONDS
+	_push_state({"type": "disaster"})
+	if not watched:
+		_close_disaster_scene()
+
+func _tick_disaster(delta: float) -> void:
+	var stage := disaster_stage()
+	if stage == "":
+		return
+	var before := ceili(disaster_seconds_left())
+	disaster_scene()["left"] = disaster_seconds_left() - delta
+	if stage == "reveal":
+		if disaster_seconds_left() <= 0.0:
+			_close_disaster_scene()
+		return
+	var elapsed := DISASTER_DECIDE_TIMEOUT - disaster_seconds_left()
+	for peer_id in disaster_waiting():
+		if disaster_stage() != "decide":
+			return
+		if not _disaster_human(int(peer_id)):
+			if not _disaster_bot_at.has(peer_id):
+				_disaster_bot_at[peer_id] = elapsed + randf_range(1.5, 6.0)
+			if elapsed >= float(_disaster_bot_at[peer_id]) or disaster_seconds_left() <= 0.0:
+				_disaster_bot_decide(int(peer_id))
+		elif disaster_seconds_left() <= 0.0:
+			_apply_disaster_pass(int(peer_id))  # süre doldu
+	if disaster_stage() != "decide":
+		return
+	_disaster_advance()  # beklenen son oyuncu oyundan ayrılmış olabilir
+	if disaster_stage() == "decide" and ceili(disaster_seconds_left()) != before and before % 5 == 0:
+		_push_state({"type": "disaster"})
+
+func _close_disaster_scene() -> void:
+	disaster.erase("scene")
+	_push_state({"type": "disaster"})
+	_maybe_open_cabinet()
+	on_block_state_changed(false)
 
 ## Tur başı (host): TUR OLAYI zarı (bkz. _crisis_due). Kriz, _schedule_agenda'da açılır.
 func _roll_round_event(after_election: bool) -> void:
 	_crisis_due = false
 	var roll := _rng.randi_range(0, 2)
-	if after_election and roll == 1:
+	if roll == 1 and (after_election or disasters_left() <= 0):
 		roll = 0 if _rng.randf() < 0.5 else 2
 	if roll == 1 and last_election_round > 0:
 		start_disaster(Disaster.pick_kind(_rng))
 	elif roll == 2:
 		_crisis_due = true
 
-## Afeti başlatır (testler de doğrudan çağırır). Dönüş: etkilenen iller.
+## Bu seçim döneminde daha kaç afet çıkabilir (lobi ayarı: 1 / 2 / 3).
+func disasters_left() -> int:
+	var used := int(disaster.get("count", 0)) if int(disaster.get("term", -1)) == last_election_round else 0
+	return maxi(0, int(MultiplayerManager.world_settings.get("disaster_limit", 2)) - used)
+
+## Afeti başlatır (testler de doğrudan çağırır). Dönüş: etkilenen iller. Kriz
+## ekranı yeni turun durumu kurulunca açılır (_open_disaster_scene).
 func start_disaster(kind: String, provinces: Array = []) -> Array:
 	if last_election_round <= 0:
 		return []
 	if provinces.is_empty():
-		provinces = Disaster.pick_region(kind, _rng, GameMap.province_ids())
+		var free: Array = GameMap.province_ids().duplicate()
+		for entry in open_disasters():
+			for province_id in entry["provinces"]:
+				free.erase(province_id)
+		provinces = Disaster.pick_region(kind, _rng, free)
 	if provinces.is_empty():
 		return []
 	var id := int(disaster.get("next_id", 1))
 	disaster["next_id"] = id + 1
-	disaster["active"] = {"id": id, "kind": kind, "provinces": provinces, "round": round_number, "aid": {}}
+	if int(disaster.get("term", -1)) != last_election_round:
+		disaster["term"] = last_election_round
+		disaster["count"] = 0
+	disaster["count"] = int(disaster["count"]) + 1
+	var need := Disaster.need(kind, provinces.size())
+	var entry := {"id": id, "kind": kind, "provinces": provinces, "round": round_number, "need": need,
+		"aid": {}, "state": {}, "gov": {}, "resp": {}}
+	if not disaster.has("open"):
+		disaster["open"] = []
+	(disaster["open"] as Array).append(entry)
+	_note_disaster_government()
+	_disaster_due = id
 	var names: Array = []
 	for province_id in provinces:
 		names.append(_province_name(String(province_id)))
 		_log_province(String(province_id), L.t("%s afeti") % Disaster.title(kind))
-	_pending_log.append({"text": L.t("AFET: %s — %s. Bu tur boyunca YARDIM hamlesiyle bölgeye istendiği kadar yardım edilebilir.") % [
-		Disaster.title(kind), ", ".join(PackedStringArray(names))], "peer_id": -1, "province": String(provinces[0]), "kind": "disaster"})
-	_pending_disaster_fx = {"id": id, "kind": kind, "provinces": provinces}
+	_pending_log.append({"text": L.t("AFET: %s — %s. Hükümet seçime kadar %s yardım sağlamalı; muhalefet bu tur gönüllü yardım yapabilir.") % [
+		Disaster.title(kind), ", ".join(PackedStringArray(names)), Economy.money_full(need)], "peer_id": -1, "province": String(provinces[0]), "kind": "disaster"})
 	return provinces
 
-## Tur bitti: afet sona erer, kimin ne kadar yardım ettiği loga düşer.
-func _end_disaster() -> void:
-	var active := active_disaster()
-	if active.is_empty():
+## Hükümet düşerse afetlerden son hükümet sorumlu kalır.
+func _note_disaster_government() -> void:
+	if not GovernmentManager.has_government():
 		return
-	var aid_map: Dictionary = active.get("aid", {})
-	var text := ""
-	if aid_map.is_empty():
-		text = L.t("%s afeti sona erdi: bölgeye hiçbir parti yardım götürmedi.") % Disaster.title(String(active["kind"]))
-	else:
-		var parts: Array = []
-		var ids: Array = aid_map.keys()
-		ids.sort_custom(func(a, b): return float(aid_map[a]) > float(aid_map[b]))
-		for pid in ids:
-			parts.append("%s %s" % [_party_name(int(pid)), Economy.money_full(float(aid_map[pid]))])
-		text = L.t("%s afeti sona erdi. Yardımlar: %s.") % [Disaster.title(String(active["kind"])), ", ".join(PackedStringArray(parts))]
-	_pending_log.append({"text": text, "peer_id": -1, "province": String((active.get("provinces", [""]) as Array)[0]), "kind": "disaster"})
-	disaster["active"] = {}
-	# Hükümet ortaklarının toplam yardımı muhalefetinkinden fazlaysa onay artar, değilse düşer.
-	if has_approval():
-		var gov_ids := GovernmentManager.government_party_ids()
-		var gov_aid := 0.0
-		var opp_aid := 0.0
-		for pid in aid_map.keys():
-			if gov_ids.has(int(pid)):
-				gov_aid += float(aid_map[pid])
-			else:
-				opp_aid += float(aid_map[pid])
-		if gov_aid > opp_aid:
+	for entry in open_disasters():
+		var resp := {}
+		for pid in GovernmentManager.government_party_ids():
+			resp[int(pid)] = quota_share(int(pid))
+		entry["resp"] = resp
+
+## Tur bitti. Gereken yardımı tamamlanan afet kapanır; eksik kalan hükümetin
+## üstünde seçime kadar durur. Seçim geldiyse hepsi kapanır, eksiği olan
+## hükümet ortakları oy kaybeder.
+func _settle_disasters(finished_round: int, will_elect: bool) -> void:
+	_note_disaster_government()
+	var still: Array = []
+	for entry in open_disasters():
+		var title := Disaster.title(String(entry["kind"]))
+		var left := disaster_need_left(entry)
+		var province := String(entry["provinces"][0])
+		if left > 0.0 and not will_elect:
+			still.append(entry)
+			if int(entry["round"]) == finished_round:
+				_pending_log.append({"text": L.t("%s: hükümetin yardımı %s eksik. Seçime kadar tamamlanmazsa ortaklar oy kaybeder.") % [title, Economy.money_full(left)],
+					"peer_id": -1, "province": province, "kind": "disaster"})
+			continue
+		if left <= 0.0:
 			_approval_add(L.t("Afet yardımı"), PublicOpinion.APPROVAL_DISASTER_MORE)
-		elif gov_aid < opp_aid or gov_aid <= 0.0:
-			_approval_add(L.t("Afet yardımı yetersiz"), PublicOpinion.APPROVAL_DISASTER_LESS)
+			_pending_log.append({"text": L.t("%s: hükümet gereken %s yardımın tamamını sağladı.") % [title, Economy.money_full(float(entry["need"]))],
+				"peer_id": -1, "province": province, "kind": "disaster"})
+			continue
+		var blamed: PackedStringArray = []
+		var ratios := disaster_miss_ratios(entry)
+		for pid in ratios.keys():
+			_add_national(int(pid), Disaster.MISS_NATIONAL * float(ratios[pid]))
+			for province_id in entry["provinces"]:
+				_add_local(String(province_id), int(pid), Disaster.MISS_LOCAL * float(ratios[pid]))
+			blamed.append(_party_name(int(pid)))
+		_pending_log.append({"text": L.t("%s: %s yardım seçime kadar sağlanamadı. Oy kaybeden hükümet partileri: %s.") % [title, Economy.money_full(left), ", ".join(blamed)],
+			"peer_id": -1, "province": province, "kind": "disaster"})
+	disaster["open"] = still
+
+## Her hükümet partisinin payından eksik bıraktığı oran (0..1; tamamlayan
+## yazılmaz). Bir ortağın fazladan ödediği, eksiği olanların suçunu azaltır.
+func disaster_miss_ratios(entry: Dictionary) -> Dictionary:
+	var shares := disaster_shares(entry)
+	var missing := 0.0
+	for pid in shares.keys():
+		missing += maxf(0.0, float(shares[pid]["due"]) - float(shares[pid]["paid"]))
+	var out := {}
+	if missing <= 0.0:
+		return out
+	var covered := disaster_need_left(entry) / missing
+	for pid in shares.keys():
+		var gap := maxf(0.0, float(shares[pid]["due"]) - float(shares[pid]["paid"]))
+		if gap > 0.0:
+			out[pid] = clampf(gap / float(shares[pid]["due"]) * covered, 0.0, 1.0)
+	return out
+
+## 0.0.405 öncesi kayıtta tek afet "active" altındaydı.
+static func _normalize_disaster(value: Dictionary) -> Dictionary:
+	if not value.has("active"):
+		return value
+	var out := value.duplicate()
+	var old: Dictionary = out["active"]
+	out.erase("active")
+	out["open"] = []
+	if not old.is_empty():
+		out["open"] = [{"id": int(old["id"]), "kind": String(old["kind"]), "provinces": old["provinces"], "round": int(old["round"]),
+			"need": 0.0, "aid": old.get("aid", {}), "state": {}, "gov": {}, "resp": {}}]
+	return out
 
 ## Yatırım hamlesi: sadece hükümet partileri; tamamı DEVLET HAZİNESİNDEN
 ## (partinin bu dönemki hazine kotası yetmezse yapılamaz).
@@ -2161,7 +2411,6 @@ func early_election() -> void:
 func _apply_early_election_move(peer_id: int) -> void:
 	if not can_early_election(peer_id):
 		return
-	_note_main_action(peer_id)
 	funds[peer_id] = funds_of(peer_id) - GameRules.EARLY_ELECTION_FUNDS_COST
 	early_requests[party_of(peer_id)] = round_number
 	record_action("early_election", peer_id)
@@ -2793,7 +3042,6 @@ func init_game() -> void:
 	game_stats = {}
 	economy = Economy.start_state()
 	disaster = {}
-	_pending_disaster_fx = {}
 	national_list = {}
 	round_number = 1
 	last_election_round = 0
@@ -2916,6 +3164,7 @@ func abandon_game() -> void:
 	economy = Economy.start_state()
 	organizations = {}
 	turmoil = {}
+	disaster = {}
 	credibility = {}
 	funds = {}
 	game_finished = false
@@ -3067,7 +3316,6 @@ func _apply_play(peer_id: int, hand_index: int, target_peer_id: int = -1, target
 	# Geçersiz hedefle / şartsız oynanan kart elde kalır, boşa harcanmaz.
 	if not can_play_card(peer_id, card_type, target_peer_id, target_province):
 		return
-	_note_main_action(peer_id)
 	record_action("card", peer_id, {"card": card_type, "target": target_peer_id, "province": target_province})
 	var anonymous := is_anonymous_card(card_type)
 	if not anonymous:
@@ -3117,7 +3365,6 @@ func _apply_law(peer_id: int, law_type: String) -> void:
 	if not can_propose_law(peer_id, law_type):
 		return
 	_event_message = ""
-	_note_main_action(peer_id)
 	if not GovernmentManager.submit_law(peer_id, law_type):
 		return
 	record_action("law", peer_id, {"law": law_type})
@@ -3136,7 +3383,6 @@ func _apply_law(peer_id: int, law_type: String) -> void:
 func _apply_organization(peer_id: int, province_id: String) -> void:
 	if not can_build_organization(peer_id, province_id):
 		return
-	_note_main_action(peer_id)
 	funds[peer_id] = funds_of(peer_id) - org_cost_for(peer_id, province_id)
 	var level := organization_level(province_id, peer_id) + 1
 	_set_organization_level(peer_id, province_id, level)
@@ -3166,7 +3412,6 @@ func _apply_invest_move(peer_id: int, province_id: String, state: float = 1.0, t
 		return
 	var amount := invest_tier_cost(tier)
 	record_action("invest", peer_id, {"province": province_id, "tier": tier, "state_share": state})
-	_note_main_action(peer_id)
 	_flow_for(peer_id)
 	var split := Economy.split_cost(amount, state)
 	funds[peer_id] = funds_of(peer_id) - float(split["party"])
@@ -3185,7 +3430,6 @@ func _apply_censure_move(peer_id: int) -> void:
 		return
 	stat_add(peer_id, "censures")
 	record_action("censure", peer_id)
-	_note_main_action(peer_id)
 	_parl_close(peer_id, "censure")
 	funds[peer_id] = funds_of(peer_id) - GameRules.CENSURE_FUNDS_COST
 	_push_state({"type": "censure", "peer_id": peer_id,
@@ -3203,7 +3447,6 @@ func _apply_miting_move(peer_id: int, province_id: String, state: float = 0.0, f
 	# kalan yerler partinin en uygun gruplarıyla dolar: her miting hedeflidir.
 	focus = _complete_focus(peer_id, province_id, focus)
 	record_action(TurnPhases.MITING, peer_id, {"province": province_id, "tier": tier, "focus": focus.duplicate()})
-	_note_main_action(peer_id)
 	_flow_for(peer_id)
 	var total := miting_tier_cost(tier)
 	var split := Economy.split_cost(total, state)
@@ -4839,9 +5082,13 @@ func _finish_round() -> void:
 	# etkisi sayılmaz).
 	_pending_log.append({"text": _advance_economy(), "peer_id": -1, "province": "", "kind": "economy"})
 	_pending_econ = {"kind": "round", "revenue": float(economy["revenue"])}
-	# AFET: bitmiş turun afeti sona erer; yeni tur için zar atılır. Bu tur
-	# seçimle bitiyorsa yeni afet YENİ seçim dönemine sayılır.
-	_end_disaster()
+	var will_elect: bool = finished_round >= GameRules.MAX_ROUNDS or early_election_pending \
+		or GameRules.is_election_round(finished_round) \
+		or (not last_seats.is_empty() and not GovernmentManager.has_government()
+			and GovernmentManager.phase == GovernmentManager.Phase.IDLE)
+	# AFET: gönüllü yardım süresi biter; seçim geldiyse eksik kalan hükümet
+	# yardımının bedeli sandıktan ÖNCE ödenir.
+	_settle_disasters(finished_round, will_elect)
 	# HÜKÜMET ONAYI tur sonunda (afet sonucu ve yatırım istekleri dahil)
 	# güncellenir; seçim yeni değeri görür. Sonra yeni turun istekleri seçilir.
 	_settle_invest_requests()
@@ -4859,10 +5106,6 @@ func _finish_round() -> void:
 				+ GameRules.ELECTION_NIGHT_PAPER * 2.0 + 3.0)
 		_schedule_agenda()
 		return
-	var will_elect: bool = finished_round >= GameRules.MAX_ROUNDS or early_election_pending \
-		or GameRules.is_election_round(finished_round) \
-		or (not last_seats.is_empty() and not GovernmentManager.has_government()
-			and GovernmentManager.phase == GovernmentManager.Phase.IDLE)
 	# TUR OLAYI: hiçbiri / afet / kriz (bkz. _roll_round_event).
 	if finished_round < GameRules.MAX_ROUNDS:
 		_roll_round_event(will_elect)
@@ -4913,7 +5156,10 @@ func _finish_round() -> void:
 		GovernmentManager.award_round_scores()
 		_cabinet_due_round = round_number
 		_begin_round_turn()
+		if _disaster_due != -1:
+			_open_disaster_scene(_disaster_due)
 		_push_state({"type": "round"})
+		_disaster_advance()
 		_maybe_open_cabinet()
 	_schedule_agenda()
 
@@ -5355,7 +5601,7 @@ func rekey_player(old_id: int, new_id: int) -> void:
 		turn_order[idx] = new_id
 	if int(turn_flow.get("peer", -1)) == old_id:
 		turn_flow["peer"] = new_id
-	for table in [funds, inventories, credibility]:
+	for table in [funds, inventories, credibility, disaster_scene().get("decided", {})]:
 		if table.has(old_id):
 			table[new_id] = table[old_id]
 			table.erase(old_id)
@@ -5407,6 +5653,12 @@ func _rekey_party(old_id: int, new_id: int, new_member: int) -> void:
 			if entry.has(old_id):
 				entry[new_id] = entry[old_id]
 				entry.erase(old_id)
+	for entry in open_disasters():
+		for key in ["aid", "state", "gov", "resp"]:
+			var table: Dictionary = entry[key]
+			if table.has(old_id):
+				table[new_id] = table[old_id]
+				table.erase(old_id)
 	for entry in economy.get("investments", []):
 		if int(entry.get("party", -1)) == old_id:
 			entry["party"] = new_id
@@ -5544,7 +5796,7 @@ func _apply_state(state: Dictionary) -> void:
 	election_groups = state.get("election_groups", {})
 	# Eski sürüm durumunda ekonomi yoktur: güvenli başlangıç değerleri.
 	economy = Economy.normalized(state.get("economy", {}))
-	disaster = state.get("disaster", {})
+	disaster = _normalize_disaster(state.get("disaster", {}))
 	approval = state.get("approval", {})
 	invest_requests = state.get("invest_requests", {})
 	cabinet = state.get("cabinet", {})
@@ -5595,10 +5847,6 @@ func _push_state(event: Dictionary, include_results: bool = false) -> void:
 		event = event.duplicate()
 		event["dealt"] = _pending_dealt
 		_pending_dealt = {}
-	if not _pending_disaster_fx.is_empty():
-		event = event.duplicate()
-		event["disaster"] = _pending_disaster_fx
-		_pending_disaster_fx = {}
 	if not _pending_econ.is_empty():
 		event = event.duplicate()
 		if not event.has("econ"):
@@ -5730,6 +5978,8 @@ func _emit_post_event(event: Dictionary) -> void:
 		economy_event.emit(event["econ"])
 	if type in ["cabinet", "round", "full"]:
 		cabinet_changed.emit()
+	if type in ["disaster", "aid", "round", "election", "full"]:
+		disaster_changed.emit()
 	if event.has("message"):
 		opinion_event.emit(str(event["message"]))
 		log_event(str(event["message"]), int(event.get("peer_id", -1)), String(event.get("province", "")), _log_kind(event), event.get("fx", {}))

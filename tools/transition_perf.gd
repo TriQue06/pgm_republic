@@ -52,7 +52,6 @@ func _initialize() -> void:
 	root.add_child(scene)
 	await _wait(1.5)
 	scene._event_fx.skip_all()
-	scene._turn_intro.set_process(false)
 	await _wait(1.0)
 	print("bos: ", _strip(await _measure(1.0)))
 	if OS.get_environment("PERF_SHOT") != "":

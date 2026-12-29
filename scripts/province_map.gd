@@ -351,7 +351,7 @@ var _fx_redraw_wait := 0.0
 func _process(delta: float) -> void:
 	_disaster_t += delta
 	if _pulse.is_empty():
-		if _disaster_ids.is_empty():
+		if not _disaster_live:
 			set_process(false)
 			queue_redraw()
 			return
@@ -363,47 +363,55 @@ func _process(delta: float) -> void:
 	_pulse["time"] = float(_pulse["time"]) + delta
 	if float(_pulse["time"]) >= float(_pulse["duration"]):
 		_pulse = {}
-		if _disaster_ids.is_empty():
+		if not _disaster_live:
 			set_process(false)
 	queue_redraw()
 
 # --- AFET BÖLGESİ (0.0.181) ---------------------------------------------------------
-## Afet sürdüğü tur boyunca etkilenen iller çizgili örtü + nabız gibi atan
-## kalın sınırla işaretlenir; bölgenin ortasında afet simgesi.
+## Süren afetlerin illeri çizgili örtü + kalın sınırla işaretlenir; bölgenin
+## ortasında afet simgesi. Yalnız bu turun afeti nabız gibi atar ("live");
+## eski afetler (yardımı eksik) durağan çizilir, harita boşuna tazelenmez.
+var _disasters: Array = []  # [{"kind", "provinces", "live"}]
 var _disaster_ids: Array = []
-var _disaster_kind := ""
+var _disaster_live := false
 var _disaster_t := 0.0
 
-func set_disaster(ids: Array, kind: String) -> void:
-	if ids == _disaster_ids and kind == _disaster_kind:
+func set_disasters(list: Array) -> void:
+	if list == _disasters:
 		return
-	_disaster_ids = ids.duplicate()
-	_disaster_kind = kind
-	set_process(not _disaster_ids.is_empty() or not _pulse.is_empty())
+	_disasters = list.duplicate(true)
+	_disaster_ids = []
+	_disaster_live = false
+	for entry in _disasters:
+		_disaster_ids.append_array(entry["provinces"])
+		_disaster_live = _disaster_live or bool(entry["live"])
+	set_process(_disaster_live or not _pulse.is_empty())
 	queue_redraw()
 
 func _draw_disaster() -> void:
-	var color := Disaster.color(_disaster_kind)
-	var glow: float = sin(_disaster_t * 3.2) * 0.5 + 0.5
-	var fill := Color(color, 0.18 + 0.14 * glow)
-	var center := Vector2.ZERO
-	for id in _disaster_ids:
-		_fill_region(String(id), fill)
-	for id in _disaster_ids:
-		center += GameMap.center_of(String(id))
-	# Koyu alt çizgi + afet renginde nabız: her il renginin üstünde okunur.
-	for id in _disaster_ids:
-		_draw_region_outline(String(id), Color(UiTheme.INK, 0.85), 5.0)
-	for id in _disaster_ids:
-		_draw_region_outline(String(id), Color(color.lightened(0.25), 0.75 + 0.25 * glow), 2.4 + 1.6 * glow)
-	center /= float(_disaster_ids.size())
-	# Büyük uyarı rozeti: koyu daire, afet renginde üçgen, ünlem.
-	var pos := center - Vector2(0, 6.0 + 4.0 * glow)
-	draw_circle(pos, 15.0, Color(UiTheme.INK, 0.92))
-	draw_arc(pos, 15.0, 0.0, TAU, 32, color.lightened(0.3), 2.0, true)
-	draw_colored_polygon(PackedVector2Array([pos + Vector2(0, -10), pos + Vector2(10, 8), pos + Vector2(-10, 8)]), color)
-	draw_line(pos + Vector2(0, -4), pos + Vector2(0, 2.5), UiTheme.INK, 2.4)
-	draw_circle(pos + Vector2(0, 5.2), 1.4, UiTheme.INK)
+	for entry in _disasters:
+		var ids_here: Array = entry["provinces"]
+		if ids_here.is_empty():
+			continue
+		var color := Disaster.color(String(entry["kind"]))
+		var glow: float = sin(_disaster_t * 3.2) * 0.5 + 0.5 if bool(entry["live"]) else 0.3
+		var center := Vector2.ZERO
+		for id in ids_here:
+			_fill_region(String(id), Color(color, 0.18 + 0.14 * glow))
+			center += GameMap.center_of(String(id))
+		# Koyu alt çizgi + afet renginde nabız: her il renginin üstünde okunur.
+		for id in ids_here:
+			_draw_region_outline(String(id), Color(UiTheme.INK, 0.85), 5.0)
+		for id in ids_here:
+			_draw_region_outline(String(id), Color(color.lightened(0.25), 0.75 + 0.25 * glow), 2.4 + 1.6 * glow)
+		center /= float(ids_here.size())
+		# Büyük uyarı rozeti: koyu daire, afet renginde üçgen, ünlem.
+		var pos := center - Vector2(0, 6.0 + 4.0 * glow)
+		draw_circle(pos, 15.0, Color(UiTheme.INK, 0.92))
+		draw_arc(pos, 15.0, 0.0, TAU, 32, color.lightened(0.3), 2.0, true)
+		draw_colored_polygon(PackedVector2Array([pos + Vector2(0, -10), pos + Vector2(10, 8), pos + Vector2(-10, 8)]), color)
+		draw_line(pos + Vector2(0, -4), pos + Vector2(0, 2.5), UiTheme.INK, 2.4)
+		draw_circle(pos + Vector2(0, 5.2), 1.4, UiTheme.INK)
 
 func _draw_pulse() -> void:
 	var t: float = clampf(float(_pulse["time"]) / float(_pulse["duration"]), 0.0, 1.0)

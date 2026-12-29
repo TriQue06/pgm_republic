@@ -275,7 +275,6 @@ var _action_tab_of: Dictionary = {}
 ## MECLİS akışının tek giriş düğmesi (0.0.231) ve tur akışı sunumları.
 var _parl_button: Button
 var _parl_pulse: Tween
-var _turn_intro: TurnIntro
 ## BAŞKANLIK hamlesi (0.0.371): adaylık panelini açar (sıradan bağımsız).
 var _pres_button: Button
 var _pres_panel: ProtocolScreen
@@ -327,6 +326,8 @@ var _economy_panel: EconomyPanel
 var _approval_gauge: ApprovalGauge
 ## Kabine toplantısı ekranı (0.0.360; yalnız toplantı sürerken var).
 var _cabinet_view: CabinetMeeting
+## Afet kriz ekranı (açıkken; bkz. CardManager.disaster_scene).
+var _disaster_view: DisasterScreen
 ## AFET YARDIMI paneli (YARDIM hamlesi).
 var _aid_panel: AidPanel
 ## EVRENSEL PARTİ LİSTESİ (karalama hedefi...).
@@ -382,6 +383,8 @@ func _ready() -> void:
 	CardManager.round_advanced.connect(_on_round_advanced)
 	CardManager.cabinet_changed.connect(_on_cabinet_changed)
 	_on_cabinet_changed.call_deferred()
+	CardManager.disaster_changed.connect(_on_disaster_changed)
+	_on_disaster_changed.call_deferred()
 	CardManager.game_over.connect(_on_game_over)
 	CardManager.seats_changed.connect(_on_seats_changed)
 	GovernmentManager.proposal_resolved.connect(_on_proposal_resolved)
@@ -1121,7 +1124,7 @@ func _election_countdown(next_election: int) -> String:
 ## KRİZ (kırmızı) ya da sadece GÜNDEM (altın) bantta; ikisi de yoksa gizli.
 ## SİYASİ KRİZ KUTUSU (0.0.259): kırmızı çerçeve, solda krizin seçmen grubu
 ## simgesi, başlık "KRİZ · ..." ve tek satır etki. Kriz yoksa gizli.
-## 0.0.321: AFET de aynı kutuda (bir turda ya kriz ya afet ya da hiçbiri).
+## 0.0.321: AFET de aynı kutuda; ikisi birden sürüyorsa kriz görünür.
 func _refresh_band_crisis() -> void:
 	if _band_crisis == null:
 		return
@@ -1137,7 +1140,10 @@ func _refresh_band_crisis() -> void:
 		for province_id in active.get("provinces", []):
 			names.append(ElectionNightSim.province_name(String(province_id)))
 		_band_crisis_title.text = "[color=#%s]%s[/color] · %s" % [UiTheme.CRISIS.to_html(false), L.t("AFET"), Disaster.title(kind)]
+		var left := CardManager.disaster_need_left(active)
 		_band_crisis_text.text = ", ".join(PackedStringArray(names))
+		if left > 0.0:
+			_band_crisis_text.text = L.t("%s eksik") % Economy.money_full(left) + " · " + _band_crisis_text.text
 		return
 	var data := CardPresets.agenda_data(agenda)
 	_band_crisis_icon.set_group(String(data.get("group", "")))
@@ -1774,9 +1780,6 @@ func _build_event_fx() -> void:
 	CardManager.event_presented.connect(_headline_for_event)
 	GovernmentManager.coalition_changed.connect(_headline_for_coalition)
 	tree_exiting.connect(_event_fx.skip_all)
-	# Afet seçim gecesinde başladıysa gazetesi oyun ekranına dönünce oynar.
-	if CardManager.has_disaster():
-		get_tree().create_timer(0.8).timeout.connect(func(): _headline_for_disaster(CardManager.active_disaster()))
 	_refresh_disaster.call_deferred()
 
 func _fx_party_name(peer_id: int) -> String:
@@ -1784,8 +1787,6 @@ func _fx_party_name(peer_id: int) -> String:
 
 ## Kart ve parti olayları (CardManager.event_presented).
 func _headline_for_event(event: Dictionary, version: int) -> void:
-	if event.has("disaster"):
-		_headline_for_disaster(event["disaster"])
 	var type := String(event.get("type", ""))
 	var message := String(event.get("message", ""))
 	var key := "cm|%s|%s" % [str(event.get("news_id", version)), type]
@@ -5372,7 +5373,7 @@ func _refresh_action_buttons() -> void:
 	# disabled kullanılmıyor: pasif butona dokununca neden olmadığı uyarı olarak çıksın.
 	if _aid_button != null:
 		_set_action_available(_aid_button, CardManager.can_aid(me))
-		_set_action_text(_aid_button, L.t("YARDIM"), L.t("afet var") if CardManager.has_disaster() else "")
+		_set_action_text(_aid_button, L.t("YARDIM"), L.t("afet var") if not CardManager.aid_targets(me).is_empty() else "")
 	_refresh_parliament_button()
 	_refresh_shop_button()
 
@@ -5701,6 +5702,20 @@ func _on_cabinet_changed() -> void:
 	_cabinet_view = CabinetMeeting.new()
 	add_child(_cabinet_view)
 
+## AFET KRİZ EKRANI (0.0.405): kabine ekranıyla aynı düzen.
+func _on_disaster_changed() -> void:
+	if not is_inside_tree():
+		return
+	if _disaster_view != null and is_instance_valid(_disaster_view) and not _disaster_view.is_queued_for_deletion() and not _disaster_view._closing:
+		_disaster_view.sync()
+		return
+	if CardManager.disaster_stage() == "":
+		return
+	_aid_panel.hide()
+	_disaster_view = DisasterScreen.new()
+	_disaster_view.hold = func() -> bool: return _event_fx != null and _event_fx.is_playing()
+	add_child(_disaster_view)
+
 func _refresh_approval() -> void:
 	if _approval_gauge == null:
 		return
@@ -5818,12 +5833,12 @@ func _close_law_page() -> void:
 
 ## Haritadaki afet işareti ve açık yardım paneli güncel durumla eşlenir.
 func _refresh_disaster() -> void:
-	var active := CardManager.active_disaster()
 	_refresh_band_crisis()
-	if map_holder != null and map_holder.has_method("set_disaster"):
-		map_holder.set_disaster(active.get("provinces", []), String(active.get("kind", "")))
+	if map_holder != null and map_holder.has_method("set_disasters"):
+		map_holder.set_disasters(CardManager.open_disasters().map(func(entry): return {"kind": String(entry["kind"]),
+			"provinces": entry["provinces"], "live": int(entry["round"]) == CardManager.round_number}))
 	if _aid_panel != null and _aid_panel.visible:
-		if active.is_empty() or not CardManager.can_choose_main_action(multiplayer.get_unique_id()):
+		if not CardManager.can_aid(multiplayer.get_unique_id(), -1.0, -1.0, _aid_panel.disaster_id):
 			_aid_panel.hide()
 
 func _place_aid_panel() -> void:
@@ -5853,29 +5868,14 @@ func _on_aid_button_pressed() -> void:
 	_place_aid_panel()
 	_place_aid_panel.call_deferred()
 
-func _on_aid_confirmed(party_m: float, state_m: float) -> void:
+func _on_aid_confirmed(party_m: float, state_m: float, disaster_id: int) -> void:
 	var me := multiplayer.get_unique_id()
-	var reason := CardManager.aid_block_reason(me, party_m, state_m)
+	var reason := CardManager.aid_block_reason(me, party_m, state_m, disaster_id)
 	_aid_panel.hide()
 	if reason != "":
 		_show_toast(reason)
 		return
-	CardManager.aid(party_m, state_m)
-
-## Afetin gazetesi (tur başında; seçim gecesinden dönünce de bir kez).
-func _headline_for_disaster(info: Dictionary) -> void:
-	if not is_inside_tree() or info.is_empty() or _event_fx == null:
-		return
-	var kind := String(info.get("kind", ""))
-	var provinces: Array = info.get("provinces", [])
-	var names: Array = []
-	for province_id in provinces:
-		names.append(ElectionNightSim.province_name(String(province_id)))
-	_event_fx.present("ds|%d" % int(info.get("id", 0)), {
-		"headline": Disaster.headline(kind, provinces.size()),
-		"subtitle": L.t("%s: %s. Partiler bu tur bölgeye yardım götürebilir.") % [Disaster.title(kind), ", ".join(PackedStringArray(names))],
-		"art": Disaster.art(kind), "accent": Disaster.color(kind), "style": "scandal",
-		"status": L.t("AFET BÖLGESİ"), "sound": "paper_slap"})
+	CardManager.aid(party_m, state_m, disaster_id)
 
 func _invest_block_reason() -> String:
 	if CardManager.can_act() and not CardManager.is_government_party(multiplayer.get_unique_id()):
@@ -6642,8 +6642,7 @@ func _set_action_available(button: Button, available: bool) -> void:
 	_sync_action_text(button)
 
 # --- TUR AKIŞI ARAYÜZÜ (0.0.231) -------------------------------------------------------
-## KART ÇEK + afet sahnesi (TurnIntro), MECLİS akışı (ParliamentFlow) ve il işlem
-## paneli (ProvinceActions). Üçü de durumu CardManager'dan okur; bu ekran
+## MECLİS akışı (ParliamentFlow) ve il işlem paneli (ProvinceActions). İkisi de durumu CardManager'dan okur; bu ekran
 ## yalnız yerleştirir ve yeniler.
 
 func _build_turn_flow_ui() -> void:
@@ -6658,11 +6657,6 @@ func _build_turn_flow_ui() -> void:
 	_parliament_flow.toast_requested.connect(_show_toast)
 	add_child(_parliament_flow)
 	_embed_law_designer()
-	_turn_intro = TurnIntro.new()
-	# Gazeteler (seçim sonucu, hükümet kuruldu...) ve kongre gecesi önce; şans kartı sonra.
-	_turn_intro.hold = func() -> bool: return (_event_fx != null and _event_fx.is_playing())
-	_turn_intro.finished.connect(_refresh_turn_flow_ui)
-	add_child(_turn_intro)
 	# Ekran açılırken sıradaki gazeteler (seçim sonucu, hükümet) kuyruğa girsin, sonra bakılır.
 	get_tree().create_timer(1.0).timeout.connect(func():
 		if is_inside_tree():
@@ -6670,9 +6664,8 @@ func _build_turn_flow_ui() -> void:
 
 
 func _refresh_turn_flow_ui() -> void:
-	if _turn_intro == null:
+	if _parliament_flow == null:
 		return
-	_turn_intro.refresh()
 	_parliament_flow.refresh()
 	if _province_actions.visible:
 		if not _can_open_province_actions():
@@ -6683,7 +6676,7 @@ func _refresh_turn_flow_ui() -> void:
 
 ## İl işlem paneli: sıra bende, tur başı sunumu bitti, oylama yok.
 func _can_open_province_actions() -> bool:
-	return CardManager.can_act() and not CardManager.game_finished and (_turn_intro == null or not _turn_intro.is_busy())
+	return CardManager.can_act() and not CardManager.game_finished
 
 ## İL TIKLAMASI (0.0.232): harita paneli ikiye bölünür; harita sol yarıya
 ## küçülür, il hamleleri aynı alanın sağ yarısında açılır. Aynı ile tekrar
@@ -6760,8 +6753,6 @@ func _refresh_parliament_button() -> void:
 func _on_parliament_button_pressed() -> void:
 	if CardManager.is_turn_blocked():
 		_show_toast(L.t("Mecliste oylama sürüyor."))
-		return
-	if _turn_intro != null and _turn_intro.is_busy():
 		return
 	if _province_actions.visible:
 		_province_actions.close()

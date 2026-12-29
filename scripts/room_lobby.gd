@@ -397,6 +397,18 @@ func _build_rules() -> Control:
 		method_row.add_child(button)
 		method_buttons.append(button)
 
+	# 0.0.405: bir seçim döneminde en fazla kaç afet çıkabilir.
+	vote_body.add_child(_row_name(L.t("Bir dönemde en fazla afet")))
+	var disaster_row := _seg_row()
+	vote_body.add_child(disaster_row)
+	world_choice_buttons["disaster_limit"] = []
+	for limit in MultiplayerManager.WORLD_OPTIONS["disaster_limit"]:
+		var button := _seg_button(str(limit))
+		button.set_meta("value", limit)
+		button.pressed.connect(func(): MultiplayerManager.set_world_setting("disaster_limit", limit))
+		disaster_row.add_child(button)
+		world_choice_buttons["disaster_limit"].append(button)
+
 	# SÜRELER
 	var time_body := _rule_section(box, "timing", "clock", L.t("Süreler"))
 	for key in ["turn_seconds", "vote"]:

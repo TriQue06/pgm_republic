@@ -83,24 +83,24 @@ func _initialize() -> void:
 	var start: float = cm.approval_value()
 	var v1: float = cm.voter_total(1)
 	cm.start_disaster("deprem", [cm._province_ids[0]])
-	cm.disaster["active"]["aid"] = {1: 20.0, 3: 10.0}
+	cm.active_disaster()["gov"] = {1: cm.active_disaster()["need"]}
 	check("tur içinde değer değişmez", near(cm.approval_value(), start, 0.001))
 	cm._finish_round()
-	check("afet: hükümet daha çok yardım etti -> ortaklar oy kazanır, onay artar",
+	check("afet: hükümet gereken yardımı sağladı -> ortaklar oy kazanır, onay artar",
 		cm.voter_total(1) > v1 and cm.approval_value() > start, "%.1f -> %.1f" % [start, cm.approval_value()])
 	check("değişim etiketi tur sonu farkı", near(cm.approval_delta(), cm.approval_value() - start, 0.01))
 	check("geçmiş tur tur birikir", (cm.approval["history"] as Array).size() == 2)
 	var mid: float = cm.approval_value()
 	cm.start_disaster("deprem", [cm._province_ids[0]])
-	cm.disaster["active"]["aid"] = {3: 10.0}
 	cm.invest_requests = {}
 	v1 = cm.voter_total(1)
-	cm._finish_round()
-	check("afet: muhalefet daha çok yardım etti, ortaklar oy kaybeder", cm.voter_total(1) < v1 and cm.approval_value() <= mid,
+	cm._settle_disasters(cm.round_number, true)  # seçim geldi: eksik yardımın bedeli
+	cm._settle_approval()
+	check("afet: gereken yardım seçime kadar yapılmadı, ortaklar oy kaybeder", cm.voter_total(1) < v1 and cm.approval_value() <= mid,
 		"%.1f -> %.1f" % [mid, cm.approval_value()])
 	mid = cm.approval_value()
 	cm.invest_requests = {}
-	cm.disaster["active"] = {}
+	cm.disaster = {}
 	cm.approval["value"] = 60.0  # %50 üstü: kendiliğinden kayıp yok
 	cm._finish_round()
 	check("olaysız tur: oy değişmezse onay değişmez", near(cm.approval_value(), mid, 0.2), "%.1f -> %.1f" % [mid, cm.approval_value()])

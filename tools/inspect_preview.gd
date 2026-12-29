@@ -31,8 +31,6 @@ func _initialize() -> void:
 	Input.warp_mouse(Vector2(2, 2))
 	await _wait(1.0)
 	scene._event_fx.skip_all()
-	scene._turn_intro.set_process(false)
-	scene._turn_intro.hide()
 	scene._parliament_flow.close_flow()
 	await _wait(0.5)
 	# Fare (2,2)'de: canlı fare takibi bilgiyi kapatmasın.

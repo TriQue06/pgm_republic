@@ -59,6 +59,7 @@ func _initialize() -> void:
 	mm = root.get_node("MultiplayerManager")
 	pm = root.get_node("PartyManager")
 	cm = root.get_node("CardManager")
+	cm.disaster_scenes = false  # turlar elle döner, kriz ekranı beklemesin (bkz. smoke_test_disaster)
 	cm.enforce_turn_flow = false
 	gm = root.get_node("GovernmentManager")
 	root.get_node("BotManager").set_process(false)
@@ -213,7 +214,7 @@ func _initialize() -> void:
 
 	new_game()
 	cm.invest_requests = {}
-	cm.disaster["active"] = {}
+	cm.disaster = {}
 	cm.early_election_pending = false
 	cm.round_number = 2
 	cm.last_election_round = 1
@@ -224,7 +225,7 @@ func _initialize() -> void:
 	# 0.0.362: başbakanın partisi 2. sıradaysa toplantı onun sırasında açılır.
 	new_game()
 	cm.invest_requests = {}
-	cm.disaster["active"] = {}
+	cm.disaster = {}
 	cm.early_election_pending = false
 	cm.turn_order = [3, 1, 2]
 	cm.current_turn_index = 0  # tur sonunda sıra başa sarmış

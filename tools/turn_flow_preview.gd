@@ -73,32 +73,9 @@ func _initialize() -> void:
 	root.add_child(scene)
 	Input.warp_mouse(Vector2(2, 2))
 	await _wait(0.6)
-	check("gazete oynarken KART CEK ust uste acilmaz", not scene._event_fx.is_playing() or scene._turn_intro.mode == scene._turn_intro.Mode.NONE)
 	await _wait(0.6)
 	scene._event_fx.skip_all()
 	await _wait(0.8)
-	check("sira basinda KART CEK ekrani", scene._turn_intro.mode == scene._turn_intro.Mode.PROMPT)
-	_shot("tf_1_draw")
-	cm.draw_turn_card()
-	await _wait(0.8)
-	_shot("tf_2_reveal")
-	await _wait(1.5)
-	check("sans karti sureyle kapanmaz, ATLA bekler", scene._turn_intro.mode == scene._turn_intro.Mode.REVEAL)
-	for child in scene._turn_intro._layer.get_children():
-		if child is Button:
-			(child as Button).pressed.emit()
-	for i in 40:
-		if scene._turn_intro.mode == scene._turn_intro.Mode.AID:
-			break
-		await _wait(0.25)
-	await _wait(0.5)
-	check("karttan sonra afet yardim sahnesi", scene._turn_intro.mode == scene._turn_intro.Mode.AID)
-	_shot("tf_3_aid")
-	if scene._turn_intro._aid_box != null:
-		check("afet sahnesi ekrana sigiyor", _inside(scene._turn_intro._aid_box), str(scene._turn_intro._aid_box.get_global_rect()))
-	scene._turn_intro._aid_panel.cancelled.emit()
-	await _wait(0.4)
-	check("BU TUR YARDIM YAPMA sonrasi sahne kapandi", not scene._turn_intro.is_busy() and cm.aid_decided(me))
 	scene._refresh_turn_flow_ui()
 	await _wait(0.3)
 	_shot("tf_4_desk")

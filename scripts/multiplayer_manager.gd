@@ -82,8 +82,8 @@ var election_threshold: float = THRESHOLD_DEFAULT
 ## Oyun süresi: seçimler kaç turda bir ve kaç seçim olacak (bkz. GameRules.configure).
 var election_interval: float = GameRules.DEFAULT_ELECTION_INTERVAL
 ## Her oyun için rastgele ülke, il yoğunluğu, vekil sayıları ve tur kuralları.
-const WORLD_DEFAULTS := {"presidential": 0, "province_scale": 1.0, "province_seats": 300, "national_seats": 0, "turn_seconds": 90, "start_year": GameRules.DEFAULT_START_YEAR}
-const WORLD_OPTIONS := {"presidential": [0, 1], "province_scale": [0.75, 1.0, 1.25], "province_seats": [0, 50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 550, 600, 650, 700, 750], "national_seats": [0, 50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 550, 600], "turn_seconds": [60, 90, 120], "start_year": [GameRules.START_YEAR_MIN, GameRules.START_YEAR_MAX]}
+const WORLD_DEFAULTS := {"presidential": 0, "province_scale": 1.0, "province_seats": 300, "national_seats": 0, "turn_seconds": 90, "disaster_limit": 2, "start_year": GameRules.DEFAULT_START_YEAR}
+const WORLD_OPTIONS := {"presidential": [0, 1], "province_scale": [0.75, 1.0, 1.25], "province_seats": [0, 50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 550, 600, 650, 700, 750], "national_seats": [0, 50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 550, 600], "turn_seconds": [60, 90, 120], "disaster_limit": [1, 2, 3], "start_year": [GameRules.START_YEAR_MIN, GameRules.START_YEAR_MAX]}
 ## Seçenek listesi yerine [en az, en çok] aralığı olan ayarlar (tam sayı).
 const WORLD_RANGES := ["start_year"]
 

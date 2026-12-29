@@ -1,109 +1,94 @@
 class_name AidPanel
 extends PanelContainer
-## YARDIM GÖTÜR (0.0.181; 0.0.321 sadeleşti): afet sürerken YARDIM hamlesine
-## basılınca (ya da sıra başındaki afet sahnesinde) açılır. Tek kaydırıcı:
-## parti kasasından tutar (Disaster.AID_STEP adımlarla). Altında tek satır
-## etki: bölgede güçlü yerel oy, ülke genelinde seçmen. YARDIM GÖTÜR / Vazgeç.
+## YARDIM PANELİ (0.0.181; 0.0.405): kriz ekranı kapandıktan sonra, kendi
+## sıranda YARDIM hamlesiyle açılır. Birden çok afet sürüyorsa üstte afet
+## sekmeleri; altında gereken yardımın durumu ve yardım kararı (AidForm).
 
-signal confirmed(party_m: float, state_m: float)
+signal confirmed(party_m: float, state_m: float, disaster_id: int)
 signal cancelled
 
-const WIDTH := 452.0
+const WIDTH := 520.0
 
-var peer_id: int = -1
+var peer_id := -1
+var disaster_id := -1
+var form: AidForm
 var _title: Label
-var _party_slider: HSlider
-var _party_value: Label
-var _effect: Label
-var _note: Label
-var _confirm: Button
-var _cancel: Button
+var _icon: VoterGroupIcon
+var _tabs: HBoxContainer
+var _need: Label
+var _bar: AidNeedBar
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	z_index = 107
 	var style := UiSkin.board()
-	style.set_content_margin_all(UiTheme.PAD_S + 4)
+	style.set_content_margin_all(UiTheme.PAD_L)
 	UiSkin.apply_style(self, "panel", style)
 	custom_minimum_size = Vector2(WIDTH, 0)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
+	box.add_theme_constant_override("separation", 9)
 	add_child(box)
-	_title = UiTheme.mono_label("", 15, UiTheme.TEXT, true)
-	box.add_child(_title)
 	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
 	box.add_child(head)
-	var name_label := UiTheme.mono_label(L.t("TUTAR"), 11, FundingSlider.PARTY_COLOR, true)
-	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(name_label)
-	_party_value = UiTheme.mono_label("", 15, FundingSlider.PARTY_COLOR.lightened(0.15), true)
-	head.add_child(_party_value)
-	_party_slider = VectorSlider.new()
-	_party_slider.step = Disaster.AID_STEP
-	_party_slider.min_value = 0.0
-	_party_slider.value_changed.connect(func(_v: float): _refresh())
-	box.add_child(_party_slider)
-	_effect = UiTheme.mono_label("", 14, UiTheme.GREEN, true)
-	box.add_child(_effect)
-	_note = PopupKit.label("", 11, UiTheme.RED)
-	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_note.custom_minimum_size = Vector2(WIDTH - 24.0, 0)
-	box.add_child(_note)
-	var buttons := HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 6)
-	box.add_child(buttons)
-	_confirm = Button.new()
-	_confirm.focus_mode = Control.FOCUS_NONE
-	_confirm.custom_minimum_size = Vector2(0, 38)
-	_confirm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_confirm.add_theme_font_override("font", UiTheme.mono(true))
-	_confirm.add_theme_font_size_override("font_size", 14)
-	_confirm.pressed.connect(func(): confirmed.emit(_party_slider.value, 0.0))
-	buttons.add_child(_confirm)
-	_cancel = Button.new()
-	_cancel.text = L.t("Vazgeç")
-	_cancel.focus_mode = Control.FOCUS_NONE
-	_cancel.custom_minimum_size = Vector2(110, 38)
-	UiSkin.skin_button(_cancel)
-	_cancel.add_theme_font_size_override("font_size", 13)
-	_cancel.pressed.connect(func(): cancelled.emit())
-	buttons.add_child(_cancel)
+	_icon = VoterGroupIcon.make("", 30.0)
+	head.add_child(_icon)
+	_title = UiTheme.mono_label("", 18, UiTheme.TEXT, true)
+	head.add_child(_title)
+	_tabs = HBoxContainer.new()
+	_tabs.add_theme_constant_override("separation", 6)
+	box.add_child(_tabs)
+	_need = UiTheme.body_label("", 13, UiTheme.TEXT_MUTED)
+	_need.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_need.custom_minimum_size.x = WIDTH - UiTheme.PAD_L * 2.0
+	box.add_child(_need)
+	_bar = AidNeedBar.new()
+	box.add_child(_bar)
+	form = AidForm.new()
+	form.confirmed.connect(func(party_m: float, state_m: float): confirmed.emit(party_m, state_m, disaster_id))
+	form.cancelled.connect(func(): cancelled.emit())
+	box.add_child(form)
 
-## Tur başı afet sahnesi: vazgeç düğmesi bilinçli karardır ("bu tur yardım yapma").
-func set_cancel_text(text: String) -> void:
-	_cancel.text = text
-
-func open(p_peer: int) -> void:
+func open(p_peer: int, p_disaster: int = -1) -> void:
 	peer_id = p_peer
-	var active := CardManager.active_disaster()
-	if active.is_empty():
+	var targets := CardManager.aid_targets(peer_id)
+	if targets.is_empty():
 		return
-	var lim := CardManager.aid_limits(peer_id)
-	_party_slider.max_value = maxf(0.0, float(lim["party_max"]))
-	_party_slider.set_value_no_signal(minf(float(lim["party_max"]), Disaster.snap_amount(CardManager.funds_of(peer_id) * 0.5)))
-	_title.text = L.t("%s · yardım götür") % Disaster.title(String(active["kind"]))
-	_refresh()
-	show()
+	var entry: Dictionary = targets[0]
+	for target in targets:
+		if int(target["id"]) == p_disaster:
+			entry = target
+	disaster_id = int(entry["id"])
+	var names: Array = []
+	for province_id in entry["provinces"]:
+		names.append(ElectionNightSim.province_name(String(province_id)))
+	_icon.set_disaster(String(entry["kind"]))
+	_title.text = L.t("%s · yardım götür") % Disaster.title(String(entry["kind"]))
+	_need.text = "%s · %s" % [", ".join(PackedStringArray(names)), need_text(entry)]
+	_bar.set_entry(entry)
+	for child in _tabs.get_children():
+		_tabs.remove_child(child)
+		child.queue_free()
+	_tabs.visible = targets.size() > 1
+	for target in targets:
+		var id := int(target["id"])
+		var tab := Button.new()
+		tab.text = "%s · %s" % [Disaster.title(String(target["kind"])), ElectionNightSim.province_name(String(target["provinces"][0]))]
+		tab.focus_mode = Control.FOCUS_NONE
+		tab.custom_minimum_size.y = 34
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab.clip_text = true
+		tab.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		tab.add_theme_font_size_override("font_size", 14)
+		UiSkin.skin_tab(tab, id == disaster_id)
+		tab.pressed.connect(func(): open.call_deferred(peer_id, id))
+		_tabs.add_child(tab)
+	form.open(peer_id, disaster_id)
 
-func _refresh() -> void:
-	var active := CardManager.active_disaster()
-	if active.is_empty() or peer_id == -1:
-		return
-	var total := _party_slider.value
-	_party_value.text = Economy.money_full(total)
-	var provinces: Array = active.get("provinces", [])
-	var prev := CardManager.disaster_aid_of(peer_id)
-	var local := Disaster.local_gain(prev, prev + total, provinces.size())
-	var national := Disaster.national_gain(prev, prev + total)
-	_effect.text = L.t("Bölgede +%s oy · Ülke genelinde +%s") % [L.dec(local, 1), L.dec(national, 1)]
-	var reason := CardManager.aid_block_reason(peer_id, total, 0.0)
-	_note.text = reason
-	_note.visible = reason != ""
-	if reason == "":
-		_confirm.text = L.t("YARDIM GÖTÜR · %s") % Economy.money_full(total)
-		UiSkin.skin_color_button(_confirm, UiTheme.GREEN_DARK)
-		_confirm.disabled = false
-	else:
-		_confirm.text = L.t("YAPILAMIYOR")
-		UiSkin.skin_color_button(_confirm, UiTheme.PANEL_DARK)
-		_confirm.disabled = true
+## "¤ 120 M / ¤ 200 M karşılandı · eksik ¤ 80 M".
+static func need_text(entry: Dictionary) -> String:
+	var need := float(entry["need"])
+	var left := CardManager.disaster_need_left(entry)
+	if left <= 0.0:
+		return L.t("hükümet gereken %s yardımın tamamını sağladı") % Economy.money_full(need)
+	return L.t("hükümet %s / %s sağladı, %s eksik") % [Economy.money_full(need - left), Economy.money_full(need), Economy.money_full(left)]

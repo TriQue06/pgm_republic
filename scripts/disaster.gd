@@ -1,23 +1,35 @@
 class_name Disaster
-## AFET (0.0.181): rastgele bir ilde ya da birkaç komşu ilden oluşan bir
-## bölgede doğal afet. Durum CardManager.disaster'da; bu dosya kurallar ve
-## yardımcılar (saf, durum tutmaz).
+## AFET (0.0.181; kriz ekranı 0.0.405): rastgele bir ilde ya da birkaç komşu
+## ilden oluşan bir bölgede doğal afet. Durum CardManager.disaster'da; bu dosya
+## kurallar ve yardımcılar (saf, durum tutmaz).
 ##   - Türler ve büyüklükleri: SEL, TOPRAK KAYMASI, ÇIĞ tek il; ORMAN YANGINI
 ##     küçük bölge (2-3 komşu il); DEPREM geniş bölge (3-5 komşu il).
-##   - Afet bir TUR sürer: tur başında çıkar, tur bitince sona erer.
-##   - Sıklık (0.0.321): tur olayı zarı (CardManager._roll_round_event) —
-##     1/3 hiçbir şey, 1/3 afet, 1/3 siyasi kriz; afet ve kriz aynı turda olmaz.
-##   - YARDIM GÖTÜR hamlesi: tutarı oyuncu belirler (en az AID_MIN, AID_STEP
-##     adımlarla). Hükümet partileri devlet hazinesinden (kotası kadar) ve/veya
-##     parti kasasından, diğerleri sadece kasadan öder. Etki yatırımdan çok
-##     güçlüdür ve HEMEN gelir: afetteki her ilde yerel puan + küçük ulusal
-##     puan. Seçmen grubu yakınlığına dokunmaz. Azalan getiri: aynı partinin
-##     aynı afete yaptığı toplam yardımın karekökü (tekrar yardım daha az getirir).
+##   - KRİZ EKRANI (DisasterScreen): afet tur başında çıkar, oyun durur; sıradan
+##     bağımsız olarak HERKES yardımına karar verir, sonra ekran kapanır.
+##   - GEREKEN YARDIM (NEED): hükümetin borcudur, koalisyon ortakları bakanlık
+##     payına göre bölüşür (CardManager.disaster_shares). Devlet hazinesinden
+##     (kota kadar) ve/veya parti kasasından ödenir; ilk anda yetişmezse SEÇİME
+##     KADAR kendi sıralarında tamamlayabilirler. Seçim geldiğinde payı eksik
+##     kalan ortak MISS_* kadar oy kaybeder (eksik oranında).
+##   - GÖNÜLLÜ YARDIM: muhalefet kendi kasasından, afetin çıktığı tur boyunca.
+##     Gereken tutardan düşmez.
+##   - Parti kasasından yapılan her yardım oy getirir (hemen; afetteki illerde
+##     yerel + küçük ulusal puan). Devlet hazinesi oy getirmez, borcu kapatır.
+##     Azalan getiri: aynı partinin aynı afete toplam yardımının karekökü.
+##   - Sıklık: tur olayı zarı (CardManager._roll_round_event), bir seçim
+##     döneminde en çok lobi ayarı kadar (world_settings["disaster_limit"]).
 
 const KINDS := ["sel", "heyelan", "cig", "yangin", "deprem"]
 const KIND_WEIGHTS := {"sel": 3, "heyelan": 2, "cig": 1, "yangin": 2, "deprem": 2}
 ## [en az, en çok] il.
 const SIZES := {"sel": [1, 1], "heyelan": [1, 1], "cig": [1, 1], "yangin": [2, 3], "deprem": [3, 5]}
+
+## Hükümetin karşılaması gereken yardım: il başına milyon ¤.
+const NEED_PER_PROVINCE := {"sel": 80.0, "heyelan": 60.0, "cig": 50.0, "yangin": 40.0, "deprem": 50.0}
+## Payının tamamını eksik bırakan hükümet partisinin seçimdeki kaybı: bütün
+## ülkede ve afet illerinde ek (puan; bkz. PublicOpinion.VOTER_LOSS).
+const MISS_NATIONAL := -30.0
+const MISS_LOCAL := -50.0
 
 const AID_MIN := 5.0
 const AID_STEP := 5.0
@@ -26,6 +38,31 @@ const AID_STEP := 5.0
 const AID_LOCAL_K := 1.5
 ## Ulusal puan = AID_NATIONAL_K × √(toplam milyon ¤).
 const AID_NATIONAL_K := 0.2
+
+static func need(kind: String, province_count: int) -> float:
+	return float(NEED_PER_PROVINCE.get(kind, 50.0)) * float(maxi(1, province_count))
+
+## Tutarı ağırlıklara göre AID_STEP katları hâlinde böler (en büyük kalan).
+static func split_need(total: float, weights: Dictionary) -> Dictionary:
+	var out := {}
+	var ids: Array = weights.keys()
+	ids.sort()
+	var sum := 0.0
+	for id in ids:
+		sum += float(weights[id])
+	var units := int(roundf(total / AID_STEP))
+	var left := units
+	var rests: Array = []
+	for id in ids:
+		var exact := float(units) * (float(weights[id]) / sum if sum > 0.0 else 1.0 / float(ids.size()))
+		var whole := int(floorf(exact + 0.0001))
+		out[id] = float(whole) * AID_STEP
+		left -= whole
+		rests.append([exact - float(whole), id])
+	rests.sort_custom(func(a, b): return a[0] > b[0] if not is_equal_approx(a[0], b[0]) else int(a[1]) < int(b[1]))
+	for i in mini(left, rests.size()):
+		out[rests[i][1]] += AID_STEP
+	return out
 
 static func title(kind: String) -> String:
 	match kind:

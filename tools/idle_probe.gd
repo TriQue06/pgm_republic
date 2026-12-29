@@ -74,7 +74,7 @@ func _initialize() -> void:
 			if slow <= 6:
 				var active: Array = []
 				_active(root, active)
-				_out.append("   gazete oynuyor: %s  sıra girişi: %s  tweens: %d" % [scene._event_fx.is_playing() if scene._event_fx != null else false, scene._turn_intro.is_busy() if scene._turn_intro != null else false, get_processed_tweens().size()])
+				_out.append("   gazete oynuyor: %s  tweens: %d" % [scene._event_fx.is_playing() if scene._event_fx != null else false, get_processed_tweens().size()])
 				_out.append("   süreler: %s  sinyaller: %s" % [costs, _sigs])
 				_out.append("yavaş kare %.1f ms  t=%.2fs  [işlem %.1f  çizim %.1f  sonrası %.1f]  işleyenler: %s" % [ms, (now - t_start) / 1e6,
 					(_pre - (now - int(ms * 1000))) / 1000.0, (_post - _pre) / 1000.0, (now - _post) / 1000.0, active])

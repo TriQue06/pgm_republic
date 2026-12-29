@@ -28,7 +28,8 @@
 
 - Duman testleri: `godot --headless --path . --script res://tools/smoke_test_<ad>.gd`. Testler oyuncu verisi klasörüne yazabilir: `APPDATA` değişkenini geçici bir klasöre yönlendirin.
 - Ağ testleri aynı anda başlatılan ayrı süreçlerdir (`-- --role=...`): `net_test` (host, client), `net_rejoin_test` (host, victim, spy), `net_secrets_test` (host, owner, spy). Röle: `relay-server` içinde `node --test`.
-- Bilinen sorunlar (29 Aralık 2026): `party_politics` kaldırılmış sabitler yüzünden derlenmiyor; `voter_groups`, `language` ve `hover_scroll` kalıyor; `approval` kararsız. `offline_flow` geçer ama 4 dakikadan uzun sürer.
+- Turları elle döndüren testlerde afet kriz ekranı ve kabine toplantısı oyunu durdurur: `cm.tick` çağırın ya da `cm.disaster_scenes = false` / `cm.cabinet_meetings = false` yapın.
+- Bilinen sorunlar (29 Aralık 2026): `party_politics` kaldırılmış sabitler yüzünden derlenmiyor; `voter_groups`, `language` ve `hover_scroll` kalıyor; `approval` ve `cabinet` ("ret: gönderen kaybeder") kararsız. `offline_flow` geçer ama 4 dakikadan uzun sürer.
 
 ## Yayın (yalnız kullanıcı açıkça isterse)
 

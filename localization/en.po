@@ -7535,3 +7535,93 @@ msgstr "Not available in this phase."
 
 msgid "Kilitli · %s (%s. tur)"
 msgstr "Locked · %s (turns %s)"
+
+msgid "kotandan %s kaldı · oy getirmez, borcu kapatır"
+msgstr "%s left in your quota · no votes, pays the duty"
+
+msgid "kasanda %s var · oy getirir"
+msgstr "%s in your funds · earns votes"
+
+msgid "hükümet gereken %s yardımın tamamını sağladı"
+msgstr "the government provided all %s of the aid needed"
+
+msgid "hükümet %s / %s sağladı, %s eksik"
+msgstr "government provided %s / %s, %s short"
+
+msgid "Bu afet için kararını verdin."
+msgstr "You have already decided on this disaster."
+
+msgid "Gönüllü yardım süresi doldu; kalan yardımı hükümet tamamlamalı."
+msgstr "The time for voluntary aid is over; the government must provide the rest."
+
+msgid "Bu afet için gereken yardım tamamlandı."
+msgstr "The aid needed for this disaster is complete."
+
+msgid "Gereken yardımdan fazlası ödenemez (%s eksik)."
+msgstr "You cannot pay more than the aid needed (%s short)."
+
+msgid "AFET: %s — %s. Hükümet seçime kadar %s yardım sağlamalı; muhalefet bu tur gönüllü yardım yapabilir."
+msgstr "DISASTER: %s — %s. The government must provide %s in aid before the election; the opposition can send voluntary aid this round."
+
+msgid "%s: hükümetin yardımı %s eksik. Seçime kadar tamamlanmazsa ortaklar oy kaybeder."
+msgstr "%s: government aid is %s short. Partners lose votes if it is not completed before the election."
+
+msgid "%s: hükümet gereken %s yardımın tamamını sağladı."
+msgstr "%s: the government provided all %s of the aid needed."
+
+msgid "%s: %s yardım seçime kadar sağlanamadı. Oy kaybeden hükümet partileri: %s."
+msgstr "%s: %s in aid was not provided before the election. Government parties losing votes: %s."
+
+msgid "GEREKEN HAZİNE YARDIMI"
+msgstr "TREASURY AID NEEDED"
+
+msgid "ödediği / payı"
+msgstr "paid / share"
+
+msgid "MUHALEFET"
+msgstr "OPPOSITION"
+
+msgid "gönüllü yardım"
+msgstr "voluntary aid"
+
+msgid "YARDIM YAPMA"
+msgstr "SEND NO AID"
+
+msgid "%d. TUR · HERKES KARAR VERİYOR"
+msgstr "ROUND %d · EVERYONE IS DECIDING"
+
+msgid "Hükümet gereken yardımın tamamını sağladı."
+msgstr "The government provided all the aid needed."
+
+msgid "%s eksik. Koalisyon ortakları payını seçime kadar tamamlamazsa ciddi oy kaybeder."
+msgstr "%s short. Coalition partners lose many votes unless they pay their share before the election."
+
+msgid "Hükümet bölgeye gereken yardımı ulaştırdı."
+msgstr "The government delivered the aid the region needed."
+
+msgid "Hükümetin yardımı %s eksik kaldı; seçime kadar tamamlayabilir."
+msgstr "Government aid is still %s short; it can be completed before the election."
+
+msgid "Tur bitene kadar kendi sıranda yine yardım yapabilirsin."
+msgstr "You can still send aid on your turn until the round ends."
+
+msgid "%s yardım gönderdin."
+msgstr "You sent %s in aid."
+
+msgid "Yardım yapmadın."
+msgstr "You sent no aid."
+
+msgid "Diğer partilerin kararı bekleniyor."
+msgstr "Waiting for the other parties to decide."
+
+msgid "Muhalefet partisi yok."
+msgstr "There are no opposition parties."
+
+msgid "%s eksik"
+msgstr "%s short"
+
+msgid "Bir dönemde en fazla afet"
+msgstr "Most disasters per term"
+
+msgid "Bir dönemde en fazla %d afet"
+msgstr "At most %d disasters per term"

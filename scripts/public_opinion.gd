@@ -101,9 +101,9 @@ const APPROVAL_NATIONAL_MAX := 1.5
 const APPROVAL_EVENT_NATIONAL := 0.2
 
 # --- Kabine (0.0.373): dosya etkileri CabinetFiles sabitlerinde. ---------------
-## Afet bitti: hükümet ortaklarının yardımı muhalefetinkinden fazlaysa / değilse.
+## Afet kapandı: hükümet gereken yardımın tamamını sağladı (sağlayamamanın
+## bedeli Disaster.MISS_NATIONAL / MISS_LOCAL).
 const APPROVAL_DISASTER_MORE := 4.0
-const APPROVAL_DISASTER_LESS := -3.0
 ## Krizli (gündemdeki) grubun yasası: geçerse artı; hükümet partisi HAYIR
 ## derse ağır eksi (× o partinin bakanlık payı); hükümet HAYIR'ıyla düşerse ek eksi.
 const APPROVAL_CRISIS_LAW_PASSED := 4.0
