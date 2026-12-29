@@ -113,6 +113,12 @@ func _initialize() -> void:
 		and cm.aid_block_reason(3, 0.0, 20.0).contains("kasa"))
 	check("en az 5 milyon", not cm.can_aid(3, 0.0, 0.0) and not cm.can_aid(3, 3.0, 0.0))
 	check("5 milyon adımı", not cm.can_aid(3, 12.0, 0.0))
+	var purse: float = cm.funds_of(3)
+	var state_purse: float = cm.state_treasury()
+	for bad in [[-1000.0, 0.0], [0.0, -1000.0], [-1000.0, 1100.0], [NAN, 0.0], [-INF, 0.0], [INF, 0.0]]:
+		cm._apply_aid_move(3, bad[0], bad[1])
+	check("negatif ya da geçersiz tutar kasaya ve hazineye dokunmaz",
+		is_equal_approx(cm.funds_of(3), purse) and is_equal_approx(cm.state_treasury(), state_purse), str(cm.funds_of(3)))
 	var before_by: Dictionary = {}
 	for province_id in region:
 		before_by[province_id] = cm.voter_total(3, String(province_id))

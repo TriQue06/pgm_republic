@@ -270,16 +270,20 @@ func is_passive_away(peer_id: int) -> bool:
 ## Oyundan düşen oyuncu aynı kimlikle dönünce eski yerine oturur.
 const UID_PATH := "user://player_uid.cfg"
 var player_uid: String = ""
+## Yalnız HOST'ta: peer id -> uid. Kimlik yeniden katılma anahtarıdır; oyuncu
+## listesine (players) yazılmaz, çünkü o liste herkese yayınlanır.
+var _player_uids: Dictionary = {}
 
 func _load_player_uid() -> void:
 	var config := ConfigFile.new()
+	# Eski "uid" anahtarı odadaki herkese yayınlanıyordu; kullanılmaz, yenisi üretilir.
 	if config.load(UID_PATH) == OK:
-		player_uid = String(config.get_value("player", "uid", ""))
+		player_uid = String(config.get_value("player", "rejoin_uid", ""))
 	if player_uid == "":
 		var rng := RandomNumberGenerator.new()
 		rng.randomize()
 		player_uid = "%08x%08x%08x" % [rng.randi(), rng.randi(), Time.get_ticks_usec() & 0xffffffff]
-		config.set_value("player", "uid", player_uid)
+		config.set_value("player", "rejoin_uid", player_uid)
 		config.save(UID_PATH)
 
 ## SAYIM YÖNTEMİ (anayasa değişikliğiyle değişir; yeni oyunda D'Hondt).
@@ -643,6 +647,7 @@ func _apply_kick(peer_id: int) -> void:
 		_apply_remove_bot(peer_id)
 		return
 	players.erase(peer_id)
+	_player_uids.erase(peer_id)
 	_broadcast_player_list()
 	if multiplayer.multiplayer_peer == null:
 		return
@@ -772,6 +777,7 @@ func start_game() -> void:
 func _reset_state() -> void:
 	multiplayer.multiplayer_peer = null
 	players.clear()
+	_player_uids.clear()
 	room_code = ""
 	is_host = false
 	offline_mode = false
@@ -850,6 +856,7 @@ func _on_peer_disconnected(id: int) -> void:
 			CardManager._push_state({"type": "player_away", "peer_id": id})
 		return
 	players.erase(id)
+	_player_uids.erase(id)
 	if id == owner_id:
 		# Host olmayan lobi sahibi ayrıldı: oda kapanmaz, sahiplik host'a geçer.
 		owner_id = multiplayer.get_unique_id()
@@ -943,7 +950,8 @@ func _request_join(code: String, player_name: String, signature: String, uid: St
 	# Oda botlarla doluysa en son eklenen bot insan oyuncuya yer açar.
 	if players.size() >= MAX_PLAYERS:
 		players.erase(bot_ids().back())
-	players[sender_id] = {"name": player_name, "uid": uid, "mods": mods}
+	players[sender_id] = {"name": player_name, "mods": mods}
+	_player_uids[sender_id] = uid
 	# Yeni oyuncuda olmayan modlar kapanır.
 	_prune_active_mods()
 	_sync_player_list.rpc(players, owner_id, election_threshold, election_interval, election_count, vote_timeout)
@@ -957,7 +965,7 @@ func _away_player_with_uid(uid: String) -> int:
 	if uid == "":
 		return -1
 	for peer_id in players.keys():
-		if is_away(int(peer_id)) and String(players[peer_id].get("uid", "")) == uid:
+		if is_away(int(peer_id)) and String(_player_uids.get(peer_id, "")) == uid:
 			return int(peer_id)
 	return -1
 
@@ -970,6 +978,8 @@ func _rejoin(old_id: int, new_id: int, player_name: String) -> void:
 	entry["name"] = player_name if player_name != "" else String(entry.get("name", L.t("Oyuncu")))
 	players.erase(old_id)
 	players[new_id] = entry
+	_player_uids[new_id] = _player_uids.get(old_id, "")
+	_player_uids.erase(old_id)
 	if owner_id == old_id:
 		owner_id = new_id
 	CardManager.rekey_player(old_id, new_id)

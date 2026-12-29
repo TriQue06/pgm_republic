@@ -1957,6 +1957,10 @@ func _request_aid(party_m: float, state_m: float) -> void:
 	_apply_aid_move(multiplayer.get_remote_sender_id(), party_m, state_m)
 
 func _apply_aid_move(peer_id: int, party_m: float, state_m: float) -> void:
+	# Negatif tutar can_aid'de "tutar verilmedi" demektir; ağdan gelirse kasaya
+	# para eklerdi.
+	if party_m < 0.0 or state_m < 0.0:
+		return
 	if not can_aid(peer_id, party_m, state_m):
 		return
 	var active := active_disaster()
@@ -3153,6 +3157,10 @@ func _set_organization_level(peer_id: int, province_id: String, level: int) -> v
 ## TEK SEFER düşer: devlet payı hazineden, parti payı (+ sabit hamle bedeli)
 ## parti kasasından; gerçek paylaşım kayda geçer.
 func _apply_invest_move(peer_id: int, province_id: String, state: float = 1.0, tier: int = DEFAULT_TIER) -> void:
+	# Negatif pay can_invest'te "pay verilmedi" demektir; ağdan gelirse kasayı
+	# eksiye düşürebilirdi.
+	if state < 0.0:
+		return
 	if not can_invest(peer_id, province_id, state, tier):
 		return
 	var amount := invest_tier_cost(tier)

@@ -216,6 +216,10 @@ func _initialize() -> void:
 	var t_before: float = cm.state_treasury()
 	var funds_before: float = cm.funds_of(1)
 	check("hazine yetiyor: yatırım yapılabilir", cm.can_invest(1, province))
+	cm.funds[1] = 0.0
+	cm._apply_invest_move(1, province, -1.0)
+	check("negatif devlet payı reddedilir: kasa eksiye düşmez", near(cm.funds_of(1), 0.0) and near(cm.state_treasury(), t_before))
+	cm.funds[1] = funds_before
 	var v_inv1: float = cm.voter_total(1, province)
 	var v_inv2: float = cm.voter_total(2, province)
 	var v_inv3: float = cm.voter_total(3, province)
