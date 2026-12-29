@@ -33,7 +33,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 BUILDS = REPO / "builds"
 SITE_FALLBACK = HERE / "public" / "version.json"
-GH_REPO = "TriQue06/siyaset_oyunu_test_experimental"
+GH_REPO = "TriQue06/pgm_republic"
 ASSET = "PGMRepublic.zip"
 ## Her zaman en son Release'teki zip'i verir; app.js bu adresi version.json'dan okur.
 DOWNLOAD_URL = f"https://github.com/{GH_REPO}/releases/latest/download/{ASSET}"

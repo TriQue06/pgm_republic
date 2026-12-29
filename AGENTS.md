@@ -8,7 +8,7 @@
 
 ## Proje
 
-- Oyunun adı **PGM: Republic**; eski "Siyaset Oyunu" adı kullanılmaz. Dosya adlarında `PGMRepublic`. GitHub deposu şimdilik `TriQue06/siyaset_oyunu_test_experimental` (yeniden adlandırma ertelendi).
+- Oyunun adı **PGM: Republic**; eski "Siyaset Oyunu" adı kullanılmaz. Dosya adlarında `PGMRepublic`. GitHub deposu `TriQue06/pgm_republic` (29 Aralık 2026'da yeniden adlandırıldı; eski adresin yönlendirmesi bozulmasın diye `siyaset_oyunu_test_experimental` adıyla yeni depo açmayın).
 - Godot projesi deponun kökündedir. `website`, `relay-server`, `mods`, `konseptler`, `builds`, `build` içindeki `.gdignore` dosyaları bunları oyun paketinin dışında tutar, silmeyin.
 - Godot 4.8 kullanılır. Windows'ta araç `C:\Godot_v4.8-stable_win64.exe\` klasöründedir (export şablonları `%APPDATA%\Godot\export_templates\4.8.stable`); Fedora'da `~/.local/bin/godot` (şablonlar `~/.local/share/godot/export_templates/4.8.stable`).
 - Kullanıcının settings.cfg dosyasına dokunmayın. tools/smoke_test_party_politics.gd başka oturumda değiştirilebilir; kullanıcı istemedikçe düzenlemeyin. Eşzamanlı oturumların ilgisiz değişikliklerini commit'e dahil etmeyin.
