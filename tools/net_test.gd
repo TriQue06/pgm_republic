@@ -154,10 +154,6 @@ func run_client() -> void:
 	if not await wait_until(func(): return cm.turn_order.size() == 2 and pm.parties.has(me) and cm.is_my_turn(),
 			"tam durum + parti verisi alındı, sıra bende"):
 		return
-	# Sıra başında KART ÇEK (0.0.231): çekim RPC'si, sonra teşkilat ve tur bitir.
-	cm.draw_turn_card()
-	if not await wait_until(func(): return not cm.turn_draws(me).is_empty(), "kart çekme RPC'si"):
-		return
 	cm.build_organization(TestProvinces.id("izmir"))
 	if not await wait_until(func(): return cm.organization_level(TestProvinces.id("izmir"), me) == 1 and not cm.province_poll(me, TestProvinces.id("izmir")).is_empty(), "teşkilat hamlesi RPC'si"):
 		return

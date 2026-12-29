@@ -27,8 +27,8 @@ extends Node
 ##   - tur sonu bir oylamanın ortasına denk gelirse oylama bitene kadar ertelenir.
 ##
 ## AÇIK BİLGİ: illerin seçmen grubu dağılımı herkese açıktır. GİZLİ BİLGİ:
-## anket sonuçları ağ üzerinden herkese gönderilen durumun içindedir; sadece
-## ARAYÜZ ilgili oyuncuya gösterir.
+## eller, ulusal anketler ve anonim kartların yapanı; ağda yalnız sahibine
+## gider (bkz. _public_state, _receive_private).
 ##
 ## AĞ SENKRONU
 ##   Host her yetkili değişiklikte TÜM durumu bir "olay" ile birlikte yayınlar
@@ -2756,6 +2756,7 @@ func init_game() -> void:
 		return
 	_broadcast_snapshot.clear()
 	_received_snapshot.clear()
+	_private_state = {}
 	inventories.clear()
 	event_log.clear()
 	BotBrain.reset_skills()
@@ -5366,7 +5367,7 @@ func rekey_player(old_id: int, new_id: int) -> void:
 ## Host: tek bir istemciye tam oyun durumu (yeniden katılan oyuncu).
 func send_full_state(peer_id: int) -> void:
 	if MultiplayerManager.is_host and not _is_local_only():
-		_receive_state.rpc_id(peer_id, _pack_state(true), {"type": "full"})
+		_send_full_to(peer_id)
 
 ## Sıradaki yerini değiştirir: peer, anchor'un hemen ardından oynar.
 func _remove_from_turn_order(idx: int) -> void:
@@ -5604,16 +5605,84 @@ func _push_state(event: Dictionary, include_results: bool = false) -> void:
 			event["econ"] = _pending_econ
 		_pending_econ = {}
 	state_version += 1
+	var local_event := event
 	if not _is_local_only():
 		var full: bool = include_results or event.get("type", "") in ["full", "election", "player_left", "player_away", "player_back", "party_change"]
-		var state := _pack_state(full)
+		var state := _public_state(_pack_state(full))
+		_send_private(event)
+		event = _public_event(event)
 		if full or _broadcast_snapshot.is_empty() or int(_broadcast_snapshot["version"]) != state_version - 1:
 			_receive_state.rpc(state, event)
 		else:
 			_receive_state_delta.rpc(int(_broadcast_snapshot["version"]), _state_delta(state, _broadcast_snapshot), event)
 		# Packed arrays use copy-on-write; nested dictionaries need a snapshot.
 		_broadcast_snapshot = state.duplicate(true)
-	_emit_post_event(event)
+	_emit_post_event(local_event)
+
+## GİZLİ BİLGİ (0.0.404): eller, anketler ve anonim kartların yapanı herkese
+## yayınlanmaz. Yayın yalnız _public_state / _public_event'ten geçer; her
+## oyuncunun kendi eli ve anketi aynı sürümden hemen ÖNCE _receive_private ile
+## yalnız ona gider. Duruma yeni gizli alan eklenirse burada da ayıklanmalıdır.
+var _private_state: Dictionary = {}
+
+func _public_state(state: Dictionary) -> Dictionary:
+	var out := state.duplicate()
+	out.erase("inventories")
+	out.erase("polls")
+	# Kaset / iç karışıklığı kimin yaptığı oyun sonundaki perde arkasında açılır.
+	if not game_finished and not game_stats.is_empty():
+		var stats := game_stats.duplicate()
+		stats["deeds"] = []
+		out["game_stats"] = stats
+	return out
+
+## Olayın yalnız sahibinin görebileceği alanları: {alan: oyuncu}.
+static func _private_event_fields(event: Dictionary) -> Dictionary:
+	var fields := {}
+	if event.has("dealt"):
+		fields["dealt"] = int(event["dealt"]["peer_id"])
+	if event.get("type", "") in ["pack_open", "buy"]:
+		for key in ["card", "draws"]:
+			if event.has(key):
+				fields[key] = int(event["peer_id"])
+	return fields
+
+static func _public_event(event: Dictionary) -> Dictionary:
+	var out := event.duplicate()
+	for key in _private_event_fields(event):
+		out.erase(key)
+	return out
+
+func _private_payload(peer_id: int, event: Dictionary = {}) -> Dictionary:
+	var own := {}
+	var fields := _private_event_fields(event)
+	for key in fields:
+		if fields[key] == peer_id:
+			own[key] = event[key]
+	return {"version": state_version, "hand": inventories.get(peer_id, []), "poll": polls.get(peer_id, {}), "event": own}
+
+func _send_private(event: Dictionary) -> void:
+	for peer_id in multiplayer.get_peers():
+		if MultiplayerManager.players.has(peer_id):
+			_receive_private.rpc_id(peer_id, _private_payload(peer_id, event))
+
+## Tek istemciye tam durum: önce kendi gizli bilgisi, sonra herkese açık durum.
+func _send_full_to(peer_id: int) -> void:
+	_receive_private.rpc_id(peer_id, _private_payload(peer_id))
+	_receive_state.rpc_id(peer_id, _public_state(_pack_state(true)), {"type": "full"})
+
+@rpc("authority", "reliable")
+func _receive_private(data: Dictionary) -> void:
+	_private_state = data
+
+## İstemci: açık duruma kendi elini ve anketini ekler.
+func _with_private(state: Dictionary) -> Dictionary:
+	var me := multiplayer.get_unique_id()
+	var out := state.duplicate()
+	out["inventories"] = {me: (_private_state.get("hand", []) as Array).duplicate()}
+	var poll: Dictionary = _private_state.get("poll", {})
+	out["polls"] = {} if poll.is_empty() else {me: poll}
+	return out
 
 func _state_delta(state: Dictionary, previous: Dictionary) -> Dictionary:
 	var changes := {}
@@ -5695,6 +5764,10 @@ func _secret_play_confirmed(card_type: String) -> void:
 @rpc("authority", "reliable")
 func _receive_state(state: Dictionary, event: Dictionary) -> void:
 	_received_snapshot = state.duplicate(true)
+	if int(_private_state.get("version", -1)) == int(state["version"]):
+		event = event.duplicate()
+		event.merge(_private_state["event"], true)
+		_private_state["event"] = {}  # aynı sürüm yeniden gelirse animasyon tekrarlanmaz
 	# Animasyon sinyalleri ESKİ state üzerinden kurulsun diye önce bunlar.
 	if event.has("dealt"):
 		var dealt: Dictionary = event["dealt"]
@@ -5703,7 +5776,7 @@ func _receive_state(state: Dictionary, event: Dictionary) -> void:
 		"played":
 			var shown := -1 if event.has("actor_hidden") else int(event["peer_id"])
 			card_played.emit(shown, str(event["card"]))
-	_apply_state(state)
+	_apply_state(_with_private(state))
 	_emit_post_event(event)
 
 ## Same event and application path as a full snapshot; only transport is smaller.
@@ -5727,9 +5800,10 @@ func _heartbeat(card_version: int, gov_version: int, party_version: int) -> void
 
 @rpc("any_peer", "reliable")
 func _request_full_sync() -> void:
-	if not MultiplayerManager.is_host:
+	var sender := multiplayer.get_remote_sender_id()
+	if not MultiplayerManager.is_host or not MultiplayerManager.players.has(sender):
 		return
-	_receive_state.rpc_id(multiplayer.get_remote_sender_id(), _pack_state(true), {"type": "full"})
+	_send_full_to(sender)
 
 @rpc("any_peer", "reliable")
 func _request_play(hand_index: int, target_peer_id: int = -1, target_province: String = "") -> void:

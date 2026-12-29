@@ -1,16 +1,39 @@
-# PGM: Republic · Yayın akışı
+# PGM: Republic · Çalışma kuralları
 
-Oyunun adı **PGM: Republic**. Dosya adlarında `PGMRepublic`, Godot projesi deponun kök klasöründedir (`project.godot` kökte); `website`, `relay-server`, `mods`, `konseptler`, `builds`, `build` içindeki `.gdignore` dosyaları bunları oyun paketinin dışında tutar, silmeyin. GitHub deposu şimdilik `TriQue06/siyaset_oyunu_test_experimental` (yeniden adlandırma ertelendi). Eski "Siyaset Oyunu" adı kullanılmaz.
+## Durum: KAPALI BETA ve REMAKE (29 Aralık 2026)
 
-**KAPALI TEST (23 Aralık 2026):** Oyun yeniden yazılıyor, siteye yayın askıda. Kullanıcı yeniden isteyene kadar `publish.py`, GitHub Release ve `firebase deploy` çalıştırmayın; yalnız kaynakları main dalına commit/push edin. Aşağıdaki yayın akışı o zamana kadar geçerli değildir.
+- Oyun kapalı betada ve büyük bir remake'ten geçecek. Remake'in kapsamını kullanıcı belirler; kullanıcı istemeden mevcut sistemleri toptan yeniden yazmayın.
+- **Siteye her değişiklikte yayın YAPILMAZ.** Kullanıcı o iş için açıkça istemedikçe `website/publish.py`, GitHub Release ve `firebase deploy` çalıştırmayın, dağıtım build'i üretmeyin, builds/version.json ile website/public/version.json dosyalarına dokunmayın.
+- Tamamlanan değişikliklerin yalnız kaynaklarını main dalına commit/push edin; bunun için tekrar onay istemeyin.
 
-Kullanıcı, tamamlanan her oyun değişikliğinden sonra sürüm artırılıp Windows EXE ve Linux (Fedora) build üretilerek mevcut siteye yayınlanmasını istiyor (0.0.400'den beri iki platform tek zip'te; APK üretilmez, sitede Android düğmesi yok); bu işlemler için tekrar onay istemeyin.
+## Proje
 
-- `project.godot` config/version, export_presets.cfg Windows file/product_version ve Android version/name/code değerlerini birlikte artırın.
-- Godot 4.8 kullanılır. Windows'ta araç `C:\Godot_v4.8-stable_win64.exe\` klasöründedir (export şablonları `%APPDATA%\Godot\export_templates\4.8.stable`); Fedora'da `~/.local/bin/godot` (4.8 olmalı; şablonlar `~/.local/share/godot/export_templates/4.8.stable`).
-- İki export üretin: Windows için export-release `PGMRepublic` -> `PGMRepublic-<version>.exe`, Linux için export-release `Linux` -> `PGMRepublic-<version>.x86_64`. Android/APK export'u yapılmaz.
-- Paketleri `build/release-<version>` içine üretin. İki export da başarıyla tamamlanmadan yayınlamayın.
-- `python website/publish.py --build-dir build/release-<version>` iki build'i tek `PGMRepublic.zip` içine koyar (`Windows/PGMRepublic.exe`, `Linux-Fedora/PGMRepublic.x86_64` çalıştırma izniyle), GitHub'da `v<version>` Release'i olarak yükler, önceki Release'leri siler ve sürüm bilgisini builds/version.json ile website/public/version.json içine yazar. gh oturumu açık olmalı. Fedora'da çalıştırılınca Linux build'i masaüstüne de `PGMRepublic.x86_64` olarak koyar (eskisinin üstüne); kullanıcı her güncellemeden sonra bunu istiyor.
-- Zip depoya commit'lenmez (100 MB sınırını aşar; indirme adresi `releases/latest/download/PGMRepublic.zip`). İlgili kaynakları ve builds/version.json'ı main dalına commit/push edin; site sürüm bilgisini bu daldan okur. `firebase deploy --only hosting` website/ içinde çalışır (Fedora'da `--project proje-siyaset-oyunu` ekleyin, .firebaserc yok); proje proje-siyaset-oyunu (Firebase proje kimliği değiştirilemez).
-- Başarısız yayınları açıkça raporlayın; tamamlanmadan yayınlandı demeyin. Eşzamanlı oturumların ilgisiz değişikliklerini commit'e dahil etmeyin.
-- Kullanıcının settings.cfg dosyasına dokunmayın. tools/smoke_test_party_politics.gd başka oturumda değiştirilebilir; kullanıcı istemedikçe düzenlemeyin.
+- Oyunun adı **PGM: Republic**; eski "Siyaset Oyunu" adı kullanılmaz. Dosya adlarında `PGMRepublic`. GitHub deposu şimdilik `TriQue06/siyaset_oyunu_test_experimental` (yeniden adlandırma ertelendi).
+- Godot projesi deponun kökündedir. `website`, `relay-server`, `mods`, `konseptler`, `builds`, `build` içindeki `.gdignore` dosyaları bunları oyun paketinin dışında tutar, silmeyin.
+- Godot 4.8 kullanılır. Windows'ta araç `C:\Godot_v4.8-stable_win64.exe\` klasöründedir (export şablonları `%APPDATA%\Godot\export_templates\4.8.stable`); Fedora'da `~/.local/bin/godot` (şablonlar `~/.local/share/godot/export_templates/4.8.stable`).
+- Kullanıcının settings.cfg dosyasına dokunmayın. tools/smoke_test_party_politics.gd başka oturumda değiştirilebilir; kullanıcı istemedikçe düzenlemeyin. Eşzamanlı oturumların ilgisiz değişikliklerini commit'e dahil etmeyin.
+
+## Sürüm
+
+- Ağ uyumu yalnız sürüm numarasına bakar (`MultiplayerManager.network_signature`). RPC imzası, ağ durumu ya da host kuralı değişirse sürümü artırın; yoksa eski ve yeni kopyalar aynı odaya girip bozulur.
+- Artırırken birlikte: `project.godot` config/version, export_presets.cfg Windows file/product_version ve Android version/name/code.
+
+## Ağ ve gizli bilgi
+
+- Oyun durumu host'ta yaşar. İstemciden gelen her RPC değerini host doğrular; negatif, NaN ve sınır dışı değerleri de düşünün. Varsayılanı -1 olan "verilmedi" parametreleri ağdan gelirse reddedilmelidir.
+- Herkese yayınlanan durum `CardManager._public_state` ve `_public_event`'ten geçer. El, anket, paketten çıkanlar ve satın alınan kart yalnız sahibine (`_receive_private`), anonim kartın yapanı yalnız oyun sonunda gider. Yeni gizli alan eklerseniz orada ayıklayın ve `tools/net_secrets_test.gd`'ye kontrol ekleyin.
+- Yeniden katılma kimliği (`_player_uids`) yalnız host'ta durur; `players` sözlüğü herkese yayınlandığı için oraya yazılmaz.
+
+## Testler
+
+- Duman testleri: `godot --headless --path . --script res://tools/smoke_test_<ad>.gd`. Testler oyuncu verisi klasörüne yazabilir: `APPDATA` değişkenini geçici bir klasöre yönlendirin.
+- Ağ testleri aynı anda başlatılan ayrı süreçlerdir (`-- --role=...`): `net_test` (host, client), `net_rejoin_test` (host, victim, spy), `net_secrets_test` (host, owner, spy). Röle: `relay-server` içinde `node --test`.
+- Bilinen sorunlar (29 Aralık 2026): `party_politics` kaldırılmış sabitler yüzünden derlenmiyor; `voter_groups`, `language` ve `hover_scroll` kalıyor; `approval` kararsız. `offline_flow` geçer ama 4 dakikadan uzun sürer.
+
+## Yayın (yalnız kullanıcı açıkça isterse)
+
+- İki export üretin: Windows `PGMRepublic` -> `PGMRepublic-<version>.exe`, Linux `Linux` -> `PGMRepublic-<version>.x86_64` (export-release), `build/release-<version>` içine. Android/APK üretilmez. İkisi de başarıyla tamamlanmadan yayınlamayın.
+- `python website/publish.py --build-dir build/release-<version>` iki build'i tek `PGMRepublic.zip` içine koyar, GitHub'da `v<version>` Release'i olarak yükler, **önceki Release'leri siler** ve sürüm bilgisini builds/version.json ile website/public/version.json içine yazar. gh oturumu açık olmalı. Fedora'da Linux build'i masaüstüne de `PGMRepublic.x86_64` olarak koyar.
+- Zip depoya commit'lenmez (100 MB sınırı; indirme adresi `releases/latest/download/PGMRepublic.zip`). builds/version.json'ı main dalına commit/push edin; site sürüm bilgisini bu daldan okur.
+- `firebase deploy --only hosting` website/ içinde çalışır (Fedora'da `--project proje-siyaset-oyunu` ekleyin); proje kimliği proje-siyaset-oyunu değiştirilemez.
+- Başarısız yayınları açıkça raporlayın; tamamlanmadan yayınlandı demeyin.

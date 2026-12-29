@@ -52,6 +52,7 @@ func connect_as(uid: String) -> void:
 	mm.room_code = CODE  # gerçek istemci gibi: yoksa kendini yerel oyun sanar
 	var peer := ENetMultiplayerPeer.new()
 	peer.create_client("127.0.0.1", port)
+	peer.get_peer(1).set_timeout(0, 30000, 40000)
 	root.multiplayer.multiplayer_peer = peer
 
 func id_of(player_name: String) -> int:
@@ -65,6 +66,8 @@ func run_host() -> void:
 	if peer.create_server(port, 4) != OK:
 		finish(false, "sunucu açılamadı")
 		return
+	# Oyun ekranı yüklenirken istemci birkaç saniye yanıt vermez: ENet koparmasın.
+	peer.peer_connected.connect(func(id): peer.get_peer(id).set_timeout(0, 30000, 40000))
 	root.multiplayer.multiplayer_peer = peer
 	mm.is_host = true
 	mm.room_code = CODE
