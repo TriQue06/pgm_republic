@@ -47,8 +47,9 @@
 - Ağ testleri aynı anda başlatılan ayrı süreçlerdir (`-- --role=...`): `net_test` (host, client), `net_rejoin_test` (host, victim, spy), `net_secrets_test` (host, owner, spy). Röle: `relay-server` içinde `node --test`.
 - Turları elle döndüren testlerde afet kriz ekranı ve kabine toplantısı oyunu durdurur: `cm.tick` çağırın ya da `cm.disaster_scenes = false` / `cm.cabinet_meetings = false` yapın. Pasif oy hareketini ayırmak için `cm.society_rounds = false`.
 - Autoload kullanan sınıflara (VoterModel, MoveRules, PoliticalMoves) test betiğinden doğrudan başvurmayın, `load()` ile alın; yoksa derlenmez.
+- Bot hamlesi ölçen testte `skill_variance = false` yapın ve botun paketlerini boşaltın (`cm.inventories[id] = []`); ilk oyuncuya rastgele bedava paket gelir, bot önce onu açar.
 - Arayüz: `smoke_test_ui` (her görünüm ve hamle gerçek tıklamayla, beş çözünürlük) ve `smoke_test_ui_game` (menüden oyun sonuna kadar yalnız tıklayarak; yaklaşık 2 dakika).
-- Bilinen sorunlar (30 Aralık 2026): `party_politics` kaldırılmış sabitler yüzünden derlenmiyor; `voter_groups` kalıyor; `approval` ("karşılanmayan ilde...") kalıyor, `cabinet` ("ret: gönderen kaybeder") kararsız. `offline_flow` geçer ama 4 dakikadan uzun sürer.
+- Bilinen sorunlar (30 Aralık 2026): `party_politics` kaldırılmış sabitler yüzünden derlenmiyor. `offline_flow` geçer ama 4 dakikadan uzun sürer.
 
 ## Yayın (yalnız kullanıcı açıkça isterse)
 

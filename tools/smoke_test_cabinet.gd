@@ -148,6 +148,12 @@ func _initialize() -> void:
 			cm._apply_cabinet_decision(2, i, "send")
 		else:
 			cm._apply_cabinet_decision(2, i, "drop")
+	# Dosya ve tabanlar sabit: rastgele dosya partinin hiç seçmeni olmayan gruba denk
+	# gelebilir; kayıp partinin kendi seçmeniyle orantılı olduğu için tabanlar eşit.
+	files[idx]["ministry"] = "ministry_labor"
+	files[idx]["file"] = 0
+	vb_score(2)
+	cm.voter_base[1] = cm.voter_base[2].duplicate()
 	var score_before := {1: vb_score(1), 2: vb_score(2), 3: vb_score(3)}
 	cm._apply_cabinet_decision(1, idx, "reject")
 	var lost2: float = score_before[2] - vb_score(2)

@@ -167,6 +167,14 @@ func _initialize() -> void:
 	var done_id: String = ids[0]
 	var miss_id: String = ids[1]
 	before = cm.approval_value()
+	# Kayıp partinin ildeki seçmeniyle, karşılanan isteğin ulusal kazancı ilin bütün
+	# seçmeniyle orantılı: il rastgele olduğu için partiye orada sabit %20 taban verilir.
+	var miss_pi: int = cm._province_ids.find(miss_id)
+	var miss_base: PackedFloat32Array = cm.voter_base[1]
+	for gi in 8:
+		for level in 3:
+			miss_base[cm._vb_i(miss_pi, gi, level)] = cm._vb_count(miss_pi, gi) * 0.2 if level == 0 else 0.0
+	cm.voter_base[1] = miss_base
 	var local_before: float = cm.voter_total(1, miss_id)
 	cm._fulfil_invest_request(done_id, float(cm.invest_requests[done_id]["amount"]) - 10.0)
 	check("istenenden az yatırım isteği karşılamaz", not bool(cm.invest_requests[done_id]["done"]))
@@ -198,6 +206,7 @@ func _initialize() -> void:
 	new_game(true)
 	mm.players[2]["bot"] = true
 	cm.current_turn_index = 1
+	cm.inventories[2] = []  # bot önce bedava paketini açmasın
 	var target: String = cm.invest_requests.keys()[0]
 	cm.invest_requests = {target: {"amount": 150.0, "done": false}}
 	var action: Dictionary = root.get_node("BotManager").do_action(2)

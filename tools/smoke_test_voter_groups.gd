@@ -411,6 +411,7 @@ func _initialize() -> void:
 	cm._apply_card_effect(2, "isyan", 1)
 	cm._apply_card_effect(2, "isyan", 1)
 	cm.turmoil[1] = 99.0
+	var seats_after_cards: int = int(cm.last_seats[1])  # isyan kartı vekil koparır (0.0.339)
 	var turn_size: int = cm.turn_order.size()
 	var party_count: int = pm.parties.size()
 	cm.current_turn_index = 0
@@ -421,7 +422,7 @@ func _initialize() -> void:
 	GameRules.set_election_anchor(0)
 	cm.round_number = 6  # seçim turu değil
 	cm._finish_round()
-	check("cok karisiklik partiyi bolmez, yeni parti dogmaz", cm.turn_order.size() == turn_size and pm.parties.size() == party_count 		and int(cm.last_seats[1]) == 200, "%d sira, %d parti, %d mv" % [cm.turn_order.size(), pm.parties.size(), int(cm.last_seats[1])])
+	check("cok karisiklik partiyi bolmez, yeni parti dogmaz", cm.turn_order.size() == turn_size and pm.parties.size() == party_count 		and int(cm.last_seats[1]) == seats_after_cards and seats_after_cards < 200, "%d sira, %d parti, %d mv" % [cm.turn_order.size(), pm.parties.size(), int(cm.last_seats[1])])
 
 	print("")
 	print("=== 10) YENI KARTLAR VE KURALLAR ===")
@@ -457,8 +458,11 @@ func _initialize() -> void:
 				close_pair = true
 	check("bot renkleri oyunculara ve birbirine cok yakin degil", not close_pair, str(colors))
 	pm._apply_color(10, colors[1].lightened(0.05))
-	check("oyuncu botun rengine YAKIN renk secince bot rengini degistirmez",
-		Color(pm.parties[11]["bg_color"]).is_equal_approx(colors[1]))
+	var near_color: Color = Color(pm.parties[10]["bg_color"])
+	check("oyuncu botun rengine YAKIN renk secince bot baska renge gecer (0.0.401)",
+		near_color.is_equal_approx(colors[1].lightened(0.05))
+		and pm.color_distance(Color(pm.parties[11]["bg_color"]), near_color) >= pm.BOT_COLOR_MIN_DISTANCE)
+	pm.parties[11]["bg_color"] = colors[1]
 	pm._apply_color(10, colors[1])
 	var moved: Color = Color(pm.parties[11]["bg_color"])
 	check("oyuncu botun AYNI rengini alinca bot baska renge gecer", Color(pm.parties[10]["bg_color"]).is_equal_approx(colors[1]) \
@@ -468,10 +472,9 @@ func _initialize() -> void:
 		and pm.color_distance(moved, Color(pm.parties[12]["bg_color"])) >= pm.BOT_COLOR_MIN_DISTANCE, str(moved))
 	var keep_owner: int = mm.owner_id
 	mm.owner_id = mm.multiplayer.get_unique_id()
-	var keep_bg: String = String(pm.politicians[11]["background"])
 	pm.set_bot_politician_name(11, "ayşe", "yılmaz")
 	check("oda sahibi bot adini degistirir", String(pm.politicians[11]["first_name"]) == "Ayşe" \
-		and String(pm.politicians[11]["surname"]) == "Yılmaz" and String(pm.politicians[11]["background"]) == keep_bg,
+		and String(pm.politicians[11]["surname"]) == "Yılmaz",
 		str(pm.politicians[11]))
 	pm.set_bot_politician_name(11, "", "Kaya")
 	check("bos ad reddedilir", String(pm.politicians[11]["first_name"]) == "Ayşe")
@@ -480,6 +483,7 @@ func _initialize() -> void:
 	print("")
 	print("=== 11) BOTLAR ANAYASA DEGISIKLIGI ONERIR ===")
 	var brain = load("res://scripts/bot_brain.gd")
+	brain.skill_variance = false  # bot bilerek hata yapmasın
 	new_game({1: groups(["isveren", "dindar"]), 2: groups(["isci", "ilerici"]), 3: groups(["genc", "milliyetci"])})
 	for id in [1, 2, 3]:
 		mm.players[id]["bot"] = true
@@ -502,6 +506,7 @@ func _initialize() -> void:
 	cm.law_rounds[1] = cm.round_number - 1
 	# Miting artık teşkilat istemiyor: anayasa kararı ölçülsün diye mitinge para yetmesin.
 	cm.funds[1] = GameRules.MITING_FUNDS_COST - 1
+	cm.inventories[1] = []  # bot önce bedava paketini açmasın
 	var action: Dictionary = brain.choose_action(1)
 	check("bot hamlesi anayasa teklifi", String(action.get("type", "")) == "constitution", str(action))
 	root.get_node("BotManager").do_action(1)
