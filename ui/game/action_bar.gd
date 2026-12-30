@@ -1,20 +1,18 @@
 class_name ActionBar
 extends PanelContainer
-## ALT BAR: solda eldeki kartlar, ortada hamleler (oylamada oy düğmeleri),
-## sağda turu bitirme. Hamlelerin sırası RoleProfile'dan gelir.
+## ALT BAR: solda eldeki kartlar (tek dokunuşla kullanılır), sağda kart pazarı
+## ve öteki düğmeler (oylamada oy düğmeleri). Sıraları RoleProfile'dan gelir.
 
 const HEIGHT := 96.0
 const CARD := Vector2(54, 72)
 const MOVE_INFO := {
-	&"organization": ["org", "Teşkilat"], &"miting": ["mega", "Miting"], &"invest": ["invest", "Yatırım"],
-	&"parliament": ["parl", "Meclis"], &"aid": ["aid", "Yardım"], &"presidency": ["crown", "Başkanlık"],
+	&"market": ["cards", "Kart pazarı"], &"parliament": ["parl", "Meclis"], &"aid": ["aid", "Yardım"], &"presidency": ["crown", "Başkanlık"],
 }
 
 var ctx: GameContext
 var _hand: HBoxContainer
 var _hand_title: Label
 var _middle: HBoxContainer
-var _pass: Button
 var _vote_time: Label
 ## Açılan paketten uçan kartlar inene kadar elde görünmez.
 var held_cards := 0
@@ -30,7 +28,6 @@ func _ready() -> void:
 	add_child(UiKit.margin(row, UiTheme.PAD, 8))
 	var hand_box := UiKit.hbox(UiTheme.GAP_S)
 	hand_box.custom_minimum_size.x = 250
-	hand_box.size_flags_stretch_ratio = 0.7
 	hand_box.size_flags_horizontal = SIZE_EXPAND_FILL
 	row.add_child(hand_box)
 	var info := UiKit.vbox(0)
@@ -49,23 +46,13 @@ func _ready() -> void:
 	hand_scroll.add_child(_hand)
 	row.add_child(UiKit.vrule(64))
 	_middle = UiKit.hbox(6)
-	_middle.size_flags_horizontal = SIZE_EXPAND_FILL
-	_middle.alignment = BoxContainer.ALIGNMENT_CENTER
+	_middle.alignment = BoxContainer.ALIGNMENT_END
 	row.add_child(_middle)
-	row.add_child(UiKit.vrule(64))
-	_pass = UiKit.button(L.t("TURU BİTİR"), func():
-		ctx.cancel_targeting()
-		CardManager.pass_turn(), UiSkin.PRIMARY, "next")
-	_pass.custom_minimum_size = Vector2(148, 60)
-	_pass.size_flags_vertical = SIZE_SHRINK_CENTER
-	_pass.set_meta("action_id", "pass")
-	row.add_child(_pass)
-	ctx.targeting_changed.connect(_refresh_middle)
+	ctx.targeting_changed.connect(_refresh_hand)
 
 func refresh() -> void:
 	_refresh_hand()
 	_refresh_middle()
-	_pass.disabled = not ctx.can_move()
 
 # --- El ---------------------------------------------------------------------------------
 
@@ -86,7 +73,7 @@ func _refresh_hand() -> void:
 		button.focus_mode = FOCUS_NONE
 		button.custom_minimum_size = CARD
 		button.size_flags_vertical = SIZE_SHRINK_CENTER
-		button.tooltip_text = CardPresets.card_title(type)
+		button.tooltip_text = "%s\n%s" % [CardPresets.card_title(type), CardPresets.pack_details(type) if CardManager.is_pack(type) else CardPresets.card_description(type)]
 		button.set_meta("hand", i)
 		var selected: bool = ctx.targeting.get("index", -1) == i
 		for state in UiSkin.BUTTON_STATES:
@@ -95,7 +82,7 @@ func _refresh_hand() -> void:
 		var card := CollectorCard.make(type, CARD - Vector2(4, 4))
 		card.position = Vector2(2, 2)
 		button.add_child(card)
-		button.pressed.connect(func(): ctx.open(&"card", {"index": i}))
+		button.pressed.connect(ctx.use_card.bind(i))
 		_hand.add_child(button)
 
 func hand_target() -> Vector2:
@@ -106,7 +93,9 @@ func hand_target() -> Vector2:
 func _refresh_middle() -> void:
 	UiKit.clear(_middle)
 	_vote_time = null
-	if GovernmentManager.is_voting() and not GovernmentManager.is_bill():
+	var voting := GovernmentManager.is_voting() and not GovernmentManager.is_bill()
+	_middle.size_flags_horizontal = SIZE_EXPAND_FILL if voting else SIZE_FILL
+	if voting:
 		_build_vote()
 		return
 	for id in RoleProfile.moves(ctx.me()):
@@ -114,60 +103,30 @@ func _refresh_middle() -> void:
 
 func _move_button(id: StringName) -> Button:
 	var info: Array = MOVE_INFO[id]
-	var reason := move_reason(id)
-	var active: bool = ctx.targeting.get("move", &"") == id
-	var tone := UiTheme.TEXT if reason == "" else UiTheme.TEXT_DIM
 	var content := UiKit.vbox(2)
 	content.alignment = BoxContainer.ALIGNMENT_CENTER
-	var icon := UiKit.icon(info[0], 20, tone)
+	var icon := UiKit.icon(info[0], 20)
 	icon.size_flags_horizontal = SIZE_SHRINK_CENTER
 	content.add_child(icon)
-	var text := UiKit.fill_label(L.t(info[1]), UiTheme.FS_SMALL, tone, true)
+	var offers := _offers() if id == &"presidency" else 0
+	var text := UiKit.fill_label(L.t(info[1]) + (" (%d)" % offers if offers > 0 else ""), UiTheme.FS_SMALL, UiTheme.TEXT, true)
 	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(text)
-	var button := UiKit.row_button(content, func(): _on_move(id), 60, active)
-	button.custom_minimum_size.x = 100
+	var button := UiKit.row_button(content, func():
+		if id == &"presidency":
+			ctx.overlay_requested.emit(id)
+		else:
+			ctx.open(id, {"toggle": true}), 60)
+	button.custom_minimum_size.x = 108
 	button.size_flags_horizontal = SIZE_FILL
 	button.size_flags_vertical = SIZE_SHRINK_CENTER
-	button.disabled = reason != ""
-	button.tooltip_text = reason
 	button.set_meta("move", id)
 	return button
 
-## Hamle neden başlatılamıyor ("" başlatılabilir).
-func move_reason(id: StringName) -> String:
-	if id in [&"parliament", &"presidency", &"aid"]:
-		return ""  # görünüm her zaman açılır; engeli kendisi yazar
-	if CardManager.game_finished:
-		return L.t("Oyun bitti.")
-	if not CardManager.can_act():
-		return L.t("Sıra sende değil.") if not CardManager.is_my_turn() else L.t("Şu an yapılamaz.")
-	var lock := TurnPhases.lock_label(String(id), CardManager.round_number)
-	if lock != "":
-		return lock
-	if ctx.move_provinces(id).is_empty():
-		var price := {&"miting": CardManager.miting_tier_cost(0), &"invest": 0.0}.get(id, 0.0) as float
-		if price > CardManager.funds_of(ctx.me()):
-			return L.t("Parti kasası yetmiyor (%s gerekir).") % GameRules.cost_text(price)
-		return L.t("Şu an uygun il yok.")
-	return ""
-
-func _on_move(id: StringName) -> void:
-	match id:
-		&"parliament", &"aid":
-			ctx.open(id)
-		&"presidency":
-			ctx.overlay_requested.emit(id)
-		_:
-			if ctx.targeting.get("move", &"") == id:
-				ctx.cancel_targeting()
-				return
-			var province := ctx.province
-			ctx.begin_targeting({"kind": "move", "move": id})
-			# İl zaten seçiliyse haritadan yeniden seçtirmeden sayfası açılır.
-			if province != "" and ctx.move_provinces(id).has(province):
-				var page: String = {&"miting": ProvinceView.MITING, &"invest": ProvinceView.INVEST}.get(id, "")
-				ctx.open(&"province", {"id": province, "page": page})
+## Yanıt bekleyen başkanlık protokolü teklifleri.
+func _offers() -> int:
+	var pid := ctx.party()
+	return CardManager.protocol_offers_to(pid).size() if CardManager.protocol_owner_of(pid) == -1 else 0
 
 # --- Oylama -------------------------------------------------------------------------------
 

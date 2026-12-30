@@ -218,13 +218,6 @@ func _refresh_marks() -> void:
 func hint_text(targets: Array) -> String:
 	if targets.is_empty():
 		return L.t("Uygun il yok")
-	match ctx.targeting.get("move", &""):
-		GameContext.MOVE_ORG:
-			return L.t("Teşkilat kurulacak ili seç")
-		GameContext.MOVE_MITING:
-			return L.t("Miting yapılacak ili seç")
-		GameContext.MOVE_INVEST:
-			return L.t("Yatırım yapılacak ili seç")
 	return L.t("%s: haritadan il seç") % CardPresets.card_title(ctx.target_card())
 
 # --- Etkileşim -----------------------------------------------------------------------
@@ -236,11 +229,10 @@ func pick_province(id: String) -> void:
 	if not ctx.targeting.is_empty() and not ctx.valid_provinces().has(id):
 		ctx.toast(L.t("%s bu işlem için uygun değil.") % ElectionNightSim.province_name(id))
 		return
-	if ctx.targeting.get("kind", "") == "card":
-		ctx.select_province(id)
-		return
-	var page := {GameContext.MOVE_MITING: ProvinceView.MITING, GameContext.MOVE_INVEST: ProvinceView.INVEST}
-	ctx.open(&"province", {"id": id, "page": page.get(ctx.targeting.get("move", &""), "")})
+	if ctx.targeting.is_empty():
+		ctx.open(&"province", {"id": id})
+	else:
+		ctx.use_on_province(id)
 
 func _on_hover(id: String) -> void:
 	_hover.visible = id != ""

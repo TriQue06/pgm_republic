@@ -126,7 +126,7 @@ func _play() -> void:
 	check("oyun sonu ekranı", cm.game_finished and _find("EndgameSequence") != null, _signature())
 	for id in ["ElectionResults", "GameScreen"]:
 		check("görüldü: " + id, seen.has(id))
-	for id in ["pass", "vote", "yasa teklifi", "organization", "miting"]:
+	for id in ["pass", "vote", "yasa teklifi", "buy", "card", "organization", "miting"]:
 		check("arayüzden yapıldı: " + id, did.has(id))
 	if cm.game_finished:
 		await _finish()
@@ -176,7 +176,9 @@ func _step() -> void:
 			_count("vote", await _press("vote", gm.VOTE_YES))
 		return
 	if cm.can_act():
-		await _my_move(screen)
+		await ui.frames(4)  # düğmeler yeni sıraya göre yenilensin
+		if current_scene == screen and cm.can_act():
+			await _my_move(screen)
 
 func _overlay(type: String, node: Node) -> void:
 	match type:
@@ -218,19 +220,17 @@ func _my_move(screen: Node) -> void:
 		tried[move] = true
 		var before: int = cm.state_version
 		if move == "buy":
-			await _press("nav", "market")
+			await _press("move", "market")
 			if not await _press("buy"):
 				return
 		elif move == "card":
 			if not await _press("hand"):
 				return
-			if not await _press("action_id", "open_pack"):
-				var places: Array = screen.ctx.valid_provinces()
-				if not places.is_empty():
-					await _click_province(String(places[0]))
-				var target: BaseButton = ui.by_meta("target")
-				if not await ui.click(target if target != null else ui.by_meta("action_id", "play_card")):
-					return  # oynanamayan kart: nedeni kartta yazar
+			var places: Array = screen.ctx.valid_provinces()
+			if not places.is_empty():
+				await _click_province(String(places[0]))
+			if ui.by_meta("target") != null:
+				await _press("target")
 		elif move == "parliament":
 			await _press("move", move)
 			var entries: Array = ui.all_meta("action_id").filter(func(b): return String(b.get_meta("action_id")).begins_with("law_"))
@@ -239,12 +239,15 @@ func _my_move(screen: Node) -> void:
 			if not await _press("action_id", "law_submit"):
 				return
 		else:
-			if not await _press("move", move):
-				return
-			var open: Array = screen.ctx.move_provinces(StringName(move))
+			var able: Callable = {"organization": func(id): return cm.can_build_organization(cm.current_turn_peer_id(), id),
+				"miting": func(id): return cm.can_miting(cm.current_turn_peer_id(), id, 0.0, 0),
+				"invest": func(id): return cm.can_invest(cm.current_turn_peer_id(), id)}[move]
+			var open: Array = cm._province_ids.filter(func(id): return able.call(String(id)))
 			if open.is_empty():
 				return
 			await _click_province(String(open[0]))
+			if move != "organization" and not await _press("action_id", "open_" + move):
+				return
 			await _press("action_id", {"organization": "build_org", "miting": "do_miting", "invest": "do_invest"}[move])
 		_count(move, cm.state_version > before)
 		return

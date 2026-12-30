@@ -1,31 +1,34 @@
 class_name RoleProfile
 extends RefCounted
-## ROLE GÖRE ARAYÜZ: hangi gezinme başlıkları ve hamleler, hangi sırayla
-## görünür. İktidar ve muhalefet arayüzleri ayrışacağı zaman yalnız buradaki
-## listeler (ya da rolün kendi görünümü) değişir; ekran kodu rol bilmez.
+## ROLE GÖRE ARAYÜZ: hangi bölüm, sekme ve hamleler hangi sırayla görünür.
+## İktidar ve muhalefet arayüzleri ayrışacağı zaman yalnız buradaki listeler
+## (ya da rolün kendi görünümü) değişir; ekran kodu rol bilmez.
 
 const GOVERNMENT := &"government"
 const OPPOSITION := &"opposition"
 
-const NAV := {
-	&"parties": ["flag", "Partiler"],
+## Sağ sütunun sabit bölümleri.
+const SECTIONS := {
+	&"country": ["chart", "Ülkenin durumu"],
 	&"parliament": ["parl", "Meclis"],
 	&"government": ["gov", "Hükümet"],
-	&"country": ["chart", "Ülke"],
+}
+
+## Bölümlerin altındaki sekmeler.
+const NAV := {
 	&"society": ["people", "Toplum"],
-	&"market": ["cards", "Kart pazarı"],
-	&"presidency": ["crown", "Başkanlık"],
 	&"log": ["news", "Olaylar"],
 }
 
 const NAV_ORDER := {
-	GOVERNMENT: [&"parties", &"parliament", &"government", &"country", &"society", &"market", &"presidency", &"log"],
-	OPPOSITION: [&"parties", &"parliament", &"government", &"country", &"society", &"market", &"presidency", &"log"],
+	GOVERNMENT: [&"society", &"log"],
+	OPPOSITION: [&"society", &"log"],
 }
 
+## Alt bardaki düğmeler. Teşkilat, miting ve yatırım ilin kendi sayfasındadır.
 const MOVES := {
-	GOVERNMENT: [&"organization", &"miting", &"invest", &"parliament", &"aid", &"presidency"],
-	OPPOSITION: [&"organization", &"miting", &"parliament", &"aid", &"presidency"],
+	GOVERNMENT: [&"market", &"parliament", &"aid", &"presidency"],
+	OPPOSITION: [&"market", &"parliament", &"aid", &"presidency"],
 }
 
 static func current(peer_id: int) -> StringName:
@@ -36,8 +39,6 @@ static func nav_items(peer_id: int) -> Array:
 
 static func moves(peer_id: int) -> Array:
 	return (MOVES[current(peer_id)] as Array).filter(func(id):
-		if id == &"organization" and PartyManager.is_independent(peer_id):
-			return false
 		if id == &"aid":
 			return CardManager.has_disaster()
 		return is_open(id))

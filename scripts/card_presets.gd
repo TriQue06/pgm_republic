@@ -115,28 +115,6 @@ func _placeholder(card_type: String) -> Texture2D:
 		_placeholder_art[card_type] = ImageTexture.create_from_image(img)
 	return _placeholder_art[card_type]
 
-## GÜNDEMLER: her seçmen grubu için bir sıcak konu (bkz. GameRules gündem
-## takvimi). Gündem bir grubun derdidir ama yasa o grubun ÇİFTİNDEKİ iki
-## gruptan biri için sunulabilir (ör. "Hayat Pahalılığı": işçi ya da işveren).
-const AGENDAS := {
-	"gundem_isci": {"group": "isci", "title": "Hayat Pahalılığı",
-		"text": "Maaşlar eriyor, çalışanlar ücret artışı bekliyor."},
-	"gundem_isveren": {"group": "isveren", "title": "Vergi ve Bürokrasi Yükü",
-		"text": "Esnaf ve sanayici vergi ve kırtasiyeden bunaldı."},
-	"gundem_genc": {"group": "genc", "title": "Genç İşsizliği",
-		"text": "Mezunlar iş bulamıyor, yurtlar dolu."},
-	"gundem_emekli": {"group": "emekli", "title": "Emekli Maaşları",
-		"text": "Emekliler aylıkların geçinmeye yetmediğini söylüyor."},
-	"gundem_dindar": {"group": "dindar", "title": "İnanç ve Eğitim Tartışması",
-		"text": "Din eğitimi ve inanç özgürlüğü ülkenin gündeminde."},
-	"gundem_ilerici": {"group": "ilerici", "title": "Ayrımcılık Tartışması",
-		"text": "Eşit yurttaşlık ve ayrımcılık yasağı tartışılıyor."},
-	"gundem_ozerkci": {"group": "ozerkci", "title": "Yerelden Yönetim Talebi",
-		"text": "Şehirler kendi kararlarını kendileri vermek istiyor."},
-	"gundem_milliyetci": {"group": "milliyetci", "title": "Güvenlik ve Birlik",
-		"text": "Güvenlik kaygısı güçlü bir merkez talebini büyüttü."},
-}
-
 const CARD_TYPES: Array[String] = [
 	EPIC_ORGANIZATION,
 	PACK_BASIC, "guclu_paket", "mistik_paket",
@@ -297,63 +275,6 @@ func is_self_card(card_type: String) -> bool:
 ## Meclise sunulan (oylanan) kart mı?
 func is_parliament_card(card_type: String) -> bool:
 	return card_type == EARLY_ELECTION_CARD_TYPE or is_law_card(card_type)
-
-## KRİZLER: bir seçmen grubunun acil talebi (bkz. CardManager.crisis).
-## Gündemle birlikte açılır, gündemdeki çiftten bir grubu seçer.
-const CRISES := {
-	"kriz_isci": {"group": "isci", "title": "Fabrika Kapanmaları",
-		"text": "Fabrikalar kapanıyor, işçiler meydanlarda."},
-	"kriz_isveren": {"group": "isveren", "title": "İflas Dalgası",
-		"text": "Küçük işletmeler peş peşe kepenk kapatıyor."},
-	"kriz_genc": {"group": "genc", "title": "Gençlik Protestoları",
-		"text": "Öğrenciler barınma ve iş talebiyle sokakta."},
-	"kriz_emekli": {"group": "emekli", "title": "Sağlık Sistemi Krizi",
-		"text": "Hastaneler doldu, emekliler ilaç bulamıyor."},
-	"kriz_dindar": {"group": "dindar", "title": "İnanç Gerginliği",
-		"text": "İbadet yerlerine yönelik kısıtlamalar tepki çekiyor."},
-	"kriz_ilerici": {"group": "ilerici", "title": "Nefret Saldırıları",
-		"text": "Ayrımcı saldırılar eşit yurttaşlık talebini büyüttü."},
-	"kriz_ozerkci": {"group": "ozerkci", "title": "Bölgesel Ayaklanma",
-		"text": "Bölgeler yerinden yönetim talebiyle sokakta."},
-	"kriz_milliyetci": {"group": "milliyetci", "title": "Güvenlik Krizi",
-		"text": "Olaylar güçlü bir devlet talebini artırdı."},
-}
-
-## {"group", "title", "text", "group_title", "opposite", "pair"} ya da boş sözlük.
-func crisis_data(crisis_type: String) -> Dictionary:
-	if not CRISES.has(crisis_type):
-		return {}
-	return L.tr_dict(_with_group_info(CRISES[crisis_type]))
-
-## Süren siyasi krizin verisi (eski kayıtların "gundem_<grup>" türü de olur).
-func agenda_data(agenda_type: String) -> Dictionary:
-	if CRISES.has(agenda_type):
-		return L.tr_dict(_with_group_info(CRISES[agenda_type]))
-	if not AGENDAS.has(agenda_type):
-		return {}
-	return L.tr_dict(_with_group_info(AGENDAS[agenda_type]))
-
-func _with_group_info(source: Dictionary) -> Dictionary:
-	var data: Dictionary = source.duplicate()
-	var group := String(data["group"])
-	data["group_title"] = VoterGroups.title(group)
-	data["opposite"] = VoterGroups.opposite(group)
-	data["pair"] = VoterGroups.pair_of(group)
-	return data
-
-## Gündemde yasa sunulabilecek iki grup (gündemin çifti).
-func agenda_groups(agenda_type: String) -> Array:
-	var data := agenda_data(agenda_type)
-	if data.is_empty():
-		return []
-	return (VoterGroups.PAIRS[data["pair"]] as Array).duplicate()
-
-## Gündemin ödülünü anlatan kısa metin (0.0.182: yasa her grup için serbest).
-func agenda_effect_text(agenda_type: String) -> String:
-	var data := agenda_data(agenda_type)
-	if data.is_empty():
-		return ""
-	return L.t("%s: bu gruba yarayan yasa memnuniyeti daha çok artırır") % data["group_title"]
 
 func is_censure_card(card_type: String) -> bool:
 	return card_type == CENSURE_CARD_TYPE

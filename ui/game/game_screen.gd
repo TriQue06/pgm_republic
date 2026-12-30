@@ -7,9 +7,10 @@ const TIME_REFRESH := 0.25
 
 var ctx := GameContext.new()
 var top_bar := TopBar.new()
-var side_nav := SideNav.new()
+var players := PlayersPanel.new()
 var stage := MapStage.new()
-var panel := ContextPanel.new()
+var column := StatusColumn.new()
+var panel := column.panel
 var action_bar := ActionBar.new()
 var news := NewsDirector.new()
 var flow := FlowDirector.new()
@@ -30,7 +31,7 @@ func _ready() -> void:
 	_refresh()
 
 func _build() -> void:
-	for part in [top_bar, side_nav, stage, panel, action_bar]:
+	for part in [top_bar, players, stage, column, action_bar]:
 		part.setup(ctx)
 	var rows := UiKit.vbox(0)
 	rows.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -39,14 +40,19 @@ func _build() -> void:
 	var middle := UiKit.hbox(0)
 	middle.size_flags_vertical = SIZE_EXPAND_FILL
 	rows.add_child(middle)
-	middle.add_child(side_nav)
+	var left := UiKit.vbox(0)
+	left.size_flags_horizontal = SIZE_EXPAND_FILL
+	middle.add_child(left)
+	middle.add_child(column)
+	var field := UiKit.hbox(0)
+	field.size_flags_vertical = SIZE_EXPAND_FILL
+	left.add_child(field)
+	field.add_child(players)
 	stage.size_flags_horizontal = SIZE_EXPAND_FILL
-	middle.add_child(stage)
-	middle.add_child(panel)
-	rows.add_child(action_bar)
+	field.add_child(stage)
+	left.add_child(action_bar)
 	ctx.view_requested.connect(_on_view_requested)
 	ctx.overlay_requested.connect(func(_id): flow.toggle_protocol())
-	ctx.selection_changed.connect(func(): if panel.current == &"card": panel.request_refresh())
 	panel.view_changed.connect(_on_view_changed)
 	add_child(news)
 	flow.setup(self, ctx, news, action_bar)
@@ -84,8 +90,9 @@ func _refresh() -> void:
 	if not ctx.targeting.is_empty() and not ctx.can_move():
 		ctx.cancel_targeting()
 	top_bar.refresh()
-	side_nav.refresh()
+	players.refresh()
 	stage.refresh()
+	column.refresh()
 	action_bar.refresh()
 	flow.refresh()
 	panel.request_refresh()
@@ -97,8 +104,7 @@ func _on_view_requested(id: StringName, arg: Dictionary) -> void:
 	flow.close_protocol()
 	panel.open_view(id, arg)
 
-func _on_view_changed(id: StringName) -> void:
-	side_nav.set_active(id)
+func _on_view_changed(_id: StringName) -> void:
 	if panel.view is LogView and not (panel.view as LogView).focus_requested.is_connected(stage.focus_event):
 		(panel.view as LogView).focus_requested.connect(stage.focus_event)
 
@@ -134,7 +140,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT)
 	if not back:
 		return
-	if not ctx.targeting.is_empty() and panel.current != &"card":
+	if not ctx.targeting.is_empty():
 		ctx.cancel_targeting()
 	elif panel.current != &"":
 		panel.close()

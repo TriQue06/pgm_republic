@@ -77,9 +77,8 @@ const TURNOUT_MAX := 0.96
 ## Uçlara yaklaştıkça etkiler küçülür: artış (100 − değer) / 50, kayıp değer / 50
 ## ile çarpılır (50'de tam etki).
 const SATISFACTION_START := 50.0
-## Karşılanan talebi olmayan grubun tur başına kaybı; gündemdeki grup daha çok.
+## Karşılanan talebi olmayan grubun tur başına kaybı.
 const UNMET_DEMAND := -2.2
-const UNMET_CRISIS := -5.0
 ## Hamlelerin etkisi: [tur başına puan, tur sayısı].
 const SOCIAL := {
 	"tax_high": [1.5, 3],

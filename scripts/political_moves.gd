@@ -1,6 +1,6 @@
 class_name PoliticalMoves
 extends RefCounted
-## SİYASİ HAMLELERİN İDEOLOJİK ANLAMI (0.0.406). Yeni bir yasa, gündem ya da
+## SİYASİ HAMLELERİN İDEOLOJİK ANLAMI (0.0.406). Yeni bir yasa ya da
 ## karar eklemek için: yönünü buradan üretin (direction / group_direction),
 ## etkisini CardManager.apply_ideology_move ve add_social_effect ile yazın.
 

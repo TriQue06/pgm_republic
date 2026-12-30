@@ -273,7 +273,6 @@ func _initialize() -> void:
 
 	cm.current_turn_index = 0
 	cm.funds[3] = 30
-	cm.agenda = {"type": "gundem_dindar", "until": cm.round_number + 1}
 	var law_soc: String = cp.tax_law_type(Economy.TAX_HIGH)
 	cm._apply_law(3, law_soc)
 	check("yasa hamlesi meclise geldi, 5 milyon harcandi",

@@ -319,12 +319,7 @@ func _initialize() -> void:
 	cm._apply_law(1, law_type)
 	check("secim oncesi yasa reddedildi: para ve grup destegi degismedi", cm.funds_of(1) == 10 and near(float(pm.parties[1]["groups"]["isveren"]), isveren_before))
 	cm.last_seats = {1: 150, 2: 140, 3: 100}
-	cm.agenda = {}
-	check("gundem yokken de yasa sunulabilir (0.0.182)", cm.can_propose_law(1, law_type))
-	cm.agenda = {"type": "gundem_dindar", "until": cm.round_number + 1}
-	check("gundem baska gruptayken de bu yasa sunulabilir", cm.can_propose_law(1, law_type))
-	cm.agenda = {"type": "gundem_isci", "until": cm.round_number + 1}
-	check("gundem ciftinin iki grubu icin de yasa sunulabilir", cm.can_propose_law(1, law_type))
+	check("ilk secimden sonra yasa sunulabilir", cm.can_propose_law(1, law_type))
 	cm._apply_law(1, law_type)
 	check("yasa bedava, meclis oylamasi acildi, sira devretmedi", cm.funds_of(1) == 10 - GameRules.LAW_FUNDS_COST and gm.phase == gm.Phase.VOTING 		and cm.current_turn_peer_id() == 1)
 	for id in [1, 2, 3]:
@@ -398,7 +393,6 @@ func _initialize() -> void:
 	print("")
 	print("=== 9b) GRUP DESTEGI SINIRLARI ===")
 	cm.last_seats = {1: 150, 2: 140, 3: 100}
-	cm.crisis = {}
 	pm.parties[3]["groups"]["isveren"] = 99.5
 	pm.apply_group_deltas([{"peer": 3, "group": "isveren", "amount": 20.0}])
 	check("destek 100'u asamaz", float(pm.parties[3]["groups"]["isveren"]) <= 100.0)
@@ -609,40 +603,6 @@ func _initialize() -> void:
 	check("desteden yasa ve ideoloji karti gelmez", not cm._draw_pool(1).has("capitalist") and not cm._draw_pool(1).has("law_privatization"))
 
 	print("")
-	print("=== 13) GUNDEM TAKVIMI ===")
-	GameRules.configure(4, 7)
-	new_game({1: groups(), 2: groups(), 3: groups()})
-	var calendar := {}
-	for rr in range(1, 20):
-		cm.round_number = rr
-		cm.last_seats = {} if rr <= GameRules.FIRST_ELECTION_ROUND else {1: 150, 2: 140, 3: 110}
-		cm._crisis_due = true
-		cm._schedule_agenda()
-		calendar[rr] = cm.agenda_type()
-	var no_early := true
-	for rr in range(1, 6):
-		if calendar[rr] != "":
-			no_early = false
-	check("ilk secimden once gundem yok", no_early, str(calendar))
-	var pattern_ok := true
-	for rr in range(6, 20):
-		if calendar[rr] == "":
-			pattern_ok = false
-	check("kriz zari tutunca ilk secimden sonra kriz", pattern_ok, str(calendar))
-	cm.round_number = 12
-	cm._crisis_due = false
-	cm._schedule_agenda()
-	check("kriz zari tutmazsa kriz yok (0.0.321)", cm.agenda_type() == "")
-	var pairs_ok := true
-	for rr in range(9, 19):
-		if cp.agenda_data(calendar[rr])["pair"] == cp.agenda_data(calendar[rr + 1])["pair"]:
-			pairs_ok = false
-	check("arka arkaya gelen gundemler farkli cift", pairs_ok)
-	cm.round_number = 9
-	cm.agenda = {"type": calendar[9], "until": 10}
-	check("gundem tek grubu odullendirir", cm.agenda_groups().size() == 1 and cm.crisis_type() == "")
-
-	print("")
 	print("=== 14) GRUP YAKINLIGINA BAGLI VEKIL CALMA, IL TAVANI, SECIM HEDIYESI ===")
 	check("0.0.323: birebir eslesen guclu vekil calma meclisin beste biri (300 -> 60)", int(cp.steal_range("steal_strong", 1.0, 300)["max"]) == 60)
 	check("zayif ayni mantikla cok daha zayif", int(cp.steal_range("steal_weak", 1.0, 300)["max"]) < 30
@@ -675,7 +635,7 @@ func _initialize() -> void:
 		if cm.pack_count(int(id)) != expected_packs or (int(id) != full_id and not cm.inventories[id].has(cm.ELECTION_PACK)):
 			gift_ok = false
 	check("secimden sonra herkese orta paket; paket yeri doluysa verilmez", gift_ok and not cm.last_election_packs.has(full_id))
-	check("gundem karti destede yok", not cm._draw_pool(1).has("gundem_isci"))
+
 
 	print("")
 	print("=== 15) YENI KARTLAR, CALMA BEDELI, GENSORU PUANI ===")
@@ -807,22 +767,17 @@ func _initialize() -> void:
 			others_ok = false
 	check("tur geliri yeni siradaki ilk oyuncuya, digerlerine yalniz secim parasi",
 		cm.funds_of(first) - float(income_before[first]) > float(GameRules.ELECTION_FUNDS_BONUS) + 0.01 and others_ok)
-	# TUR OLAYI (0.0.321): 1/3 hiçbiri, 1/3 afet, 1/3 kriz; ikisi birden olmaz.
-	var counts := {"none": 0, "disaster": 0, "crisis": 0}
-	var both := false
+	var disasters := 0
 	for trial in 900:
 		cm.disaster = {}
 		cm.round_number = 9
-		cm._roll_round_event(false)
-		if cm.has_disaster() and cm._crisis_due:
-			both = true
-		counts["disaster" if cm.has_disaster() else ("crisis" if cm._crisis_due else "none")] += 1
-	check("tur olayi ~1/3 hicbiri, ~1/3 afet, ~1/3 kriz", counts["none"] > 240 and counts["disaster"] > 240 and counts["crisis"] > 240, str(counts))
-	check("afet ve kriz ayni turda olmaz", not both)
+		cm._roll_disaster(false)
+		disasters += int(cm.has_disaster())
+	check("tur basina ~1/3 afet", disasters > 240 and disasters < 360, str(disasters))
 	var post_disaster := false
 	for trial in 200:
 		cm.disaster = {}
-		cm._roll_round_event(true)
+		cm._roll_disaster(true)
 		post_disaster = post_disaster or cm.has_disaster()
 	check("secimden sonraki tur afetsiz", not post_disaster)
 	cm.disaster = {}

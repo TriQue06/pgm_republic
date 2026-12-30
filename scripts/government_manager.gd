@@ -638,7 +638,7 @@ func _notify_coalition(text: String) -> void:
 	coalition_changed.emit(text)
 
 ## ANAYASA DEĞİŞİKLİĞİ ÖNERGESİ. payload: {"threshold": float, "interval": int}
-## Gündeme bağlı değildir; her dönem sunulabilir (yasa hakkını kullanır).
+## Her dönem sunulabilir (yasa hakkını kullanır).
 func submit_constitution(peer_id: int, payload: Dictionary) -> bool:
 	if not _is_authority() or not can_submit_law():
 		return false

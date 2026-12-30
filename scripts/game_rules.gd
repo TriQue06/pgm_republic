@@ -146,15 +146,6 @@ const EARLY_ELECTION_FUNDS_COST := 0
 const POPULISM_ROUNDS := 1
 const FUNDS_BONUS_AMOUNT := 25.0
 const ELECTION_FUNDS_BONUS := 2.5
-## GÜNDEM (0.0.182'de kriz ile birleşti): ilk seçimden sonraki her tur bir
-## SEÇMEN GRUBUNUN sıcak konusudur; art arda gelen gündemler farklı çiftlerden
-## (işçi/işveren, genç/emekli, dindar/ilerici, özerkçi/milliyetçi) olur.
-## YASA her zaman HER grup için sunulabilir; gündem sadece o gruba eğilimi
-## ÖDÜLLENDİRİR: o gruba yasa daha güçlü (PublicOpinion.AGENDA_LAW_MULT), o
-## gruba yasa sunan ya da EVET diyen parti ulusal destek
-## kazanır (PublicOpinion.CRISIS_RESPONSE_NATIONAL).
-const AGENDA_ROUNDS := 1
-const AGENDA_GAP := 0
 ## Kabul edilen yasa, getiren partiye puan tablosunda bu kadar puan yazar
 ## (hükümet partisinin yasası daha çok).
 ## Kabul edilen gensoru, getiren partiye puan tablosunda bu kadar puan yazar.

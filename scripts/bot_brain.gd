@@ -73,8 +73,7 @@ static func reset_skills() -> void:
 ## seçilen iki çekirdek grup + kalan iki eksende talepleri partinin ideolojik
 ## eğilimine daha yakın olan birer grup (0.0.406).
 ## Kararların IDEOLOGY_RATE kadarı (hangi yasa, yasa oyu, miting odağı) bu
-## gruplar doğrultusunda verilir; kalanı serbest hesapla (gündem, kriz...).
-## Böylece kriz zıt gruptaysa bot o yönde nadiren oy kullanır.
+## gruplar doğrultusunda verilir; kalanı serbest hesapla.
 const IDEOLOGY_RATE := 0.75
 static var _leanings: Dictionary = {}
 

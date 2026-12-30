@@ -1,6 +1,6 @@
 class_name TopBar
 extends PanelContainer
-## ÜST BAR: tarih ve tur | partiler ve sıra | kaynaklar. Sağ uçta kalıcı menü
+## ÜST BAR: tarih ve tur | sıra ve süre | afet uyarısı. Sağ uçta kalıcı menü
 ## düğmesine (SettingsOverlay) yer ayrılır.
 
 const HEIGHT := 50.0
@@ -9,16 +9,10 @@ const MENU_ROOM := 58
 var ctx: GameContext
 var _date: Label
 var _sub: Label
-var _parties: HBoxContainer
 var _turn_name: Label
 var _time: Label
 var _time_bar: ProgressBar
 var _alerts: HBoxContainer
-var _funds: Label
-var _seats: Label
-var _approval: Label
-var _approval_box: Control
-var _treasury: Label
 
 func setup(context: GameContext) -> void:
 	ctx = context
@@ -40,12 +34,9 @@ func _ready() -> void:
 	date_box.add_child(_sub)
 	row.add_child(date_box)
 	row.add_child(UiKit.vrule(30))
-	_parties = UiKit.hbox(3)
-	row.add_child(_parties)
 	var turn_box := UiKit.vbox(2)
 	turn_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	turn_box.size_flags_horizontal = SIZE_EXPAND_FILL
-	turn_box.custom_minimum_size.x = 90
+	turn_box.custom_minimum_size.x = 300
 	var turn_line := UiKit.hbox(6)
 	_turn_name = UiKit.fill_label("", UiTheme.FS_BODY, UiTheme.TEXT, true)
 	turn_line.add_child(_turn_name)
@@ -62,80 +53,15 @@ func _ready() -> void:
 	row.add_child(turn_box)
 	_alerts = UiKit.hbox(6)
 	row.add_child(_alerts)
-	row.add_child(UiKit.vrule(30))
-	_funds = _stat(row, "wallet", L.t("Parti kasası"), &"market")
-	_seats = _stat(row, "parl", L.t("Vekillerin / hükümet çoğunluğu"), &"parliament")
-	_approval = _stat(row, "heart", L.t("Hükümet onayı"), &"country")
-	_approval_box = _approval.get_parent().get_parent()
-	_treasury = _stat(row, "coin", L.t("Devlet hazinesi"), &"country")
-
-## Simge + değer; dokununca ilgili görünüm açılır.
-func _stat(row: Control, icon: String, tip: String, view: StringName) -> Label:
-	var button := Button.new()
-	button.focus_mode = FOCUS_NONE
-	button.tooltip_text = tip
-	button.size_flags_vertical = SIZE_SHRINK_CENTER
-	button.set_meta("stat", icon)
-	for state in UiSkin.BUTTON_STATES:
-		button.add_theme_stylebox_override(state, UiSkin.button_box(Color.TRANSPARENT, state))
-	button.pressed.connect(func(): ctx.open(view))
-	var box := UiKit.hbox(5)
-	box.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_child(UiKit.icon(icon, 16, UiTheme.TEXT_MUTED))
-	var value := UiKit.label("", UiTheme.FS_BODY, UiTheme.TEXT, true)
-	value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	box.add_child(value)
-	button.add_child(box)
-	box.minimum_size_changed.connect(func(): button.custom_minimum_size = Vector2(box.get_combined_minimum_size().x + 10, 32))
-	row.add_child(button)
-	return value
+	row.add_child(UiKit.spacer())
 
 func refresh() -> void:
-	var me := ctx.me()
 	var round_number := mini(CardManager.round_number, GameRules.MAX_ROUNDS)
 	_date.text = GameRules.period_label(maxi(1, round_number))
 	_sub.text = "%s · %s" % [L.t("Tur %d/%d") % [round_number, GameRules.MAX_ROUNDS], GameParts.election_text()]
 	_sub.tooltip_text = TurnPhases.title(TurnPhases.period(CardManager.round_number))
-	_refresh_parties(me)
 	_refresh_alerts()
-	UiMotion.count_label(_funds, CardManager.funds_of(me), GameRules.amount)
-	var total := GovernmentManager.total_seats()
-	var own := int(CardManager.last_seats.get(CardManager.party_of(me), 0))
-	_seats.text = "%d/%d" % [own, total] if not CardManager.last_seats.is_empty() else "–"
-	_approval_box.visible = CardManager.has_approval()
-	if CardManager.has_approval():
-		_approval.text = L.pct(CardManager.approval_value(), 0)
-	UiMotion.count_label(_treasury, CardManager.state_treasury(), GameRules.amount)
 	refresh_time()
-
-func _refresh_parties(me: int) -> void:
-	UiKit.clear(_parties)
-	var order: Array = CardManager.turn_order if not CardManager.turn_order.is_empty() else MultiplayerManager.players.keys()
-	var current := CardManager.current_turn_peer_id()
-	var shown: Array = []
-	for peer_id in order:
-		var pid := CardManager.party_of(int(peer_id))
-		if shown.has(pid):
-			continue
-		shown.append(pid)
-		var button := UiKit.button("", func(): ctx.open(&"party", {"id": pid}))
-		button.custom_minimum_size = Vector2(34, 38)
-		button.size_flags_vertical = SIZE_SHRINK_CENTER
-		button.tooltip_text = "%s · %s" % [UiKit.party_name(pid), PoliticianPresets.display_name(pid)]
-		button.set_meta("party", pid)
-		var active := current != -1 and CardManager.party_of(current) == pid and not CardManager.game_finished
-		for state in UiSkin.BUTTON_STATES:
-			var box := UiSkin.flat(UiTheme.SLOT if active else (UiTheme.ROW_HOVER if state == "hover" else Color.TRANSPARENT))
-			if active:
-				box.border_width_bottom = 3
-				box.border_color = UiTheme.ACCENT_TEXT
-			button.add_theme_stylebox_override(state, box)
-		var badge := UiKit.badge(PartyManager.data_of(pid), 26, pid == CardManager.party_of(me))
-		badge.position = Vector2(4, 5)
-		badge.size = Vector2(26, 26)
-		button.add_child(badge)
-		_parties.add_child(button)
 
 func _refresh_alerts() -> void:
 	UiKit.clear(_alerts)
@@ -144,10 +70,6 @@ func _refresh_alerts() -> void:
 		var left := CardManager.disaster_need_left(disaster)
 		_alert("fire", Disaster.title(String(disaster["kind"])), L.t("%s eksik") % Economy.money_full(left) if left > 0.0 else "", UiTheme.BAD,
 			func(): ctx.open(&"aid", {"id": int(disaster["id"])}))
-	var agenda := CardPresets.agenda_data(CardManager.agenda_type())
-	if not agenda.is_empty():
-		_alert("bolt", L.t(String(agenda.get("title", ""))), L.t("%s için yasa çok daha etkili") % String(agenda.get("group_title", "")), UiTheme.WARN,
-			func(): ctx.open(&"parliament", {"page": "group", "group": String(agenda.get("group", ""))}))
 
 func _alert(icon: String, text: String, tip: String, color: Color, action: Callable) -> void:
 	var button := UiKit.button(text, action, &"", icon)

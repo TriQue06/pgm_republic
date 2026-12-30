@@ -87,7 +87,7 @@ static func art(kind: String) -> Texture2D:
 	var path := "res://assets/disasters/%s.png" % kind
 	return load(path) if ResourceLoader.exists(path) else null
 
-## Afet pulunun rengi (bantta gündem kutusu). Çığın açık buz rengi beyaz
+## Afet pulunun rengi (bant uyarısı). Çığın açık buz rengi beyaz
 ## kutuda kaybolmasın diye pul daha koyu buz mavisi.
 static func icon_color(kind: String) -> Color:
 	if kind == "cig":

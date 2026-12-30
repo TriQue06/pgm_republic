@@ -256,7 +256,7 @@ func test_passed() -> void:
 	cm.apply_bill_result(1, {1: 1, 2: 1, 3: 1}, true, [500, 0, 0])
 	gm._apply_vote(2, 1)
 	check("aynı oylama ikinci kez işlemez", state == str(cm.country.pack()) + str(snap()))
-	var trend: float = cm.country.satisfaction_trend("isci", "")
+	var trend: float = cm.country.satisfaction_trend("isci")
 	check("yasa sonraki turlarda etki üretmez", cm.country.effects.is_empty() and trend < 0.0)
 	var again := false
 	var rng := RandomNumberGenerator.new()

@@ -21,16 +21,19 @@ func run() -> void:
 	var province: String = cm._province_ids[0]
 	check(cm.start_disaster("deprem", [province]).is_empty(), "campaign disaster cannot start")
 	for i in 30:
-		cm._roll_round_event(false)
+		cm._roll_disaster(false)
 	check(not cm.has_disaster(), "campaign random disaster blocked")
 	var screen = load("res://scenes/GameScreen.tscn").instantiate()
 	root.add_child(screen)
 	await process_frame
 	await process_frame
 	var moves: Array = screen.action_bar.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("move"))
-	check(moves.size() >= 2, "action bar lists the available moves")
-	for button in moves:
-		check(not button.disabled or button.tooltip_text != "", "blocked move explains why: %s" % button.get_meta("move"))
+	check(moves.map(func(b): return b.get_meta("move")) == [&"market", &"parliament"], "action bar lists market and parliament")
+	screen.ctx.open(&"province", {"id": province})
+	await process_frame
+	await process_frame
+	var open_miting = screen.panel.find_children("*", "Button", true, false).filter(func(b): return b.get_meta("action_id", "") == "open_miting")
+	check(open_miting.size() == 1, "province page holds the rally move")
 	var markers = screen.stage.find_child("SeatMarkers", true, false)
 	var count := 0
 	for id in cm._province_ids:

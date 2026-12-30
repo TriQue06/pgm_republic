@@ -21,7 +21,7 @@ static func t(text: String) -> String:
 static func is_en() -> bool:
 	return TranslationServer.get_locale().begins_with("en")
 
-## Sabit veri sözlüğünün (grup, gündem, makam ...) metin değerlerini çevirir.
+## Sabit veri sözlüğünün (grup, makam ...) metin değerlerini çevirir.
 ## Kimlik değerleri ("isci" gibi) çeviri dosyasında olmadığı için aynen kalır.
 static func tr_dict(data: Dictionary) -> Dictionary:
 	if not is_en():

@@ -43,8 +43,6 @@ func new_game() -> void:
 	gm.main_gov_peer_id = 1
 	gm._set_phase(gm.Phase.GOVERNING)
 	cm.funds = {1: 200.0, 2: 200.0, 3: 200.0}
-	cm.agenda = {}
-	cm.crisis = {}
 
 func give_turn(peer_id: int) -> void:
 	cm.current_turn_index = cm.turn_order.find(peer_id)
@@ -342,7 +340,7 @@ func _limit_tests() -> void:
 		new_game()
 		mm.world_settings["disaster_limit"] = limit
 		for i in 100:
-			cm._roll_round_event(false)
+			cm._roll_disaster(false)
 		check("bir dönemde en fazla %d afet" % limit, cm.open_disasters().size() == limit, str(cm.open_disasters().size()))
 		var used := {}
 		var overlap := false
@@ -357,12 +355,10 @@ func _limit_tests() -> void:
 	var hits := 0
 	for i in 600:
 		cm.disaster = {}
-		cm._roll_round_event(false)
+		cm._roll_disaster(false)
 		if cm.has_disaster():
 			hits += 1
-			if cm._crisis_due:
-				hits = -9999
-	check("sınıra kadar tur başına ~1/3 afet, aynı turda kriz yok", hits > 160 and hits < 240, str(hits))
+	check("sınıra kadar tur başına ~1/3 afet", hits > 160 and hits < 240, str(hits))
 
 func _bot_tests() -> void:
 	print("=== 7) BOT ===")

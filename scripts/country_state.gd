@@ -146,14 +146,14 @@ func _change(param: String, group: String, amount: float) -> void:
 			indicators[param] = clampf(indicator(param) + amount, float(info["min"]), float(info["max"]))
 
 ## Grubun tur sonunda beklenen değişimi.
-func satisfaction_trend(group: String, crisis_group: String) -> float:
+func satisfaction_trend(group: String) -> float:
 	var own := effects.filter(func(e): return e["param"] == SATISFACTION)
-	return VoterModel.satisfaction_change(group, own, group == crisis_group, satisfaction_of(group), action_rate(SATISFACTION, group))
+	return VoterModel.satisfaction_change(group, own, satisfaction_of(group), action_rate(SATISFACTION, group))
 
 ## TUR SONU (turda bir kez): etkin icraatlar ve süren etkiler işler.
-func advance(crisis_group: String) -> void:
+func advance() -> void:
 	for group in VoterGroups.GROUP_IDS:
-		_change(SATISFACTION, group, satisfaction_trend(group, crisis_group))
+		_change(SATISFACTION, group, satisfaction_trend(group))
 	for id in INDICATORS:
 		_change(id, "", action_rate(id))
 	for effect in effects:

@@ -100,16 +100,33 @@ func _press(key: String, value: Variant = null) -> bool:
 
 func _test_navigation() -> void:
 	print("--- Gezinme ---")
-	for id in ["parties", "parliament", "government", "country", "society", "market", "log"]:
+	for id in ["country", "parliament", "government"]:
+		screen.panel.close()
+		await ui.frames(2)
+		var section: BaseButton = ui.by_meta("section", id)
+		if not section.get_meta("open"):
+			await ui.click(section)
+		section = ui.by_meta("section", id)
+		check("sabit bölüm açılır: " + id, section.get_meta("open") and String(screen.panel.current) == "")
+		check("bölüm ayrıntısı: " + id, await ui.click(section) and String(screen.panel.current) == id and screen.panel.view.get_child_count() > 0)
+		check("ayrıntı açıkken üç başlık durur: " + id, ui.all_meta("section").size() == 3)
+	check("ayrıntıdayken başlık bölüme döner", await _press("section", "country") and String(screen.panel.current) == "" and ui.by_meta("section", "country").get_meta("open"))
+	for id in ["parties", "society", "log"]:
+		screen.panel.close()
+		await ui.frames(2)
 		var ok: bool = await _press("nav", id)
-		check("sol menü: " + id, ok and String(screen.panel.current) == id and screen.panel.view.get_child_count() > 0)
+		check("sekme: " + id, ok and String(screen.panel.current) == id and screen.panel.view.get_child_count() > 0)
+	check("sırası gelen parti işaretli", ui.all_meta("party").filter(func(b): return b.get_meta("turn", false)).map(func(b): return b.get_meta("party")) == [cm.party_of(cm.current_turn_peer_id())])
+	check("kart pazarı alt barda", await _press("move", "market") and screen.panel.current == &"market")
+	check("teşkilat, miting ve yatırım alt barda yok", ["organization", "miting", "invest"].all(func(m): return ui.by_meta("move", m, false) == null))
 	check("panel kapanır", await _press("action_id", "close_panel") and String(screen.panel.current) == "")
 	for layer in ["guc", "teskilat", "ideoloji", "emek", "kusak", "inanc", "yonetim", "parti", "vekil"]:
 		check("katman: " + layer, await _press("layer", layer))
 	await _press("layer", "vekil")
-	check("üst barda parti kartı", await _press("party", mm.bot_ids()[0]) and screen.panel.view.get_child_count() > 1)
-	for stat in ["wallet", "parl", "heart", "coin"]:
-		check("gösterge: " + stat, await _press("stat", stat))
+	check("sol panelde parti", await _press("party", mm.bot_ids()[0]) and screen.panel.view.get_child_count() > 1)
+	screen.panel.close()
+	await ui.frames(3)
+	check("oyuncu durumu kendi partini açar", await _press("action_id", "own_party") and screen.panel.current == &"party" and screen.panel.view.peer_id == me)
 	var id: String = cm._province_ids[0]
 	screen.panel.close()
 	await ui.frames(3)
@@ -126,10 +143,10 @@ func _test_moves() -> void:
 	print("--- İl hamleleri ---")
 	_my_turn(6)
 	await ui.frames(4)
-	var home: String = screen.ctx.move_provinces(&"organization")[0]
+	var home: String = cm._province_ids.filter(func(id): return cm.can_build_organization(me, String(id)))[0]
 	var before: int = cm.organization_level(home, me)
-	check("TEŞKİLAT düğmesi hedefleme açar", await _press("move", "organization") and not screen.ctx.targeting.is_empty())
 	await _click_province(home)
+	check("ile dokununca il açılır", screen.panel.current == &"province")
 	if ui.by_meta("action_id", "build_org") != null:
 		await _press("action_id", "build_org")
 	check("teşkilat kurulur", cm.organization_level(home, me) == before + 1, "%d -> %d" % [before, cm.organization_level(home, me)])
@@ -141,18 +158,18 @@ func _test_moves() -> void:
 	screen.queue_refresh()
 	await ui.frames(4)
 	var turn_before: int = cm.state_version
-	check("MİTİNG düğmesi", await _press("move", "miting"))
 	await _click_province(home)
+	check("ilden miting açılır", await _press("action_id", "open_miting"))
 	check("miting sayfası", screen.panel.current == &"province" and screen.panel.view.page == "miting")
 	check("miting yapılır", await _press("action_id", "do_miting") and cm.state_version > turn_before)
 	_my_turn(6)
 	await ui.frames(4)
-	var open: Array = screen.ctx.move_provinces(&"invest")
+	var open: Array = cm._province_ids.filter(func(id): return cm.can_invest(me, String(id)))
 	check("yatırım yapılabilecek il var", not open.is_empty())
 	if not open.is_empty():
 		var money: float = cm.funds_of(me)
-		check("YATIRIM düğmesi", await _press("move", "invest"))
 		await _click_province(open[0])
+		check("ilden yatırım açılır", await _press("action_id", "open_invest"))
 		check("yatırım sayfası", screen.panel.view.page == "invest")
 		check("yatırım yapılır", await _press("action_id", "do_invest") and (cm.funds_of(me) != money or float(cm.economy["treasury"]) != 900.0))
 
@@ -245,12 +262,11 @@ func _test_cards() -> void:
 	cm.inventories[me] = []
 	screen.queue_refresh()
 	await ui.frames(4)
-	await _press("nav", "market")
+	await _press("move", "market")
 	var pack: String = presets.PACK_ORDER[0]
 	check("paket alınır", await _press("buy", pack) and cm.my_inventory().has(pack), str(cm.my_inventory()))
 	await ui.frames(4)
-	check("eldeki paket görünür", await _press("hand", 0) and screen.panel.current == &"card")
-	check("paket açılır", await _press("action_id", "open_pack") and not cm.my_inventory().has(pack))
+	check("pakete tek dokunuş açar", await _press("hand", 0) and not cm.my_inventory().has(pack))
 	for i in 400:
 		var opener: Array = screen.get_children().filter(func(c): return _is(c, "PackOpener"))
 		if opener.is_empty():
@@ -266,25 +282,46 @@ func _test_cards() -> void:
 			cm.inventories[me] = [String(type)]
 			screen.queue_refresh()
 			await ui.frames(4)
+			screen.panel.close()
 			await _press("hand", 0)
-			if screen.panel.current != &"card":
-				check("kart açılır: " + String(type), false)
-				continue
+			# Hedef isteyen kart: önce il, birden çok rakip varsa parti sorulur.
 			var provinces: Array = screen.ctx.valid_provinces()
 			if not provinces.is_empty():
 				await _click_province(String(provinces[0]))
-			var target: BaseButton = ui.by_meta("target")
-			var play: BaseButton = target if target != null else ui.by_meta("action_id", "play_card")
-			if play == null:
-				# Oynanamıyorsa nedeni yazmalı (ör. miting hazırlarken kullanılan kart).
-				print("    oynanamıyor: %s (%s)" % [type, load("res://ui/game/views/card_view.gd").unplayable_reason(String(type))])
-				continue
-			if await ui.click(play) and not cm.my_inventory().has(type):
+			if cm.my_inventory().has(type) and ui.by_meta("target") != null:
+				await _press("target")
+			if not cm.my_inventory().has(type):
 				played += 1
 			else:
-				check("kart oynanır: " + String(type), false)
+				# Kullanılamıyorsa kart sayfası nedenini yazar.
+				check("kullanılamayan kart nedenini yazar: " + String(type), screen.panel.current == &"card" and screen.panel.view.footer.get_child_count() > 0)
+				print("    oynanamıyor: %s (%s)" % [type, load("res://ui/game/views/card_view.gd").unplayable_reason(String(type))])
 			if gm.is_voting():
 				await _finish_vote()
+	_my_turn(6)
+	gm._set_phase(gm.Phase.GOVERNING)
+	screen.news.fx.skip_all()  # son kartın manşeti eli örtmesin
+	cm.inventories[me] = ["anket"]
+	screen.queue_refresh()
+	await ui.frames(4)
+	check("hedefsiz kart tek dokunuşla kullanılır", await _press("hand", 0) and not cm.my_inventory().has("anket"))
+	_my_turn(6)
+	cm.organizations[cm._province_ids[0]] = {me: 2}
+	cm.inventories[me] = ["karalama"]
+	screen.queue_refresh()
+	await ui.frames(4)
+	check("karalama il bekler", await _press("hand", 0) and not screen.ctx.targeting.is_empty() and cm.my_inventory().has("karalama"))
+	check("ikinci dokunuş vazgeçer", await _press("hand", 0) and screen.ctx.targeting.is_empty() and cm.my_inventory().has("karalama"))
+	await _press("hand", 0)
+	await _click_province(String(cm._province_ids[0]))
+	check("ilden sonra rakip sorulur", ui.all_meta("target").size() == mm.bot_ids().size())
+	check("rakibe dokununca oynanır", await _press("target") and not cm.my_inventory().has("karalama"))
+	cm.current_turn_index = cm.turn_order.find(int(mm.bot_ids()[0]))
+	cm.inventories[me] = ["anket"]
+	screen.queue_refresh()
+	await ui.frames(4)
+	check("sıra başkasındayken kart harcanmaz", await _press("hand", 0) and cm.my_inventory().has("anket") and screen.panel.current == &"card")
+	_my_turn(6)
 	check("kartların çoğu oynanır", played >= 3, str(played))
 
 func _test_aid() -> void:
@@ -307,7 +344,8 @@ func _test_leave() -> void:
 	_govern(true)
 	_my_turn(6)
 	await ui.frames(4)
-	await _press("nav", "government")
+	screen.ctx.open(&"government")
+	await ui.frames(4)
 	var first: bool = await _press("action_id", "leave_government")
 	check("ilk dokunuş onay ister", first and gm.has_government())
 	check("ikinci dokunuş dağıtır", await _press("action_id", "leave_government") and not gm.is_government_party(me) if gm.has_method("is_government_party") else true)
@@ -329,7 +367,7 @@ func _test_presidency() -> void:
 	var open = load("res://ui/game/role_profile.gd").is_open(&"presidency")
 	print("    protokol açık mı: ", open)
 	if open:
-		check("başkanlık ekranı açılır", await _press("nav", "presidency") and screen.flow._protocol != null and screen.flow._protocol.visible)
+		check("başkanlık ekranı açılır", await _press("move", "presidency") and screen.flow._protocol != null and screen.flow._protocol.visible)
 		check("başkanlık ekranı kapanır", await ui.click(ui.by_text("Kapat")) and not screen.flow._protocol.visible)
 
 func _inside(control: Control, area: Rect2) -> bool:
@@ -445,7 +483,7 @@ func _test_layout() -> void:
 				"group", "constitution": screen.ctx.open(&"parliament", {"page": id})
 				_: screen.ctx.open(StringName(id))
 			await ui.frames(5)
-			for part in [screen.top_bar, screen.side_nav, screen.stage, screen.action_bar]:
+			for part in [screen.top_bar, screen.players, screen.stage, screen.column, screen.action_bar]:
 				if not _inside(part, area):
 					bad.append("%s: %s %s" % [id, part.get_script().get_global_name(), str(part.get_global_rect())])
 			if id != "" and not _inside(screen.panel, area):
@@ -456,9 +494,14 @@ func _test_layout() -> void:
 					bad.append("%s: düğme %s" % [id, str(rect)])
 			if id != "" and screen.panel.view.get_combined_minimum_size().x > screen.panel.size.x:
 				bad.append("%s: içerik geniş %.0f" % [id, screen.panel.view.get_combined_minimum_size().x])
+			var turn_end: Rect2 = ui.by_meta("action_id", "pass").get_global_rect()
+			if not area.encloses(turn_end) or turn_end.position.x < area.end.x * 0.6 or turn_end.position.y < area.end.y * 0.8:
+				bad.append("%s: tur düğmesi %s" % [id, str(turn_end)])
+			if ui.all_meta("section").size() != 3:
+				bad.append("%s: sabit bölüm eksik" % id)
 			var menu: Control = root.get_node("SettingsOverlay").open_settings_button
 			for b in ui.buttons(screen.top_bar):
 				if b.get_global_rect().intersects(menu.get_global_rect()):
 					bad.append("%s: menü düğmesi örtüyor" % id)
 		check("%dx%d" % [size.x, size.y], bad.is_empty(), ", ".join(bad.slice(0, 4)))
-		check("%dx%d harita alanın çoğunda" % [size.x, size.y], screen.stage.size.x * screen.stage.size.y > area.get_area() * 0.6)
+		check("%dx%d harita en geniş parça" % [size.x, size.y], screen.stage.size.x * screen.stage.size.y > area.get_area() * 0.4)

@@ -1,6 +1,6 @@
 extends SceneTree
 ## HÜKÜMET GÖREV ONAYI testleri (0.0.360, yerel mod): %50 başlangıç, yalnız tur
-## sonunda güncellenmesi, olayların (afet, kriz yasası, yatırım isteği) oya ve
+## sonunda güncellenmesi, olayların (afet, yatırım isteği) oya ve
 ## oyun onaya yansıması, %50 altının hükümet ortaklarına kayıp yazması, kayıt.
 ##   godot --headless --path . --script res://tools/smoke_test_approval.gd
 
@@ -50,8 +50,6 @@ func new_game(requests: bool = false) -> void:
 	gm.main_gov_peer_id = 1
 	gm._set_phase(gm.Phase.GOVERNING)
 	cm.funds = {1: 500.0, 2: 500.0, 3: 500.0}
-	cm.agenda = {}
-	cm.crisis = {}
 	mood(50.0)
 	cm.start_approval()
 	if not requests:
@@ -123,17 +121,7 @@ func _initialize() -> void:
 	cm._finish_round()
 	check("olaysız tur: memnuniyet değişmezse onay değişmez", near(cm.approval_value(), mid, 0.2), "%.1f -> %.1f" % [mid, cm.approval_value()])
 
-	print("=== 3) KRİZ YASASI ===")
-	new_game()
-	var LA = load("res://scripts/law_actions.gd")
-	var bill: Dictionary = LA.build("guarantee", "work", ["isci"], 1)
-	var plain: Dictionary = cm.bill_satisfaction(bill)
-	cm.agenda = {"type": "kriz_isci", "until": cm.round_number + 1}
-	var urgent: Dictionary = cm.bill_satisfaction(bill)
-	check("krizdeki gruba yarayan yasa daha çok memnun eder, karşıtta fark yok", urgent["isci"] > plain["isci"] and near(urgent["isveren"], plain["isveren"], 0.001))
-	cm.agenda = {}
-
-	print("=== 4) DÜŞÜK ONAYIN OYA ETKİSİ ===")
+	print("=== 3) DÜŞÜK ONAYIN OYA ETKİSİ ===")
 	new_game()
 	mood(50.0)
 	check("%50 nötr: seçmen etkisi yok", near(cm.approval_national(1), 0.0, 0.001) and near(cm.approval_national(2), 0.0, 0.001))
@@ -151,7 +139,7 @@ func _initialize() -> void:
 	check("düşük onay: hükümet partisi seçmen kaybeder", cm.voter_total(1) < v1, "%.1f -> %.1f" % [v1, cm.voter_total(1)])
 	check("muhalefet etkilenmez", near(cm.approval_national(3), 0.0, 0.001))
 
-	print("=== 5) YATIRIM İSTEKLERİ ===")
+	print("=== 4) YATIRIM İSTEKLERİ ===")
 	new_game(true)
 	var want := maxi(PublicOpinion.REQUEST_MIN, int(roundf(float(cm._province_ids.size()) / float(PublicOpinion.REQUEST_PROVINCES_PER))))
 	check("hükümet kurulunca istekler seçilir", cm.invest_requests.size() == want, "%d il" % cm.invest_requests.size())
@@ -189,7 +177,7 @@ func _initialize() -> void:
 	cm._finish_round()
 	check("hükümet yokken istek yok", cm.invest_requests.is_empty())
 
-	print("=== 6) KAYIT ===")
+	print("=== 5) KAYIT ===")
 	new_game()
 	mood(57.0)
 	var packed: Dictionary = cm._pack_state(true)

@@ -127,18 +127,10 @@ var miting_fatigue: Dictionary = {}
 ## Son seçim anındaki grup yakınlıkları: parti -> {grup -> değer} (arayüzde
 ## "son seçimden beri" değişimi göstermek için).
 var election_groups: Dictionary = {}
-## SİYASİ KRİZ (0.0.259; eskiden "gündem"): {"type": "kriz_<grup>", "until":
-## bittiği tur} (boş = kriz yok). Eski kayıtlardaki "gundem_<grup>" de okunur.
-var agenda: Dictionary = {}
-## KRİZ: {"type": "kriz_<grup>", "until": tur}. Gündemle birlikte açılır.
-var crisis: Dictionary = {}
 ## ANKET KARTI (0.0.272): peer -> {"round", "parties": {pid: {"percent", "seats"}}}.
 ## Çekildiği anın görüntüsü (değişmez); seçimde sıfırlanır. Yalnız sahibi görür.
 var polls: Dictionary = {}
-var _crisis_rng := RandomNumberGenerator.new()
-## Sadece host: gündem çiftlerinin sırası (her turda karıştırılır).
-var _agenda_pairs: Array = []
-var _last_agenda_pair: String = ""
+var _society_rng := RandomNumberGenerator.new()
 ## peer_id -> int: son seçimde ulusal listeden kazanılan vekil.
 var national_list: Dictionary = {}
 
@@ -232,11 +224,6 @@ var legislature: Dictionary = {}
 ## YATIRIM İSTEKLERİ: province_id -> {"amount": milyon ¤, "done": bool}. Tur
 ## sonunda karşılanmayanlar cezalandırılır, sonra yeni tur için yenileri seçilir.
 var invest_requests: Dictionary = {}
-## TUR OLAYI (0.0.321, host): her tur başında tek zar — 1/3 hiçbir şey, 1/3
-## AFET, 1/3 SİYASİ KRİZ (bir seçmen grubunu hedefler). İkisi aynı turda olmaz.
-## Seçimden hemen sonraki tur afetsizdir (seçim gecesi haberleri arasında
-## kayboluyordu): o tur yarı yarıya kriz ya da hiçbir şey.
-var _crisis_due := false
 ## Tur sonu ekonomi olayı: bir sonraki durum yayınına iliştirilir.
 var _pending_econ: Dictionary = {}
 
@@ -1091,7 +1078,7 @@ func _is_authority() -> bool:
 ## Testlerde rastgeleliği sabitlemek için.
 func set_rng_seed(value: int) -> void:
 	_rng.seed = value
-	_crisis_rng.seed = value + 7919
+	_society_rng.seed = value + 7919
 
 func _election_rng(at_round: int) -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
@@ -1244,7 +1231,7 @@ func can_propose_law(peer_id: int, law_type: String = "") -> bool:
 		return can_propose_tax_law(peer_id)
 	return CardPresets.is_tax_law(law_type) and can_propose_tax_law(peer_id, CardPresets.tax_law_level(law_type))
 
-## VERGİ YASASI: 0.0.300'den beri HERKES sunar; gündem şartı yok ama
+## VERGİ YASASI: 0.0.300'den beri HERKES sunar ama
 ## partinin dönemlik yasa hakkını kullanır ve meclis oylamasından geçer.
 ## level verilirse (≥ 0) o kademe şu ankinden farklı olmalı.
 func can_propose_tax_law(peer_id: int, level: int = -1) -> bool:
@@ -1277,7 +1264,7 @@ func law_funds_cost(_peer_id: int, _law_type: String = "") -> int:
 	return GameRules.LAW_FUNDS_COST
 
 ## ANAYASA DEĞİŞİKLİĞİ sunulabilir mi? Yasadan farkı: GÜNDEM ŞARTI YOK
-## (anayasa her dönem gündeme bakılmaksızın önerilebilir). Yasa hakkını
+## (anayasa her dönem önerilebilir). Yasa hakkını
 ## kullanır: aynı dönemde ikisinden sadece biri sunulabilir.
 func can_propose_constitution(peer_id: int) -> bool:
 	if not can_choose_main_action(peer_id):
@@ -1802,16 +1789,12 @@ func _group_affinity(pid: int, group: String) -> float:
 		_affinity_cache[key] = sum / total if total > 0.0 else 0.5
 	return float(_affinity_cache[key])
 
-## Yasa geçerse grupların gerçek memnuniyet değişimi (uçlarda küçülür; süren
-## krizin grubunu hedefleyen yasa daha etkilidir).
+## Yasa geçerse grupların gerçek memnuniyet değişimi (uçlarda küçülür).
 func bill_satisfaction(law: Dictionary) -> Dictionary:
 	var out := {}
 	for effect in law.get("effects", []):
 		var group := String(effect["group"])
-		var amount := float(effect["amount"])
-		if amount > 0.0 and group == crisis_group():
-			amount *= PublicOpinion.AGENDA_LAW_MULT
-		out[group] = country.satisfaction_step(group, amount)
+		out[group] = country.satisfaction_step(group, float(effect["amount"]))
 	return out
 
 ## TUR SONU (turda bir kez): etkin icraatların partilere siyasi etkisi ve
@@ -2316,16 +2299,12 @@ func _close_disaster_scene() -> void:
 	_push_state({"type": "disaster"})
 	on_block_state_changed(false)
 
-## Tur başı (host): TUR OLAYI zarı (bkz. _crisis_due). Kriz, _schedule_agenda'da açılır.
-func _roll_round_event(after_election: bool) -> void:
-	_crisis_due = false
-	var roll := _rng.randi_range(0, 2)
-	if roll == 1 and (after_election or disasters_left() <= 0):
-		roll = 0 if _rng.randf() < 0.5 else 2
-	if roll == 1 and last_election_round > 0:
+## Tur başı (host): AFET zarı, üçte bir. Seçimden hemen sonraki tur afetsizdir
+## (seçim gecesi haberleri arasında kaybolur).
+func _roll_disaster(after_election: bool) -> void:
+	var hit := _rng.randi_range(0, 2) == 1
+	if hit and not after_election and disasters_left() > 0 and last_election_round > 0:
 		start_disaster(Disaster.pick_kind(_rng))
-	elif roll == 2:
-		_crisis_due = true
 
 ## Bu seçim döneminde daha kaç afet çıkabilir (lobi ayarı: 1 / 2 / 3).
 func disasters_left() -> int:
@@ -3152,9 +3131,6 @@ func init_game() -> void:
 	previous_vote_shares = {}
 	populism = {}
 	turmoil = {}
-	agenda = {}
-	crisis = {}
-	_agenda_pairs = []
 	miting_fatigue = {}
 	election_groups = {}
 	axis_history = {}
@@ -3928,65 +3904,6 @@ func _party_vote_shares(votes: Dictionary) -> Dictionary:
 static func law_pass_score(proposer_in_gov: bool) -> int:
 	return GameRules.LAW_PASS_SCORE_GOV if proposer_in_gov else GameRules.LAW_PASS_SCORE
 
-# --- Gündem ------------------------------------------------------------------------
-
-## Eski ayrı KRİZ kaldırıldı (0.0.182: gündemle birleşti); hep "".
-func crisis_type() -> String:
-	return ""
-
-## Süren siyasi krizin seçmen grubu ya da "".
-func crisis_group() -> String:
-	return String(CardPresets.agenda_data(agenda_type()).get("group", ""))
-
-## Süren siyasi kriz ("kriz_<grup>") ya da "".
-func agenda_type() -> String:
-	if agenda.is_empty() or round_number >= int(agenda.get("until", 0)):
-		return ""
-	return String(agenda.get("type", ""))
-
-func agenda_rounds_left() -> int:
-	return maxi(0, int(agenda.get("until", 0)) - round_number) if agenda_type() != "" else 0
-
-## Gündemin ödüllendirdiği grup (tek elemanlı; gündem yoksa boş).
-func agenda_groups() -> Array:
-	var group := crisis_group()
-	return [] if group == "" else [group]
-
-## Yeni turun gündemi takvimden: ilk seçimden sonraki turdan itibaren
-## AGENDA_ROUNDS tur gündem (her tur farklı çift), AGENDA_GAP tur ara.
-func _schedule_agenda() -> void:
-	var k := round_number - (GameRules.FIRST_ELECTION_ROUND + 1)
-	if k < 0 or last_seats.is_empty() or not _crisis_due:
-		agenda = {}
-		return
-	var pos := k % (GameRules.AGENDA_ROUNDS + GameRules.AGENDA_GAP)
-	if pos >= GameRules.AGENDA_ROUNDS:
-		var was_active := not agenda.is_empty()
-		agenda = {}
-		if was_active and pos == GameRules.AGENDA_ROUNDS:
-			_push_state({"type": "agenda", "message": L.t("Kriz yatıştı: %d dönem sakin, sonra yeni krizler.") % GameRules.AGENDA_GAP})
-		return
-	# Çiftler karıştırılmış bir sıradan tüketilir: arka arkaya gelen iki gündem
-	# hep farklı çiftten olur.
-	if _agenda_pairs.is_empty():
-		_agenda_pairs = VoterGroups.PAIR_IDS.duplicate()
-		for i in range(_agenda_pairs.size() - 1, 0, -1):
-			var j := _rng.randi_range(0, i)
-			var tmp = _agenda_pairs[i]
-			_agenda_pairs[i] = _agenda_pairs[j]
-			_agenda_pairs[j] = tmp
-		if _agenda_pairs.size() > 1 and String(_agenda_pairs[0]) == _last_agenda_pair:
-			_agenda_pairs.push_back(_agenda_pairs.pop_front())
-	var pair: String = String(_agenda_pairs.pop_front())
-	_last_agenda_pair = pair
-	var groups: Array = VoterGroups.PAIRS[pair]
-	var type := "kriz_%s" % groups[_rng.randi() % 2]
-	agenda = {"type": type, "until": round_number + 1, "index": pos + 1}
-	var data := CardPresets.agenda_data(type)
-	crisis = {}
-	var message := L.t("SİYASİ KRİZ: %s — %s.") % [data["title"], CardPresets.agenda_effect_text(type)]
-	_push_state({"type": "agenda", "message": message})
-
 ## GovernmentManager, reddedilen gensorudan sonra (host) çağırır: getiren parti
 ## ulusal destek kaybeder. Durum GovernmentManager'ın yayınıyla birlikte gider.
 func apply_censure_rejected(peer_id: int) -> void:
@@ -4754,7 +4671,7 @@ func satisfaction_of(group: String) -> float:
 
 ## Tur sonunda beklenen memnuniyet değişimi.
 func satisfaction_trend(group: String) -> float:
-	return country.satisfaction_trend(group, crisis_group())
+	return country.satisfaction_trend(group)
 
 ## Partinin sadakati (0..100): ülke genelindeki seviye dağılımından.
 func loyalty_of(peer_id: int, province_id: String = "") -> float:
@@ -4821,7 +4738,7 @@ func _refresh_pull() -> void:
 ## TUR SONU: memnuniyet ilerler, protestolar çıkar, seçmen pasif olarak hareket eder.
 func _society_round() -> void:
 	_vb_ensure()
-	country.advance(crisis_group())
+	country.advance()
 	_roll_protests()
 	_passive_voters()
 	_national_cache_frame = -1
@@ -4838,7 +4755,7 @@ func _roll_protests() -> void:
 		var ids: Array = _province_ids.duplicate()
 		ids.sort_custom(func(a, b): return float(share[a]) > float(share[b]))
 		ranked[group] = ids
-	for protest in society.roll_protests(country, _crisis_rng, ranked, round_number):
+	for protest in society.roll_protests(country, _society_rng, ranked, round_number):
 		var group := String(protest["group"])
 		var province_id := String(protest["province"])
 		var text := L.t("%s: %s protestosu") % [_province_name(province_id), VoterGroups.title(group)]
@@ -5468,13 +5385,9 @@ func _finish_round() -> void:
 		if not nominations_reopened and finalists.is_empty():
 			GovernmentManager.start_formation(GameRules.RUNOFF_NIGHT_SECONDS + GameRules.ELECTION_NIGHT_HOLD
 				+ GameRules.ELECTION_NIGHT_PAPER * 2.0 + 3.0)
-		_schedule_agenda()
 		return
-	# TUR OLAYI: hiçbiri / afet / kriz (bkz. _roll_round_event).
 	if finished_round < GameRules.MAX_ROUNDS:
-		_roll_round_event(will_elect)
-	else:
-		_crisis_due = false
+		_roll_disaster(will_elect)
 
 	var scheduled := GameRules.is_election_round(finished_round)
 	var no_government := not last_seats.is_empty() \
@@ -5509,7 +5422,6 @@ func _finish_round() -> void:
 		max_rounds_override = finished_round + left_after * GameRules.ELECTION_INTERVAL
 		GameRules.set_max_rounds_override(max_rounds_override)
 		_hold_election(finished_round, true)
-		_schedule_agenda()
 		return
 
 	if scheduled:
@@ -5524,7 +5436,6 @@ func _finish_round() -> void:
 		_push_state({"type": "round"})
 		_disaster_advance()
 		_open_meetings()
-	_schedule_agenda()
 
 ## SEÇİM (0.0.284): sandıkta yalnız seçmen tabanı sayılır (bkz. ElectionModel):
 ## bağlı seçmen partisine, kararsızların sandığa gidenleri partilere eşit.
@@ -6071,8 +5982,6 @@ func _pack_state(include_results: bool) -> Dictionary:
 		"populism": populism,
 		"early_requests": early_requests,
 		"previous_vote_shares": previous_vote_shares,
-		"agenda": agenda,
-		"crisis": crisis,
 		"polls": polls,
 		"axis_history": axis_history,
 		"game_stats": game_stats,
@@ -6149,8 +6058,6 @@ func _apply_state(state: Dictionary) -> void:
 	populism = state.get("populism", {})
 	early_requests = state.get("early_requests", {})
 	previous_vote_shares = state.get("previous_vote_shares", {})
-	agenda = state.get("agenda", {})
-	crisis = state.get("crisis", {})
 	polls = state.get("polls", {})
 	axis_history = state.get("axis_history", {})
 	game_stats = state.get("game_stats", {})

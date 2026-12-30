@@ -44,8 +44,6 @@ func new_game() -> void:
 	gm.main_gov_peer_id = 1
 	gm._set_phase(gm.Phase.GOVERNING)
 	cm.funds = {1: 500.0, 2: 500.0, 3: 500.0}
-	cm.agenda = {}
-	cm.crisis = {}
 
 ## Olağan 5 turluk takvime dön.
 func allow_elections() -> void:
@@ -105,7 +103,7 @@ func _initialize() -> void:
 		and near(cm.state_treasury(), Economy.START_TREASURY))
 	check("vergi yasası bir yasa (meclis akışı)", cp.is_law_card(cp.tax_law_type(Economy.TAX_HIGH)))
 	give_turn(1)
-	check("hükümet partisi gündem olmadan vergi yasası sunabilir", cm.agenda_type() == "" and cm.can_propose_tax_law(1, Economy.TAX_HIGH))
+	check("hükümet partisi vergi yasası sunabilir", cm.can_propose_tax_law(1, Economy.TAX_HIGH))
 	check("aynı kademeye yasa sunulamaz", not cm.can_propose_tax_law(1, Economy.TAX_NORMAL))
 	check("yasa hakkı boşken yasa butonu açık", cm.can_propose_law(1))
 	give_turn(3)

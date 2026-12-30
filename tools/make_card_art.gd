@@ -18,12 +18,6 @@ const CARDS := {
 	"karalama": Color("A12B3A"),
 	"populizm": Color("C0409A"),
 	"bagis_kampanyasi": Color("2A8FE0"),
-	"gundem_isci": Color("B8862B"),
-	"gundem_isveren": Color("D9A93A"),
-	"gundem_dindar": Color("7A4FC4"),
-	"gundem_ilerici": Color("9A6FDF"),
-	"gundem_ozerkci": Color("1F8F8A"),
-	"gundem_milliyetci": Color("35B3AD"),
 }
 
 func _initialize() -> void:

@@ -78,8 +78,6 @@ func new_game() -> void:
 	gm.main_gov_peer_id = 1
 	gm._set_phase(gm.Phase.GOVERNING)
 	cm.funds = {1: 500.0, 2: 500.0, 3: 500.0}
-	cm.agenda = {}
-	cm.crisis = {}
 	mood(50.0)
 	cm.start_approval()
 	cm.invest_requests = {}
@@ -276,10 +274,10 @@ func _initialize() -> void:
 	var plain: float = cm.satisfaction_trend("ilerici")
 	check("etki doğal eğilime eklenir", near(trend - plain, 2.0 * CB.SATISFACTION_STEP), "%.2f / %.2f" % [trend, plain])
 	t0 = cm.state_treasury()
-	cm.country.advance("")
+	cm.country.advance()
 	check("ulusal etkiler bir kez ve tam işler", near(cm.satisfaction_of("isci"), isci + trend) and near(cm.country.indicator("inflation"), inflation + CB.INFLATION_STEP)
 		and near(cm.country.indicator("unemployment"), jobless - 2.0 * CB.UNEMPLOYMENT_STEP))
-	cm.country.advance("")
+	cm.country.advance()
 	check("her tur yeniden işler, bedel bir daha alınmaz", near(cm.country.indicator("inflation"), inflation + 2.0 * CB.INFLATION_STEP) and near(cm.state_treasury(), t0))
 	# Siyasi etki: kazanç ve kayıp ortaklara aynı payla yazılır.
 	var up := {1: voters_of(1, "isci"), 2: voters_of(2, "isci"), 3: voters_of(3, "isci")}

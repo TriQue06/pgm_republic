@@ -39,8 +39,6 @@ func new_game(seed_value: int) -> void:
 	gm.main_gov_peer_id = A
 	gm._set_phase(gm.Phase.GOVERNING)
 	cm.funds = {A: 200.0, B: 200.0, C: 200.0}
-	cm.agenda = {}
-	cm.crisis = {}
 	for pid in [A, B, C]:
 		cm.organizations[P] = cm.organizations.get(P, {})
 		cm.organizations[P][pid] = 2

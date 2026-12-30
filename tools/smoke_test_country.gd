@@ -98,7 +98,7 @@ func test_effects() -> void:
 	cm.apply_country_effect({"param": "treasury", "amount": -10.0, "rounds": 1})
 	check("süreli etki hemen işlemez", near(c.indicator("unemployment"), 5.0) and near(c.treasury(), 200.0))
 	for i in 3:
-		c.advance("")
+		c.advance()
 	check("süreli etki süresi kadar işler", near(c.indicator("unemployment"), 3.0) and near(c.treasury(), 190.0) and c.effects.is_empty())
 	c.apply({"param": "inflation", "amount": 1000.0})
 	c.apply({"param": "treasury", "amount": -1000.0})
@@ -109,7 +109,7 @@ func test_effects() -> void:
 		and str(c.pack()) == before)
 	c.reset()
 	for i in 6:
-		c.advance("")
+		c.advance()
 	check("göstergeler kendiliğinden değişmez", near(c.indicator("inflation"), 5.0) and near(c.indicator("unemployment"), 5.0))
 
 func test_records() -> void:

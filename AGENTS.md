@@ -52,17 +52,19 @@
 ## Seçmen ve ideoloji (0.0.406)
 
 - Katsayılar yalnız `scripts/voter_balance.gd` içinde; formüller `voter_model.gd` ve `ideology.gd` (saf fonksiyonlar), konum ve protesto durumu `society.gd` (`CardManager.society`), memnuniyet `CountryState`. Arayüz, bot ve host aynı fonksiyonları kullanır.
-- Yeni yasa, gündem ya da ekonomi etkisi: yönünü `PoliticalMoves` içinde tanımlayın, `CardManager.apply_ideology_move` (konum) ve `add_social_effect` (memnuniyet) ile uygulayın; ön izlemesini `MoveRules`'a ekleyin.
+- Yeni yasa ya da ekonomi etkisi: yönünü `PoliticalMoves` içinde tanımlayın, `CardManager.apply_ideology_move` (konum) ve `add_social_effect` (memnuniyet) ile uygulayın; ön izlemesini `MoveRules`'a ekleyin.
+- Seçmen grubu krizleri ("gündem") 0.0.412'de kaldırıldı; geri eklemeyin. Yerini memnuniyeti düşük grupların protestoları alacak (`society.roll_protests`). Tur başındaki tek rastgele olay afettir (`_roll_disaster`).
 - Oran, sadakat, tutarlılık ve katılım hesaplanır, ayrıca saklanmaz.
 - İdeoloji ve memnuniyet herkese açık; `voter_base` yalnız host'ta, istemciye kendi partisininki özel yükle gider. Arayüz rakibin seçmenini `visible_group_votes` / `visible_loyalty` / `known_strength` ile (son anketten) okur.
 
 ## Arayüz (0.0.407)
 
 - Tek koyu tema: renk, boşluk ve yazı boyu yalnız `ui/core/ui_theme.gd`'de; Godot Theme'i ve stil kutuları `ui_skin.gd`, hazır bileşenler (düğme, satır, ölçer, bölüm, rozet) `ui_kit.gd`. Ekrana elle renk ya da stil yazmayın. Parti rengi yalnız siyasi veride (harita, koltuk, oy, logo) kullanılır.
-- Oyun ekranı `ui/game/`: `GameScreen` yalnız parçaları dizer (`TopBar`, `SideNav`, `MapStage`, `ContextPanel`, `ActionBar`). Parçalar birbirini çağırmaz, `GameContext` üzerinden konuşur. Tam ekran anlar `FlowDirector`, manşetler `NewsDirector`.
-- Yeni sağ panel sayfası: `ui/game/views/` içinde `GameView`'dan türetin, `ContextPanel._create`'e ekleyin. Hangi rolün hangi gezinme simgesini ve hamleyi göreceği yalnız `role_profile.gd`'de; iktidar / muhalefet ayrımı burada yapılır.
+- Oyun ekranı `ui/game/` (yerleşim 0.0.412): `GameScreen` yalnız parçaları dizer. Üstte `TopBar`; solda `PlayersPanel` (partiler, sıra), `MapStage`, altında `ActionBar` (el, kart pazarı, Meclis; oylamada oy düğmeleri); sağda tam boy `StatusColumn`: sabit üç bölüm (Ülkenin durumu, Meclis, Hükümet), ayrıntı (`ContextPanel`) ve en altta `PlayerCard` (oyuncu durumu, TURU BİTİR). Parçalar birbirini çağırmaz, `GameContext` üzerinden konuşur. Tam ekran anlar `FlowDirector`, manşetler `NewsDirector`.
+- Karta ve pakete tek dokunuş onu kullanır (`GameContext.use_card`); il isteyen kart haritadan il bekler, kullanılamayan kart `CardView`'da nedenini yazar. Teşkilat, miting ve yatırım yalnız ilin sayfasındadır (`ProvinceView`).
+- Yeni ayrıntı sayfası: `ui/game/views/` içinde `GameView`'dan türetin, `ContextPanel._create`'e ekleyin. Hangi rolün hangi bölümü, sekmeyi ve alt bar düğmesini göreceği yalnız `role_profile.gd`'de; iktidar / muhalefet ayrımı burada yapılır.
 - Oyun kuralı arayüze yazılmaz: engel nedeni ve sonuç `CardManager`, `GovernmentManager`, `MoveRules`'tan okunur.
-- Konum anchor ve container ile verilir; 1280x720, 16:10, 21:9 ve 4:3 desteklenir (`smoke_test_ui` ölçer). Testlerin bulması için yeni düğmeye `action_id`, `move`, `nav` gibi meta verin.
+- Konum anchor ve container ile verilir; 1280x720, 16:10, 21:9 ve 4:3 desteklenir (`smoke_test_ui` ölçer). Testlerin bulması için yeni düğmeye `action_id`, `move`, `nav`, `section` gibi meta verin.
 - Görüntü almak: `PREVIEW_SIZE=1280x720 VIEWS=none,province godot --path . --script res://tools/ui_shots.gd`. Eski arayüz `ui-legacy-0.0.406` etiketinde.
 - Çeviri: yeni metinden sonra `python tools/l10n/check_missing.py`, eksikleri `localization/en_source.json`'a ekleyin, sonra `build_po.py`.
 

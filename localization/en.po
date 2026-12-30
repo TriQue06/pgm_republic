@@ -222,12 +222,6 @@ msgstr "If you skip for now, you can still send aid as often as you like this ro
 msgid "%s KABUL EDİLDİ — vergiler %s → %s. Dönem geliri %s → %s. %s +%d puan."
 msgstr "%s PASSED — taxes %s → %s. Term revenue %s → %s. %s +%d points."
 
-msgid "Kriz yatıştı: %d dönem sakin, sonra yeni krizler."
-msgstr "Crisis has calmed: %d quiet term(s), then new crises."
-
-msgid "SİYASİ KRİZ: %s — %s."
-msgstr "POLITICAL CRISIS: %s — %s."
-
 msgid "%s ile toplantı ve yasa çok daha etkili, karşıt gruptan kayıp yarıya iner"
 msgstr "meetings and laws for %s are far more effective, losses from the opposing group are halved"
 
@@ -261,26 +255,8 @@ msgstr "government parties, by their share of ministries"
 msgid "Etki seçime yaklaştıkça artar: döngünün 1. turunda ×1, son turunda en yüksek. Sırada erken değiştirmek o turdaki daha çok sırayı etkiler."
 msgstr "The effect grows as the election nears: ×1 in the first round of the cycle, highest in the last. Changing it early affects more turns in that round."
 
-msgid "KRİZ · %s"
-msgstr "CRISIS · %s"
-
 msgid "%s ile toplantı ve yasa çok daha etkili"
 msgstr "meetings and laws for %s are far more effective"
-
-msgid "KRİZ: %s\n%s"
-msgstr "CRISIS: %s\n%s"
-
-msgid "Siyasi kriz yok: her grup için yasa sunulabilir."
-msgstr "No political crisis: laws can be proposed for any group."
-
-msgid "Kriz: %s — %s."
-msgstr "Crisis: %s — %s."
-
-msgid " Krizin grubu: etki daha güçlü, karşıt gruptan kayıp yarıya iner."
-msgstr " Crisis group: stronger effect, losses from the opposing group are halved."
-
-msgid "Siyasi kriz: %s. Bu grupla toplanmak çok daha etkili, karşıt gruptan kayıp yarıya iner."
-msgstr "Political crisis: %s. Meeting this group is far more effective, losses from the opposing group are halved."
 
 msgid "2/3 sağlandı · kabul"
 msgstr "2/3 reached · passes"
@@ -648,12 +624,6 @@ msgstr "BALLOT MAP"
 msgid "\nBedel: %s"
 msgstr "\nCost: %s"
 
-msgid "\nGündemde değil: bu dönem bu grup için yasa sunulamaz."
-msgstr "\nNot on the agenda: no law can be proposed for this group this term."
-
-msgid "\nKRİZ bu grubu istiyor: ulusal destek de kazandırır."
-msgstr "\nThe CRISIS calls for this group: it also brings national support."
-
 msgid "\nORTAK önerildin: EVET kabul, HAYIR ret (çekimser yok)"
 msgstr "\nYou were proposed as a PARTNER: YES accepts, NO rejects (no abstaining)"
 
@@ -762,26 +732,11 @@ msgstr " The government lost its absolute majority!"
 msgid " Hükümet salt çoğunluğu kaybetti."
 msgstr " The government lost its absolute majority."
 
-msgid " KRİZ: %s için yasa ulusal destek getirir."
-msgstr " CRISIS: a law for %s brings national support."
-
-msgid " KRİZ: %s — %s için yasa sunan, EVET diyen ya da toplantı yapan partiler ulusal destek kazanır."
-msgstr " CRISIS: %s — parties that propose a law for %s, vote YES on it or meet with them gain national support."
-
 msgid " Kendi kasasından ödediği %s ise doğrulandı."
 msgstr " Its %s of self-funded spending was verified."
 
 msgid " Kongre isteyen %s kaybetti."
 msgstr " %s, who demanded the congress, lost."
-
-msgid " Kriz bu grubu istiyor: ulusal destek de kazandırır."
-msgstr " The crisis calls for this group: it also brings national support."
-
-msgid " Krize yanıt verdi (ulusal destek)."
-msgstr " Responded to the crisis (national support)."
-
-msgid " Krize yanıt verdi (ulusal destek): %s."
-msgstr " Responded to the crisis (national support): %s."
 
 msgid " Miting yaptığı illerde teşkilatla başlıyor: %s."
 msgstr " It starts with organizations in the provinces where it held rallies: %s."
@@ -803,9 +758,6 @@ msgstr " and first in %d provinces"
 
 msgid " ve birçok ilde birinci"
 msgstr " and first in many provinces"
-
-msgid " · KRİZ"
-msgstr " · CRISIS"
 
 msgid " · grup desteğine etkisi yok"
 msgstr " · no effect on group support"
@@ -1287,14 +1239,8 @@ msgstr "Settings"
 msgid "Aynı tohum her zaman aynı ülkeyi üretir. Boş bırakırsan her oyunda rastgele."
 msgstr "The same seed always generates the same country. Leave it empty for a random one each game."
 
-msgid "Ayrımcı saldırılar eşit yurttaşlık talebini büyüttü."
-msgstr "Discriminatory attacks have strengthened the demand for equal citizenship."
-
 msgid "Ayrımcılık Karşıtı Eşit Yurttaşlık Yasası"
 msgstr "Anti-Discrimination and Equal Citizenship Act"
-
-msgid "Ayrımcılık Tartışması"
-msgstr "Discrimination Debate"
 
 msgid "Ayrımcılık ve eşit olmayan yurttaşlık"
 msgstr "Discrimination and unequal citizenship"
@@ -1464,9 +1410,6 @@ msgstr "Edit this bot's name, logo and color"
 msgid "Bu dönem zaten bir yasa sundun (dönemde 1 yasa)."
 msgstr "You already proposed a law this term (1 law per term)."
 
-msgid "Bu grup gündemde değil: bu dönem %s."
-msgstr "This group isn't on the agenda: this term %s."
-
 msgid "Bu ilde %s %%%d, %s %%%d (iki taraf toplam %%100)."
 msgstr "In this province %s %d%%, %s %d%% (both sides total 100%%)."
 
@@ -1517,12 +1460,6 @@ msgstr "Scholarships, Dormitories and Youth Employment Act"
 
 msgid "BÜYÜK BAĞIŞ\nKAMPANYASI"
 msgstr "MAJOR\nFUNDRAISING"
-
-msgid "Bölgeler yerinden yönetim talebiyle sokakta."
-msgstr "Regions are on the streets demanding self-government."
-
-msgid "Bölgesel Ayaklanma"
-msgstr "Regional Uprising"
 
 msgid "Bütçe Yasası: %s Vergi"
 msgstr "Budget Law: %s Tax"
@@ -1608,9 +1545,6 @@ msgstr "Investment paid by the state"
 msgid "Dil"
 msgstr "Language"
 
-msgid "Din eğitimi ve inanç özgürlüğü ülkenin gündeminde."
-msgstr "Religious education and freedom of belief are on the national agenda."
-
 msgid "Dindar Topluluklar"
 msgstr "Religious Communities"
 
@@ -1650,9 +1584,6 @@ msgstr "YES"
 msgid "EVET: kabul edilirse yasanın etkisi 2 katına çıkar"
 msgstr "YES: if passed, the law's effect doubles"
 
-msgid "EVET: muhalefete gündem kaptırırsın — her ilde eksi, yasaya yakın illerde nötr/artı"
-msgstr "YES: you hand the opposition a win — minus everywhere, neutral/plus in provinces close to the law"
-
 msgid "EVET: vergi %s olur (gelir %s / dönem)"
 msgstr "YES: tax becomes %s (revenue %s / term)"
 
@@ -1689,9 +1620,6 @@ msgstr "Display Mode"
 msgid "Emekli Aylığı ve Sağlık Güvencesi Yasası"
 msgstr "Pensions and Health Coverage Act"
 
-msgid "Emekli Maaşları"
-msgstr "Pensions"
-
 msgid "Emekli Subay"
 msgstr "Retired Officer"
 
@@ -1700,9 +1628,6 @@ msgstr "Pensions, health and the cost of living"
 
 msgid "Emekliler"
 msgstr "Retirees"
-
-msgid "Emekliler aylıkların geçinmeye yetmediğini söylüyor."
-msgstr "Retirees say their pensions don't cover the cost of living."
 
 msgid "Emin misin? Ayrılmak için tekrar bas"
 msgstr "Are you sure? Press again to leave"
@@ -1737,9 +1662,6 @@ msgstr "Early election: parliamentary vote (%s). If passed, voters go to the pol
 msgid "Eski partin %s'nin %d teşkilatından %d tanesi yeni partine geçer; beklersen bu sayı azalır."
 msgstr "Of your former party %s's %d organizations, %d move to your new party; the longer you wait, the fewer."
 
-msgid "Esnaf ve sanayici vergi ve kırtasiyeden bunaldı."
-msgstr "Shopkeepers and industrialists are fed up with taxes and paperwork."
-
 msgid "Esnaf, sanayici ve şirket sahipleri."
 msgstr "Shopkeepers, industrialists and business owners."
 
@@ -1749,23 +1671,14 @@ msgstr "The effect varies by province: YES pays off in provinces close to the la
 msgid "Eğitim, barınma ve genç istihdamı"
 msgstr "Education, housing and youth employment"
 
-msgid "Eşit yurttaşlık ve ayrımcılık yasağı tartışılıyor."
-msgstr "Equal citizenship and a ban on discrimination are being debated."
-
 msgid "FPS Sınırı: %s"
 msgstr "FPS Limit: %s"
 
 msgid "FPS Sınırı: 144"
 msgstr "FPS Limit: 144"
 
-msgid "Fabrika Kapanmaları"
-msgstr "Factory Closures"
-
 msgid "Fabrika kapılarında büyüdün, grevleri sen örgütledin."
 msgstr "You grew up at factory gates and organized the strikes."
-
-msgid "Fabrikalar kapanıyor, işçiler meydanlarda."
-msgstr "Factories are closing; workers are in the squares."
 
 msgid "Finansman Soruşturması Aç…"
 msgstr "Open a Funding Investigation…"
@@ -1793,9 +1706,6 @@ msgstr "NO CONFIDENCE vote — %d/%d votes, %s left%s"
 
 msgid "GENSORUYU VEREN"
 msgstr "MOTION BY"
-
-msgid "GRUP TOPLANTISI · bir seçmen grubunun sorunlarını gündeme getir"
-msgstr "GROUP MEETING · bring a voter group's concerns to the fore"
 
 msgid "Genel başkan %s"
 msgstr "Party leader %s"
@@ -1830,14 +1740,8 @@ msgstr "No confidence: a parliamentary vote to bring down the government (%s). I
 msgid "Gensoruyu sadece muhalefet, hükümet görevdeyken verebilir."
 msgstr "Only the opposition can table a motion of no confidence, while a government is in office."
 
-msgid "Genç İşsizliği"
-msgstr "Youth Unemployment"
-
 msgid "Gençler ve Öğrenciler"
 msgstr "Youth and Students"
-
-msgid "Gençlik Protestoları"
-msgstr "Youth Protests"
 
 msgid "Geri"
 msgstr "Back"
@@ -1857,15 +1761,6 @@ msgstr "Group meeting: discuss a voter group's concerns. Short-lived support in 
 msgid "GÖREVLİ (sabit)"
 msgstr "MANDATE (fixed)"
 
-msgid "GÜNDEM (%d/%d): %s — bu dönem %s."
-msgstr "AGENDA (%d/%d): %s — this term %s."
-
-msgid "GÜNDEM · %s"
-msgstr "AGENDA · %s"
-
-msgid "GÜNDEM: %s\n%s"
-msgstr "AGENDA: %s\n%s"
-
 msgid "Görevde bir hükümet yok."
 msgstr "There's no government in office."
 
@@ -1875,29 +1770,8 @@ msgstr "Your posts pass to the main governing party. Your points aren't affected
 msgid "Görevli parti (sabit)"
 msgstr "Mandate party (fixed)"
 
-msgid "Gündem arası: %d dönem yasa yok, sonra yeni gündemler."
-msgstr "Agenda break: no laws for %d terms, then new agendas."
-
-msgid "Gündem yok: bu dönem grup yasası sunulamaz (vergi yasası gündemden bağımsızdır)."
-msgstr "No agenda: no group law can be proposed this term (the tax law doesn't depend on the agenda)."
-
-msgid "Gündem yok: yasa sadece gündemdeki seçmen grupları için sunulabilir."
-msgstr "No agenda: laws can only be proposed for the voter groups on the agenda."
-
-msgid "Gündem: %s — %s."
-msgstr "Agenda: %s — %s."
-
-msgid "Güvenlik Krizi"
-msgstr "Security Crisis"
-
 msgid "Güvenlik kaygıları ve bölünme korkusu"
 msgstr "Security concerns and fear of division"
-
-msgid "Güvenlik kaygısı güçlü bir merkez talebini büyüttü."
-msgstr "Security fears have grown the demand for a strong center."
-
-msgid "Güvenlik ve Birlik"
-msgstr "Security and Unity"
 
 msgid "Güç"
 msgstr "Strength"
@@ -1949,12 +1823,6 @@ msgstr "Drop on a province on the map"
 
 msgid "Haritada göster"
 msgstr "Show on map"
-
-msgid "Hastaneler doldu, emekliler ilaç bulamıyor."
-msgstr "Hospitals are full; retirees can't find medicine."
-
-msgid "Hayat Pahalılığı"
-msgstr "Cost of Living"
 
 msgid "Hazine"
 msgstr "Treasury"
@@ -2190,9 +2058,6 @@ msgstr "Copied!"
 msgid "Kürsüden siyasete indin; fikirlerin tartışma başlatır."
 msgstr "You came to politics from the lectern; your ideas spark debate."
 
-msgid "Küçük işletmeler peş peşe kepenk kapatıyor."
-msgstr "Small businesses are shutting down one after another."
-
 msgid "LGBT ve Ateist İlericiler"
 msgstr "LGBT and Atheist Progressives"
 
@@ -2223,9 +2088,6 @@ msgstr "PARLIAMENT — faded parties are outside the government"
 msgid "MECLİSE SUN · %s"
 msgstr "SUBMIT TO PARLIAMENT · %s"
 
-msgid "Maaşlar eriyor, çalışanlar ücret artışı bekliyor."
-msgstr "Wages are melting away; workers expect a raise."
-
 msgid "Maliye Bakanlığı"
 msgstr "Ministry of Finance"
 
@@ -2249,9 +2111,6 @@ msgstr "Parliament is busy right now (a vote or government formation is under wa
 
 msgid "Meclise erken seçim önerisi sunarsın; kabul edilirse dönem sonunda sandığa gidilir.\nSeçmek için dokun, tekrar dokun: kullan."
 msgstr "You propose early elections to parliament; if passed, voters go to the polls at the end of the term.\nTap to select, tap again to use."
-
-msgid "Meclisin 2/3'ü (%d vekil) EVET derse yürürlüğe girer, yoksa reddedilir. Gündem şartı yok, dönemdeki yasa hakkını kullanır."
-msgstr "Takes effect if 2/3 of parliament (%d MPs) vote YES, otherwise rejected. No agenda needed; it uses the term's law right."
 
 msgid "Mecliste başka bir oylama sürüyor."
 msgstr "Another vote is already under way in parliament."
@@ -2279,9 +2138,6 @@ msgstr "Menu"
 
 msgid "Merkezde toplanan yetkiler ve zayıf yerel temsil"
 msgstr "Power concentrated in the center and weak local representation"
-
-msgid "Mezunlar iş bulamıyor, yurtlar dolu."
-msgstr "Graduates can't find jobs; dormitories are full."
 
 msgid "Meşru kamu harcaması: etkisi yok."
 msgstr "Legitimate public spending: no effect."
@@ -2321,9 +2177,6 @@ msgstr "RALLY"
 
 msgid "Nasıl kazanılır?"
 msgstr "How do you win?"
-
-msgid "Nefret Saldırıları"
-msgstr "Hate Attacks"
 
 msgid "ODA KODU"
 msgstr "ROOM CODE"
@@ -2387,9 +2240,6 @@ msgstr "You're the room owner: if you leave, the room closes for everyone."
 
 msgid "Olası bulgular"
 msgstr "Possible findings"
-
-msgid "Olaylar güçlü bir devlet talebini artırdı."
-msgstr "Unrest has increased the demand for a strong state."
 
 msgid "Ortaklar (tıkla: ekle/çıkar):"
 msgstr "Partners (click: add/remove):"
@@ -2666,9 +2516,6 @@ msgstr "Counting"
 
 msgid "Sağlık Bakanlığı"
 msgstr "Ministry of Health"
-
-msgid "Sağlık Sistemi Krizi"
-msgstr "Health System Crisis"
 
 msgid "Sen"
 msgstr "You"
@@ -2964,12 +2811,6 @@ msgstr "Tax %s. While in government, this carries over to these groups at the el
 msgid "Vergi değişikliği meclis oylaması ister: dokun, Vergi Politikası açılsın."
 msgstr "Changing taxes needs a parliamentary vote: tap to open Tax Policy."
 
-msgid "Vergi kademesini değiştiren yasa: gündem şartı yok, sadece hükümet partileri sunar."
-msgstr "A law that changes the tax level: no agenda needed, only governing parties can propose it."
-
-msgid "Vergi ve Bürokrasi Yükü"
-msgstr "Tax and Red Tape"
-
 msgid "Vergi ve yatırım"
 msgstr "Taxes and investment"
 
@@ -3056,9 +2897,6 @@ msgstr "Local strength"
 
 msgid "Yerel yetkiler ve bölgesel temsil"
 msgstr "Local powers and regional representation"
-
-msgid "Yerelden Yönetim Talebi"
-msgstr "Demand for Local Rule"
 
 msgid "Yerine bot oynasın"
 msgstr "Let a bot play for them"
@@ -3504,9 +3342,6 @@ msgstr "First select the card you want to cash in."
 msgid "Özerkçiler"
 msgstr "Autonomists"
 
-msgid "Öğrenciler barınma ve iş talebiyle sokakta."
-msgstr "Students are on the streets demanding housing and jobs."
-
 msgid "Öğrenciler ve iş hayatına yeni atılanlar."
 msgstr "Students and young people starting their careers."
 
@@ -3558,12 +3393,6 @@ msgstr "FIRST RESULTS"
 msgid "İNDİRİM ETKİSİ"
 msgstr "TAX CUT EFFECT"
 
-msgid "İbadet yerlerine yönelik kısıtlamalar tepki çekiyor."
-msgstr "Restrictions on places of worship are drawing backlash."
-
-msgid "İflas Dalgası"
-msgstr "Wave of Bankruptcies"
-
 msgid "İkinci tur oylaması…"
 msgstr "Runoff vote…"
 
@@ -3603,14 +3432,8 @@ msgstr "No parliament until the first election: no laws."
 msgid "İnancını gündelik hayatının merkezine koyan topluluklar."
 msgstr "Communities that put faith at the center of daily life."
 
-msgid "İnanç Gerginliği"
-msgstr "Religious Tension"
-
 msgid "İnanç pratiklerine yönelik kısıtlamalar"
 msgstr "Restrictions on religious practice"
-
-msgid "İnanç ve Eğitim Tartışması"
-msgstr "Faith and Education Debate"
 
 msgid "İnanç Özgürlüğü ve Din Eğitimi Yasası"
 msgstr "Freedom of Belief and Religious Education Act"
@@ -3651,9 +3474,6 @@ msgstr "CLEAN — Funding investigation: %s verified to have paid %s of spending
 msgid "Şeffaflık: hedef parti itibar kazanır."
 msgstr "Transparency: the target party gains credibility."
 
-msgid "Şehirler kendi kararlarını kendileri vermek istiyor."
-msgstr "Cities want to make their own decisions."
-
 msgid "Şehrini yıllarca yönettin, yerel ağları iyi bilirsin."
 msgstr "You ran your city for years and know the local networks well."
 
@@ -3686,9 +3506,6 @@ msgstr "★ Room owner"
 
 msgid "⚙ LOBİ AYARLARI"
 msgstr "⚙ LOBBY SETTINGS"
-
-msgid "⚠ KRİZ · %s"
-msgstr "⚠ CRISIS · %s"
 
 msgid "✓ ŞEFFAF · DOĞRULANDI"
 msgstr "✓ CLEAN · VERIFIED"
@@ -3846,15 +3663,6 @@ msgstr "Event Animations"
 msgid "destek"
 msgstr "support"
 
-msgid " Gündeme yanıt verdi (ulusal destek): %s."
-msgstr " Responded to the agenda (national support): %s."
-
-msgid "GÜNDEM: %s — %s."
-msgstr "AGENDA: %s — %s."
-
-msgid " Gündeme yanıt verdi (ulusal destek)."
-msgstr " Responded to the agenda (national support)."
-
 msgid "%s için yasa daha güçlü; yasa, EVET oyu ve toplantı ulusal destek getirir"
 msgstr "laws for %s are stronger; a law, a YES vote or a meeting brings national support"
 
@@ -3864,15 +3672,6 @@ msgstr "INQUIRY"
 msgid "Bir partinin harcamalarına finansman soruşturması aç: devlet parasıyla miting usulsüzlüktür, kendi kasasından ödeyen itibar kazanır."
 msgstr "Open a funding inquiry into a party's spending: rallies paid with state money are misconduct, paying from the party's own funds earns credibility."
 
-msgid "Gündem yok: her grup için yasa sunulabilir."
-msgstr "No agenda: a law can be proposed for any group."
-
-msgid "\nGÜNDEMDE: yasa daha güçlü ve ulusal destek getirir."
-msgstr "\nON THE AGENDA: the law is stronger and brings national support."
-
-msgid " Gündemde: etki daha güçlü, ulusal destek de kazandırır."
-msgstr " On the agenda: stronger effect, also brings national support."
-
 msgid "SORUŞTURMA: HEDEF PARTİ"
 msgstr "INQUIRY: TARGET PARTY"
 
@@ -3881,12 +3680,6 @@ msgstr "Choose the party whose spending will be examined (your own party too: in
 
 msgid "İncelenebilecek işlem sayısı: %d"
 msgstr "Transactions that can be examined: %d"
-
-msgid "\nGÜNDEMDE: toplantı ulusal destek de kazandırır."
-msgstr "\nON THE AGENDA: a meeting also brings national support."
-
-msgid " · GÜNDEM"
-msgstr " · AGENDA"
 
 msgid "Partin bu seçim döneminde zaten erken seçim önergesi verdi."
 msgstr "Your party already filed an early election motion this term."
@@ -4575,17 +4368,11 @@ msgstr "FILE CENSURE · %s"
 msgid "Bir seçmen grubunun sorunlarını konuşarak o grubun desteğini kalıcı artırırsın. Karşıt grup biraz soğur."
 msgstr "Discussing a voter group's problems lastingly raises its support. The opposing group cools a little."
 
-msgid "Gündemdeki kriz: %s. Bu grupla toplanmak ek ulusal destek getirir."
-msgstr "Crisis on the agenda: %s. Meeting this group brings extra national support."
-
 msgid "  ★ çekirdek"
 msgstr "  ★ core"
 
 msgid "  ⚠ karşıt"
 msgstr "  ⚠ opposed"
-
-msgid "  · kriz"
-msgstr "  · crisis"
 
 msgid "%s ile toplan: %s"
 msgstr "Meet with %s: %s"
@@ -4905,9 +4692,6 @@ msgstr "NEGATIVE · APPLIED AT ONCE"
 msgid "Silinen: %s"
 msgstr "Wiped out: %s"
 
-msgid "%s için yasa çok daha etkili"
-msgstr "laws for %s are far more effective"
-
 msgid "Mitinglerin daha etkili, gençler ve ilericiler sana ısınır; yasaların daha zayıf."
 msgstr "Your rallies hit harder and youth and progressives warm to you; your laws are weaker."
 
@@ -5052,9 +4836,6 @@ msgstr "penalty %s"
 msgid "Ülke"
 msgstr "Country"
 
-msgid "%s kriz yasasına HAYIR dedi"
-msgstr "%s voted NO on the crisis law"
-
 msgid "Afet yardımı"
 msgstr "Disaster aid"
 
@@ -5063,12 +4844,6 @@ msgstr "Not enough disaster aid"
 
 msgid "Hükümet onayı %%%s ile başladı."
 msgstr "Government approval starts at %s%%."
-
-msgid "Kriz yasası geçti"
-msgstr "Crisis law passed"
-
-msgid "Kriz yasası hükümet oylarıyla düştü"
-msgstr "Crisis law failed on government votes"
 
 msgid "HÜKÜMET ONAYI"
 msgstr "APPROVAL"
@@ -5105,9 +4880,6 @@ msgstr "This province's investment request was met this round."
 
 msgid "Bu il bu tur %s yatırım istiyor: karşılarsan hükümet onayı artar, karşılanmazsa onay ve bu ildeki oy düşer."
 msgstr "This province wants a %s investment this round: meet it and government approval rises; miss it and approval and votes here fall."
-
-msgid " Krize yanıt verdi (seçmen kazandı): %s."
-msgstr " Answered the crisis (gained voters): %s."
 
 msgid "%s, %s karşıtı kampanya yaptı (%s ildeki seçmeninin %%%s'ini kaybetti)"
 msgstr "%s campaigned against %s (%s lost %s%% of its voters here)"
@@ -6444,9 +6216,6 @@ msgstr "ON AIR"
 msgid "bakmak serbest"
 msgstr "free to browse"
 
-msgid "KRİZ"
-msgstr "CRISIS"
-
 msgid "Başkanlık ikinci turu bu dönemin sonunda"
 msgstr "Presidential runoff at the end of this round"
 
@@ -6504,9 +6273,6 @@ msgstr "Cost %s"
 msgid "%s · kabul edilirse +%d puan"
 msgstr "%s · +%d points if passed"
 
-msgid "Siyasi kriz: %s. Bu grup için yasa çok daha etkili."
-msgstr "Political crisis: %s. A law for this group is far more effective."
-
 msgid "bu tur tamamlandı"
 msgstr "done this round"
 
@@ -6561,9 +6327,6 @@ msgstr "Required"
 msgid "MECLİSE SUN"
 msgstr "SUBMIT TO PARLIAMENT"
 
-msgid "Karşıt gruplar üst üste. Kriz grubu için yasa çok daha etkili."
-msgstr "Opposing groups are stacked. A law for the crisis group is far more effective."
-
 msgid "Bir seçmen grubu seç: o grup sana ısınır, karşıtı soğur."
 msgstr "Pick a voter group: it warms to you, its opposite cools."
 
@@ -6572,9 +6335,6 @@ msgstr "warms"
 
 msgid "soğur"
 msgstr "cools"
-
-msgid "Kriz"
-msgstr "Crisis"
 
 msgid "Geçerse"
 msgstr "If passed"
@@ -7719,32 +7479,17 @@ msgstr "none"
 msgid "Elinde kart yok"
 msgstr "No cards in hand"
 
-msgid "Şu an uygun il yok."
-msgstr "No eligible province right now."
-
 msgid "Hedefin: %s"
 msgstr "Your target: %s"
 
 msgid "Uygun il yok"
 msgstr "No eligible province"
 
-msgid "Teşkilat kurulacak ili seç"
-msgstr "Pick a province for the organization"
-
-msgid "Miting yapılacak ili seç"
-msgstr "Pick a province for the rally"
-
-msgid "Yatırım yapılacak ili seç"
-msgstr "Pick a province to invest in"
-
 msgid "%s: haritadan il seç"
 msgstr "%s: pick a province on the map"
 
 msgid "%s bu işlem için uygun değil."
 msgstr "%s is not eligible for this action."
-
-msgid "Vekillerin / hükümet çoğunluğu"
-msgstr "Your MPs / government majority"
 
 msgid "Oyun bitti"
 msgstr "Game over"
@@ -7760,15 +7505,6 @@ msgstr "Forming a government"
 
 msgid "Sıra sende"
 msgstr "Your turn"
-
-msgid "PAKETİ AÇ"
-msgstr "OPEN PACK"
-
-msgid "OYNA"
-msgstr "PLAY"
-
-msgid "Haritadan bir il seç."
-msgstr "Pick a province on the map."
 
 msgid "Hedef il"
 msgstr "Target province"
@@ -8262,9 +7998,6 @@ msgstr "No past actions"
 msgid "%s yasa teklif etmedi."
 msgstr "%s proposed no law."
 
-msgid "%s: bu gruba yarayan yasa memnuniyeti daha çok artırır"
-msgstr "%s: laws that help this group raise its satisfaction more"
-
 msgid "%s %s Yasası"
 msgstr "%s %s Act"
 
@@ -8450,3 +8183,18 @@ msgstr "Technology"
 
 msgid "Basın ve Yayın"
 msgstr "Press and Broadcasting"
+
+msgid "Vekil, oy ve puan tablosu"
+msgstr "Seats, votes and score table"
+
+msgid "Ayrıntı"
+msgstr "Details"
+
+msgid "Enf. %s · İşs. %s"
+msgstr "Infl. %s · Unemp. %s"
+
+msgid "Ülkenin durumu"
+msgstr "State of the country"
+
+msgid "Onay %s"
+msgstr "Approval %s"

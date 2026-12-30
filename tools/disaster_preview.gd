@@ -59,8 +59,6 @@ func _initialize() -> void:
 	cm.current_turn_index = cm.turn_order.find(me)
 	cm.funds[me] = 120.0
 	cm.economy["treasury"] = 260.0
-	cm.agenda = {}
-	cm.crisis = {}
 	var scene: Node = (load("res://scenes/GameScreen.tscn") as PackedScene).instantiate()
 	root.add_child(scene)
 	Input.warp_mouse(Vector2(2, 2))

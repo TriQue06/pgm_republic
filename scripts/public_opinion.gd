@@ -88,7 +88,7 @@ const CENSURE_REJECTED_NATIONAL := -0.25
 const APPROVAL_NEUTRAL := 50.0
 ## Onay %0 iken tek başına iktidara her tur sonunda yazılan kayıp (puan).
 const APPROVAL_NATIONAL_MAX := 1.5
-## Onay olayları (afet, yatırım isteği, kriz yasası) artık doğrudan oy olarak
+## Onay olayları (afet, yatırım isteği, protesto) artık doğrudan oy olarak
 ## yazılır: olayın onay puanı × bu × bakanlık payı = ulusal puan (eskiden onayda
 ## kalıcı duran etkinin bir dönemdeki toplamı kadar).
 const APPROVAL_EVENT_NATIONAL := 0.2
@@ -107,8 +107,6 @@ const REQUEST_MIN := 2
 const APPROVAL_REQUEST_DONE := 2.0
 const APPROVAL_REQUEST_MISSED := -1.5
 const REQUEST_MISSED_LOCAL := -4.0
-## Gündemdeki gruba yarayan yasanın memnuniyet etkisi bu kadar büyür.
-const AGENDA_LAW_MULT := 9.0 / 7.0
 
 # --- Teşkilat ------------------------------------------------------------------
 ## Seviyeye göre toplam seçmen kazancı (puan): teşkilat kurulunca ya da

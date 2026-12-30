@@ -1,12 +1,11 @@
 class_name ContextPanel
 extends PanelContainer
-## SAĞ PANEL: seçilen konunun görünümünü (GameView) barındırır. Başlık ve
+## AYRINTI PANELİ (sağ sütunun içinde): seçilen konunun görünümünü (GameView) barındırır. Başlık ve
 ## eylem alanı sabit, içerik kayar. Fare basılıyken yeniden kurulmaz:
 ## tıklama ya da kaydırıcı sürüklemesi yarıda kalmaz.
 
 signal view_changed(id: StringName)
 
-const WIDTH := 340.0
 var ctx: GameContext
 var current: StringName = &""
 var view: GameView
@@ -23,8 +22,7 @@ func setup(context: GameContext) -> void:
 
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_STOP
-	custom_minimum_size.x = WIDTH
-	add_theme_stylebox_override("panel", UiSkin.band(SIDE_LEFT, UiTheme.PANEL))
+	add_theme_stylebox_override("panel", UiSkin.flat(UiTheme.PANEL, 0))
 	var box := UiKit.vbox(0)
 	add_child(box)
 	var head := UiKit.hbox(4)
