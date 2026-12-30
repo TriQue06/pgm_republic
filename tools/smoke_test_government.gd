@@ -126,6 +126,31 @@ func _initialize() -> void:
 	var full: Dictionary = cp.steal_range("steal_strong", cm.party_closeness(1, 3), gm.total_seats())
 	var halved: Dictionary = cm.steal_range(1, 3, "steal_strong")
 	check("araliklar yariya indi", int(halved["max"]) <= int(full["max"]) / 2 + 1, "%s vs %s" % [halved, full])
+	# 0.0.408: gerçekten taşınan vekil de gösterilen aralıkta (verim bir kez uygulanır).
+	var saved := [cm.last_seats.duplicate(), cm.last_province_results.duplicate(true), cm.national_list.duplicate(), cm.voter_base.duplicate(true)]
+	var weak: Dictionary = cm.steal_range(1, 3, "steal_weak")
+	var steal_out := []
+	var rebel_out := []
+	for i in 30:
+		for kind in 2:
+			cm.last_seats = saved[0].duplicate()
+			cm.last_province_results = {}
+			cm.national_list = {3: int(saved[0][3])}  # vekillerin hepsi taşınabilir
+			cm.voter_base = saved[3].duplicate(true)
+			if kind == 0:
+				cm._apply_steal(1, 3, "steal_strong")
+			else:
+				cm._redistribute_rebellion(1, 3)
+			var lost: int = int(saved[0][3]) - int(cm.last_seats[3])
+			var shown: Dictionary = halved if kind == 0 else weak
+			if lost < int(shown["min"]) or lost > int(shown["max"]):
+				(steal_out if kind == 0 else rebel_out).append(lost)
+	check("meclis disi calma gosterilen aralikta", steal_out.is_empty(), "%s disinda: %s" % [halved, steal_out])
+	check("meclis disi isyan gosterilen aralikta", rebel_out.is_empty(), "%s disinda: %s" % [weak, rebel_out])
+	cm.last_seats = saved[0]
+	cm.last_province_results = saved[1]
+	cm.national_list = saved[2]
+	cm.voter_base = saved[3]
 	cm.election_seats = {1: 150, 3: 110}
 	check("mecliste tam verim", is_equal_approx(cm.steal_efficiency(1), 1.0))
 	cm.last_seats[1] = seats1

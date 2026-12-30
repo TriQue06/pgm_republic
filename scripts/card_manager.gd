@@ -5026,8 +5026,7 @@ func _apply_steal(peer_id: int, target_peer_id: int, card_type: String) -> bool:
 	var wanted: int = _rng.randi_range(int(range_info["min"]), int(range_info["max"]))
 	if populism_rounds_left(peer_id) > 0:
 		wanted = int(round(wanted * PublicOpinion.POPULISM_STEAL_MULT))
-	# Meclis dışı parti yarı verimle çalar; hukukçunun partisinden daha az koparılır.
-	wanted = maxi(1, int(round(wanted * steal_efficiency(peer_id))))
+	# Meclis dışı partinin yarı verimi steal_range içinde uygulandı (0.0.408).
 	var amount: int = mini(wanted, int(last_seats.get(party_of(target_peer_id), 0)))
 	if amount <= 0:
 		return false
@@ -5050,7 +5049,7 @@ func _redistribute_rebellion(actor: int, target: int) -> int:
 	var wanted := _rng.randi_range(int(range_info["min"]), int(range_info["max"]))
 	if populism_rounds_left(actor) > 0:
 		wanted = roundi(wanted * PublicOpinion.POPULISM_STEAL_MULT)
-	var seats := mini(int(last_seats.get(victim, 0)), maxi(1, roundi(wanted * steal_efficiency(actor))))
+	var seats := mini(int(last_seats.get(victim, 0)), maxi(1, wanted))
 	var weights := {}
 	for pid in _vb_parties():
 		if pid != victim:
