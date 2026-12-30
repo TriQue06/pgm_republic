@@ -11,10 +11,10 @@ extends Node2D
 ##   afet yardımı (A1)    : paraşütlü koliler iner, afet nabzı yatışır
 ## Boyutlar ekran pikseliyle (harita ölçeğinden bağımsız) çizilir.
 
-const INK := Color(0.11, 0.12, 0.13)
-const CREAM := Color("FFF8EA")
-const GOLD := Color("E8B13A")
-const GOLD_FILL := Color("F2CF6B")
+const INK := UiTheme.BG
+const CREAM := UiTheme.TEXT
+const GOLD := UiTheme.WARN
+const GOLD_FILL := Color("D9B469")
 
 var _anims: Array = []   # {"type", "id", "color", "t", "dur", "fx", "seed"}
 

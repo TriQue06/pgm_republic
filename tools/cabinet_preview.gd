@@ -71,26 +71,12 @@ func _initialize() -> void:
 	root.add_child(scene)
 	for i in 40:
 		await process_frame
-	if scene.get("_event_fx") != null:
-		scene._event_fx.hide()
+	if scene.get("news") != null:
+		scene.news.fx.hide()
 	if view == "president":
-		scene._on_side_tab(0)
+		scene.ctx.open(&"government")
 		await create_timer(0.6).timeout
 		_shot("gov_panel_president")
-		var vbox: VBoxContainer = scene.government_vbox
-		var parent := vbox.get_parent()
-		while parent != null and not parent is ScrollContainer:
-			parent = parent.get_parent()
-		if parent is ScrollContainer:
-			(parent as ScrollContainer).scroll_vertical = 100000
-		print("vbox ", vbox.get_global_rect(), " visible ", vbox.is_visible_in_tree())
-		for row in vbox.get_children():
-			if row is HBoxContainer:
-				for c in row.get_children():
-					print("  ", c.get_class(), " ", c.get_global_rect())
-				break
-		await create_timer(0.4).timeout
-		_shot("gov_panel_president_scrolled")
 		quit(0)
 		return
 	cm.economy["treasury"] = 300.0

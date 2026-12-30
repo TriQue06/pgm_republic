@@ -7721,3 +7721,204 @@ msgstr "Starting year"
 
 msgid "yok"
 msgstr "none"
+
+msgid "Elinde kart yok"
+msgstr "No cards in hand"
+
+msgid "Şu an uygun il yok."
+msgstr "No eligible province right now."
+
+msgid "Hedefin: %s"
+msgstr "Your target: %s"
+
+msgid "Uygun il yok"
+msgstr "No eligible province"
+
+msgid "Teşkilat kurulacak ili seç"
+msgstr "Pick a province for the organization"
+
+msgid "Miting yapılacak ili seç"
+msgstr "Pick a province for the rally"
+
+msgid "Yatırım yapılacak ili seç"
+msgstr "Pick a province to invest in"
+
+msgid "%s: haritadan il seç"
+msgstr "%s: pick a province on the map"
+
+msgid "%s bu işlem için uygun değil."
+msgstr "%s is not eligible for this action."
+
+msgid "Vekillerin / hükümet çoğunluğu"
+msgstr "Your MPs / government majority"
+
+msgid "Oyun bitti"
+msgstr "Game over"
+
+msgid "Meclis oyluyor"
+msgstr "Parliament is voting"
+
+msgid "Koalisyon görüşmesi"
+msgstr "Coalition talks"
+
+msgid "Hükümet kuruluyor"
+msgstr "Forming a government"
+
+msgid "Sıra sende"
+msgstr "Your turn"
+
+msgid "PAKETİ AÇ"
+msgstr "OPEN PACK"
+
+msgid "OYNA"
+msgstr "PLAY"
+
+msgid "Haritadan bir il seç."
+msgstr "Pick a province on the map."
+
+msgid "Hedef il"
+msgstr "Target province"
+
+msgid "Hedef parti"
+msgstr "Target party"
+
+msgid "Karalama için teşkilatın olan ve rakip bulunan bir il gerekir."
+msgstr "A smear needs a province where you have an organization and a rival is present."
+
+msgid "Hükümet"
+msgstr "Government"
+
+msgid "%s teklifi"
+msgstr "Proposal by %s"
+
+msgid "AZINLIK HÜKÜMETİ"
+msgstr "MINORITY GOVERNMENT"
+
+msgid "vergi: %s"
+msgstr "tax: %s"
+
+msgid "Bakiye"
+msgstr "Balance"
+
+msgid "Tur sonu geliri"
+msgstr "End-of-round income"
+
+msgid "Seçim kuralları"
+msgstr "Election rules"
+
+msgid "Sonraki seçim"
+msgstr "Next election"
+
+msgid "Olaylar"
+msgstr "Events"
+
+msgid "Henüz bir olay yok."
+msgstr "No events yet."
+
+msgid "Kasa"
+msgstr "Funds"
+
+msgid "Paketten"
+msgstr "From packs"
+
+msgid "Grup yasası"
+msgstr "Group law"
+
+msgid "Vergi yasası"
+msgstr "Tax law"
+
+msgid "Erken seçim"
+msgstr "Early election"
+
+msgid "Beklenen etki"
+msgstr "Expected effect"
+
+msgid "Vergi kademesi"
+msgstr "Tax bracket"
+
+msgid "Ülke vekili"
+msgstr "National MPs"
+
+msgid "Puan"
+msgstr "Score"
+
+msgid "Popülizm"
+msgstr "Populism"
+
+msgid "UZAKTA"
+msgstr "AWAY"
+
+msgid "2. turda"
+msgstr "In runoff"
+
+msgid "Aday"
+msgstr "Candidate"
+
+msgid "Tarafsız"
+msgstr "Neutral"
+
+msgid "Destekliyor: %s"
+msgstr "Supports: %s"
+
+msgid "Son anket"
+msgstr "Latest poll"
+
+msgid "~%d vekil"
+msgstr "~%d MPs"
+
+msgid "koyu: yeni seçmen"
+msgstr "dark: new voters"
+
+msgid "Partiden istifa et"
+msgstr "Resign from party"
+
+msgid "Tutarlılık"
+msgstr "Consistency"
+
+msgid "Sadakat"
+msgstr "Loyalty"
+
+msgid "Seçmen gücü"
+msgstr "Voter strength"
+
+msgid "Teşkilat gerekir"
+msgstr "Needs an organization"
+
+msgid "Aç"
+msgstr "Open"
+
+msgid "%d. seviye"
+msgstr "Level %d"
+
+msgid "Toplum"
+msgstr "Society"
+
+msgid "Gruba dokun: hedeflerine ekle. Miting ve yasalarda işaretlenir."
+msgstr "Tap a group to add it to your targets. It is marked in rallies and laws."
+
+msgid "Hükümet teklifi"
+msgstr "Government proposal"
+
+msgid "hükümet düşsün mü?"
+msgstr "should the government fall?"
+
+msgid "sandık bu dönemin sonunda"
+msgstr "ballot at the end of this term"
+
+msgid "%d/%d oy verildi"
+msgstr "%d/%d votes cast"
+
+msgid "Sonuç açıklanıyor"
+msgstr "Announcing the result"
+
+msgid "Oyun: %s"
+msgstr "Your vote: %s"
+
+msgid "Ortak olarak önerildin"
+msgstr "You were proposed as a partner"
+
+msgid "Ortakların cevabı bekleniyor"
+msgstr "Waiting for the partners' answer"
+
+msgid "Bu oylamada oyun yok"
+msgstr "You have no vote here"

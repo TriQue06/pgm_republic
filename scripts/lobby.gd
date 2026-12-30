@@ -9,7 +9,7 @@ extends Control
 ## 0.0.265: giriş ekranının bütün ögeleri 1,5 kat (küçük kalıyordu).
 const S := 1.5
 const CARD_WIDTH := 320.0 * S
-const ACCENT := UiTheme.GOLD
+const ACCENT := UiTheme.ACCENT
 
 var name_edit: LineEdit
 var create_button: Button
@@ -44,29 +44,14 @@ func _ready() -> void:
 # --- Görünüm ---------------------------------------------------------------------
 
 func _build_background() -> void:
-	add_child(TableSurface.felt())
+	add_child(UiKit.backdrop())
 	var bg := Control.new()
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_STOP
 	bg.gui_input.connect(_on_background_gui_input)
 	add_child(bg)
-	# Arka planda silik bir meclis yayı.
-	var arc := Control.new()
-	arc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	arc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	arc.draw.connect(func():
-		var center := Vector2(arc.size.x * 0.5, arc.size.y * 1.02)
-		var rows := 9
-		for row in rows:
-			var radius := arc.size.y * (0.42 + row * 0.07)
-			var count := 18 + row * 5
-			for i in count:
-				var a := PI + PI * (float(i) + 0.5) / count
-				var color := Color(UiTheme.PANEL, 0.07) if (i + row) % 5 != 0 else Color(ACCENT, 0.12)
-				arc.draw_circle(center + Vector2(cos(a), sin(a)) * radius, 7.0, color, true, -1.0, true))
-	add_child(arc)
 
-## Ortak karton panel zemini.
+## Ortak panel zemini.
 func _panel_style(padding: int = 24) -> StyleBox:
 	var style := UiSkin.board()
 	style.set_content_margin_all(padding)
@@ -86,14 +71,14 @@ func _field(placeholder: String, max_length: int) -> LineEdit:
 	edit.max_length = max_length
 	edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	edit.custom_minimum_size = Vector2(0, 40 * S)
-	edit.add_theme_font_override("font", UiTheme.mono())
+	edit.add_theme_font_override("font", UiTheme.font())
 	edit.add_theme_font_size_override("font_size", int(UiTheme.FS_HEAD * S))
 	var style := UiSkin.groove()
-	style.set_content_margin_all(UiTheme.PAD_S)
-	UiSkin.apply_style(edit, "normal", style)
-	var focus := UiSkin.groove(UiTheme.GOLD)
-	focus.set_content_margin_all(UiTheme.PAD_S)
-	UiSkin.apply_style(edit, "focus", focus)
+	style.set_content_margin_all(UiTheme.GAP_S)
+	edit.add_theme_stylebox_override("normal", style)
+	var focus := UiSkin.bordered(UiTheme.SLOT, UiTheme.ACCENT_TEXT)
+	focus.set_content_margin_all(UiTheme.GAP_S)
+	edit.add_theme_stylebox_override("focus", focus)
 	return edit
 
 func _small_label(text: String) -> Label:
@@ -114,11 +99,11 @@ func _build_card() -> void:
 
 	# KİMLİK: ince, hap biçimli ayrı bir şerit (oda kartından farklı görünür).
 	var profile := PanelContainer.new()
-	var profile_style := _panel_style(UiTheme.PAD_M)
+	var profile_style := _panel_style(UiTheme.PAD)
 	profile_style.set_content_margin_all(10 * S)
 	profile_style.content_margin_left = 18 * S
 	profile_style.content_margin_right = 10 * S
-	UiSkin.apply_style(profile, "panel", profile_style)
+	profile.add_theme_stylebox_override("panel", profile_style)
 	# Oda kartıyla aynı genişlikte (sütun genişliği = CARD_WIDTH).
 	column.add_child(profile)
 	var profile_row := HBoxContainer.new()
@@ -126,8 +111,8 @@ func _build_card() -> void:
 	profile.add_child(profile_row)
 	var who := _small_label(L.t("Oyuncu adın"))
 	who.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	who.add_theme_color_override("font_color", UiTheme.HEAD)
-	who.add_theme_font_override("font", UiTheme.mono(true))
+	who.add_theme_color_override("font_color", UiTheme.TEXT)
+	who.add_theme_font_override("font", UiTheme.font(true))
 	profile_row.add_child(who)
 	name_edit = _field(L.t("Oyuncu adı"), 20)
 	name_edit.custom_minimum_size = Vector2(0, 34 * S)
@@ -142,7 +127,7 @@ func _build_card() -> void:
 	card.custom_minimum_size = Vector2(CARD_WIDTH, 0)
 	var card_style := _panel_style(24)
 	card_style.set_content_margin_all(20 * S)
-	UiSkin.apply_style(card, "panel", card_style)
+	card.add_theme_stylebox_override("panel", card_style)
 	column.add_child(card)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", int(12 * S))
@@ -157,7 +142,7 @@ func _build_card() -> void:
 	_online_tab.add_theme_font_size_override("font_size", int(UiTheme.FS_BODY * S))
 	_online_tab.pressed.connect(_set_mode.bind(true))
 	tabs.add_child(_online_tab)
-	_offline_tab = _button(L.t("Çevrim Dışı"), UiTheme.PANEL_LIGHT, 38.0)
+	_offline_tab = _button(L.t("Çevrim Dışı"), UiTheme.ROW, 38.0)
 	_offline_tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_offline_tab.add_theme_font_size_override("font_size", int(UiTheme.FS_BODY * S))
 	_offline_tab.pressed.connect(_set_mode.bind(false))
@@ -174,14 +159,14 @@ func _build_card() -> void:
 	_offline_box.add_theme_constant_override("separation", int(10 * S))
 	_offline_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	mode_stack.add_child(_offline_box)
-	_offline_button = _button(L.t("Botlarla Oyna"), UiTheme.GREEN_DARK, 42.0)
+	_offline_button = _button(L.t("Botlarla Oyna"), UiTheme.ACCENT, 42.0)
 	_offline_button.pressed.connect(_on_offline_pressed)
 	_offline_box.add_child(_offline_button)
 	# KAYITLI OYUN: elle kayıt ya da otomatik kayıt varsa en yenisinden devam.
 	var slot := _latest_save()
 	if slot != "":
 		var info := SaveGame.summary(slot)
-		var resume := _button(L.t("Kayıtlı Oyuna Devam Et"), UiTheme.BLUE.darkened(0.2), 42.0)
+		var resume := _button(L.t("Kayıtlı Oyuna Devam Et"), UiTheme.ACCENT.darkened(0.2), 42.0)
 		# 0.0.385: oyun ekranı artık arka planda ÖNCEDEN YÜKLENMEZ. Bu düğmenin
 		# üstünden geçip yükleme bitmeden "Botlarla Oyna" / "Oda Kur" basılınca
 		# arka plandaki yükleme ile sahne geçişi birbirini bekliyor, oyun KALICI
@@ -230,7 +215,7 @@ func _build_card() -> void:
 	code_edit.text_changed.connect(_on_code_text_changed)
 	code_edit.text_submitted.connect(func(_t): _on_join_pressed())
 	join_row.add_child(code_edit)
-	join_button = _button(L.t("Katıl"), UiTheme.BLUE, 44.0)
+	join_button = _button(L.t("Katıl"), UiTheme.ACCENT, 44.0)
 	join_button.custom_minimum_size.x = 96 * S
 	join_button.pressed.connect(_on_join_pressed)
 	join_row.add_child(join_button)
@@ -251,8 +236,8 @@ func _set_mode(online: bool) -> void:
 	_online_mode = online
 	_online_box.visible = online
 	_offline_box.visible = not online
-	UiSkin.skin_color_button(_online_tab, ACCENT if online else UiTheme.PANEL_LIGHT)
-	UiSkin.skin_color_button(_offline_tab, UiTheme.PANEL_LIGHT if online else UiTheme.GREEN_DARK)
+	UiSkin.skin_color_button(_online_tab, ACCENT if online else UiTheme.ROW)
+	UiSkin.skin_color_button(_offline_tab, UiTheme.ROW if online else UiTheme.ACCENT)
 	_set_status("")
 
 func _build_footer() -> void:
@@ -264,7 +249,7 @@ func _build_footer() -> void:
 	version.position += Vector2(16, -40)
 	version.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(version)
-	var quit := _button(L.t("Çıkış"), UiTheme.PANEL_LIGHT, 36.0)
+	var quit := _button(L.t("Çıkış"), UiTheme.ROW, 36.0)
 	quit.add_theme_font_size_override("font_size", int(13 * S))
 	quit.custom_minimum_size.x = 84 * S
 	# Konum açıkça verilir: hazır ayar + position farkı Godot 4.8'de başka yere düşüyordu.
@@ -278,7 +263,7 @@ func _build_footer() -> void:
 
 func _set_status(text: String, is_error: bool = false) -> void:
 	status_label.text = text
-	status_label.add_theme_color_override("font_color", UiTheme.RED if is_error else UiTheme.TEXT_MUTED)
+	status_label.add_theme_color_override("font_color", UiTheme.BAD if is_error else UiTheme.TEXT_MUTED)
 
 # --- Olaylar ---------------------------------------------------------------------
 

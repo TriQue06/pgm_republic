@@ -1,5 +1,5 @@
 extends SceneTree
-## ODA LOBİSİ (konsept C, komuta panosu): tek ekran, katlanır kurallar,
+## ODA LOBİSİ: tek ekran, katlanır kurallar,
 ## eşit oyuncu satırları, solda Başlat / sağda Ayrıl, konuğa salt okunur ayarlar.
 var fails := 0
 func _initialize() -> void:
@@ -60,20 +60,6 @@ func run() -> void:
 	check(leave.get_global_rect().end.y <= lobby.size.y, "full lobby still fits")
 	(lobby.world_choice_buttons["turn_seconds"][2] as Button).pressed.emit()  # 120
 	check(int(mm.world_settings["turn_seconds"]) == 120, "button changes server setting")
-	var skin = load("res://scripts/ui_skin.gd")
-	var panel := Panel.new()
-	var flat := StyleBoxFlat.new()
-	flat.bg_color = Color.RED
-	flat.content_margin_left = 9
-	skin.apply_style(panel, "panel", flat)
-	var style = panel.get_theme_stylebox("panel")
-	check(style is StyleBoxFlat and style.bg_color == Color.RED and style.corner_radius_top_left > 0, "information rectangle uses rounded board frame")
-	check(style.get_content_margin(SIDE_LEFT) == 9, "frame preserves layout margins")
-	var outline := StyleBoxFlat.new()
-	outline.draw_center = false
-	skin.apply_style(panel, "panel", outline)
-	check(not (panel.get_theme_stylebox("panel") as StyleBoxFlat).draw_center, "card outline remains transparent")
-	panel.free()
 	mm.owner_id = 99
 	lobby._refresh()
 	check(not lobby.world_controls["national_seats"].editable and (lobby.world_choice_buttons["turn_seconds"][0] as Button).disabled, "guest sees read-only settings")

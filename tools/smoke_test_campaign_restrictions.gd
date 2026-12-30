@@ -26,12 +26,12 @@ func run() -> void:
 	var screen = load("res://scenes/GameScreen.tscn").instantiate()
 	root.add_child(screen)
 	await process_frame
-	var skin = load("res://scripts/ui_skin.gd")
-	for button in screen._action_tab_of:
-		var style = button.get_theme_stylebox("normal")
-		check(style is BoardBox and not (style as BoardBox).lips.is_empty(), "universal action frame (kalınlıklı tombul düğme)")
-		check(is_equal_approx(button.modulate.a, 1.0), "action frame stays opaque")
-	var markers = screen.map_holder.get_node("SeatMarkers")
+	await process_frame
+	var moves: Array = screen.action_bar.find_children("*", "Button", true, false).filter(func(b): return b.has_meta("move"))
+	check(moves.size() >= 2, "action bar lists the available moves")
+	for button in moves:
+		check(not button.disabled or button.tooltip_text != "", "blocked move explains why: %s" % button.get_meta("move"))
+	var markers = screen.stage.find_child("SeatMarkers", true, false)
 	var count := 0
 	for id in cm._province_ids:
 		var marker_count: int = markers._seats.get(id, []).size()

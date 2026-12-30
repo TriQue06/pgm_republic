@@ -6,11 +6,11 @@ extends Control
 ## Seçim gecesinde, parti listesinde, hükümet panelinde ve aday panelinde
 ## aynı mühür kullanılır. Statik draw_seal başka çizimlerin içine de çizer.
 
-const NAVY := Color("1F2F5C")
-const NAVY_DARK := Color("141F3F")
-const GOLD := Color("F2B632")
-const GOLD_DARK := Color("B58312")
-const RIBBON := Color("A12424")
+const NAVY := UiTheme.SLOT
+const NAVY_DARK := UiTheme.ROW
+const GOLD := UiTheme.WARN
+const GOLD_DARK := Color("8F6D31")
+const RIBBON := UiTheme.BAD
 
 ## Ortadaki logo (boşsa yıldız) ve dış halkanın vurgu rengi (başkanın partisi).
 var icon: Texture2D
@@ -64,7 +64,7 @@ static func draw_ribbon(ci: CanvasItem, c: Vector2, width: float, height: float,
 			Vector2(x1 - side * tail * 0.45, c.y + h * 0.2), Vector2(x1, c.y + h + h * 0.4), Vector2(x0, c.y + h + h * 0.4)]), RIBBON.darkened(0.3))
 	ci.draw_rect(Rect2(c.x - w, c.y - h, width, height), RIBBON)
 	ci.draw_rect(Rect2(c.x - w, c.y - h, width, maxf(1.0, height * 0.12)), Color(1, 1, 1, 0.25))
-	var font := UiTheme.mono()
+	var font := UiTheme.font()
 	var fs := int(clampf(height * 0.62, 9.0, 30.0))
 	while fs > 8 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > width - 10.0:
 		fs -= 1
@@ -96,7 +96,7 @@ class Chip extends Control:
 	func setup(p_kind: String, height: float) -> void:
 		kind = p_kind
 		mouse_filter = Control.MOUSE_FILTER_PASS
-		var font := UiTheme.mono(true)
+		var font := UiTheme.font(true)
 		var fs := maxf(8.0, height * 0.62)
 		var w := height
 		match kind:
@@ -129,7 +129,7 @@ class Chip extends Control:
 		var s := clampf(pop, 0.0, 1.4)
 		if s < 1.0 or not is_equal_approx(s, 1.0):
 			draw_set_transform(size * 0.5 * (1.0 - s), 0.0, Vector2.ONE * s)
-		var font := UiTheme.mono(true)
+		var font := UiTheme.font(true)
 		var fs := int(maxf(8.0, h * 0.62))
 		match kind:
 			"president":

@@ -11,10 +11,10 @@ signal finished
 ## Bölmeler (gösterim sırası). Her olay türü: manşet, durum etiketi, renk, kart görseli.
 const KINDS := ["kaset", "isyan", "parti_ici_karisiklik", "steal"]
 const SHOW_SECONDS := 6.0
-const PAPER := Color("F1EAD8")
-const INK := Color("1C1A2E")
-const INK_SOFT := Color(0.11, 0.10, 0.18, 0.78)
-const LINE := Color(0.11, 0.10, 0.18, 0.18)
+const PAPER := UiTheme.PANEL
+const INK := UiTheme.TEXT
+const INK_SOFT := UiTheme.TEXT_MUTED
+const LINE := UiTheme.LINE
 ## Gazetenin kendi boyu; bölmeye sığacak kadar ölçeklenir.
 const PAPER_SIZE := Vector2(440, 250)
 ## Aynı bölmedeki üst üste gazetelerin kayması.
@@ -51,16 +51,16 @@ static func _add(items: Dictionary, kind: String, party: int, text: String) -> v
 static func _style(kind: String) -> Dictionary:
 	match kind:
 		"kaset":
-			return {"headline": L.t("SİYASETİ SARSAN KASET!"), "status": L.t("İTİBAR SUİKASTI"), "accent": UiTheme.RED,
+			return {"headline": L.t("SİYASETİ SARSAN KASET!"), "status": L.t("İTİBAR SUİKASTI"), "accent": UiTheme.BAD,
 				"card": CardPresets.REPUTATION_CARD_TYPE}
 		"isyan":
-			return {"headline": L.t("PARTİDE ÇATLAK BÜYÜYOR!"), "status": L.t("İÇ KARIŞIKLIK"), "accent": UiTheme.PURPLE,
+			return {"headline": L.t("PARTİDE ÇATLAK BÜYÜYOR!"), "status": L.t("İÇ KARIŞIKLIK"), "accent": UiTheme.ACCENT,
 				"card": CardPresets.REBELLION_CARD_TYPE}
 		"parti_ici_karisiklik":
-			return {"headline": L.t("PARTİ İÇİNDE KAVGA!"), "status": L.t("İÇ KARIŞIKLIK"), "accent": UiTheme.PURPLE,
+			return {"headline": L.t("PARTİ İÇİNDE KAVGA!"), "status": L.t("İÇ KARIŞIKLIK"), "accent": UiTheme.ACCENT,
 				"card": CardPresets.SELF_TURMOIL_CARD_TYPE}
 		_:
-			return {"headline": L.t("MECLİSTE DENGELER DEĞİŞTİ!"), "status": L.t("VEKİL TRANSFERİ"), "accent": UiTheme.GOLD_DIM,
+			return {"headline": L.t("MECLİSTE DENGELER DEĞİŞTİ!"), "status": L.t("VEKİL TRANSFERİ"), "accent": UiTheme.WARN,
 				"card": CardPresets.STEAL_STRONG_CARD_TYPE}
 
 func present(items: Dictionary) -> void:
@@ -69,17 +69,17 @@ func present(items: Dictionary) -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	z_index = 140
 	var dim := ColorRect.new()
-	dim.color = Color(0.03, 0.02, 0.08, 0.82)
+	dim.color = Color(UiTheme.BG, 0.88)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
 	var view := get_viewport_rect().size
-	var title := UiTheme.mono_label(L.t("SEÇİM ÖNCESİ GÜNDEM"), 30, UiTheme.GOLD, true)
+	var title := UiKit.label(L.t("SEÇİM ÖNCESİ GÜNDEM"), 30, UiTheme.WARN, true)
 	title.position = Vector2(0, view.y * 0.04)
 	title.size = Vector2(view.x, 40)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(title)
-	var hint := UiTheme.mono_label(L.t("Seçim gecesine geçiliyor · Tıkla ya da Boşluk: geç"), 14, UiTheme.TEXT_MUTED.lightened(0.4), false)
+	var hint := UiKit.label(L.t("Seçim gecesine geçiliyor · Tıkla ya da Boşluk: geç"), 14, UiTheme.TEXT_MUTED.lightened(0.4), false)
 	hint.position = Vector2(0, view.y - 40)
 	hint.size = Vector2(view.x, 24)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -115,12 +115,12 @@ func present(items: Dictionary) -> void:
 			paper.scale = Vector2.ONE * scale_k
 			paper.pivot_offset = PAPER_SIZE * 0.5
 			paper.position = origin + STACK_STEP * float(k)
-			paper.rotation = deg_to_rad((-2.5 if (n + k) % 2 == 0 else 2.0))
+			paper.rotation = 0.0
 			add_child(paper)
 			_drop_in(paper, delay)
 			delay += 0.12
 		if list.size() > stack:
-			var more := UiTheme.mono_label(L.t("+%d olay daha") % (list.size() - stack), 14, UiTheme.GOLD, true)
+			var more := UiKit.label(L.t("+%d olay daha") % (list.size() - stack), 14, UiTheme.WARN, true)
 			more.position = origin + total + Vector2(-140, 4)
 			more.size = Vector2(140, 20)
 			more.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -133,7 +133,7 @@ func _drop_in(paper: Control, delay: float) -> void:
 	var end_pos := paper.position
 	var end_scale := paper.scale
 	paper.modulate.a = 0.0
-	paper.scale = end_scale * 1.25
+	paper.scale = end_scale * 1.04
 	paper.position = end_pos + Vector2(0, -30)
 	var tw := create_tween().set_parallel(true)
 	tw.tween_property(paper, "modulate:a", 1.0, 0.18).set_delay(delay)
@@ -204,22 +204,20 @@ func _paper(style: Dictionary, item: Dictionary) -> Control:
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sheet.add_child(text)
 	var chip := PanelContainer.new()
-	UiSkin.apply_style(chip, "panel", UiSkin.flat(accent, UiTheme.RADIUS_S))
+	chip.add_theme_stylebox_override("panel", UiKit.tag_box(accent))
 	chip.add_child(_label(String(style["status"]), 11, Color.WHITE if accent.get_luminance() < 0.6 else INK, true))
 	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sheet.add_child(chip)
 	chip.reset_size()
 	var chip_size := chip.get_combined_minimum_size()
 	chip.position = Vector2(PAPER_SIZE.x - 14.0 - chip_size.x, PAPER_SIZE.y - 14.0 - chip_size.y)
-	for i in 2:
-		sheet.add_child(_rect(Vector2(col_x, PAPER_SIZE.y - 30.0 + i * 8.0), Vector2(col_w * (0.45 - 0.15 * i), 3), LINE))
 	return sheet
 
 func _label(text: String, size: int, color: Color, mono: bool) -> Label:
 	var label := Label.new()
 	label.text = text
 	if mono:
-		label.add_theme_font_override("font", UiTheme.mono(true))
+		label.add_theme_font_override("font", UiTheme.font(true))
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE

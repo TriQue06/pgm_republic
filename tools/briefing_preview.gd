@@ -44,8 +44,8 @@ func _initialize() -> void:
 	root.add_child(scene)
 	for i in 40:
 		await process_frame
-	if scene.get("_event_fx") != null:
-		scene._event_fx.hide()
+	if scene.get("news") != null:
+		scene.news.fx.hide()
 	var briefing = EB.new()
 	scene.add_child(briefing)
 	briefing.present(items)

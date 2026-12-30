@@ -1,15 +1,9 @@
 extends CanvasLayer
-## HTML Konsept A'nın ölçüleri, kategorileri ve satır düzeni.
-## 0.0.320: ESC (ya da sağ üstteki Menü) önce DURAKLATMA MENÜSÜNÜ açar: arka
-## plan kararır, üst üste GERİ DÖN · AYARLAR · OYUNDAN ÇIK. AYARLAR bu gelişmiş
-## ayarlar ekranını açar; ayarlarda ESC ya da sağ alttaki OYUNA DÖN, duraklatma
-## menüsündeyken ESC oyuna döner (0.0.321). Ayarlarda açıklama metinleri yok.
+## DURAKLATMA MENÜSÜ ve AYARLAR (kalıcı katman). ESC ya da sağ üstteki menü
+## düğmesi önce duraklatma menüsünü açar; AYARLAR tam ekran ayarları gösterir.
+## Çevrim dışı oyunda menü açıkken oyun durur.
 const FPS_OPTIONS := [30, 48, 60, 120, 144, 165, 240, 0]
 const CATEGORIES := [["game", "Oyun menüsü"], ["display", "Görüntü"], ["sound", "Ses"], ["play", "Oynanış"], ["language", "Dil"]]
-const PAUSE_BUTTON_SIZE := Vector2(380, 72)
-const ART := "res://assets/ui/settings/"
-const FONT := preload("res://assets/fonts/body.tres")
-const BOLD := preload("res://assets/fonts/display_bold.tres")
 
 @onready var panel: Control = %FullScreenPanel
 @onready var open_settings_button: Button = %OpenSettingsButton
@@ -40,271 +34,122 @@ func _ready() -> void:
 	panel.hide()
 	_build_pause_menu()
 	open_settings_button.pressed.connect(_on_menu_button_pressed)
-	# Konsept .menu: deniz yeşili, iki kat koyu kalınlık, beyaz yazı.
-	UiSkin.skin_menu_button(open_settings_button)
-	open_settings_button.add_theme_font_size_override("font_size", UiTheme.fs(26))
+	UiKit.set_icon(open_settings_button, "menu", 18)
+	open_settings_button.tooltip_text = L.t("Menü")
 	GameSettings.display_mode_changed.connect(func(_mode): _refresh_display_buttons())
 	get_viewport().size_changed.connect(_adapt_layout)
 
 func _label(text: String, font_size: int, color: Color = UiTheme.TEXT, bold: bool = false) -> Label:
-	var label := Label.new()
-	label.text = L.t(text)
-	label.add_theme_font_override("font", BOLD if bold else FONT)
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return label
+	return UiKit.label(L.t(text), font_size, color, bold)
 
-func _margin(parent: Node, horizontal: int, vertical: int) -> MarginContainer:
-	var margin := MarginContainer.new()
-	for side in ["left", "right"]:
-		margin.add_theme_constant_override("margin_" + side, horizontal)
-	for side in ["top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, vertical)
-	parent.add_child(margin)
-	return margin
-
-func _surface(color: Color) -> PanelContainer:
-	var surface := PanelContainer.new()
-	var style := UiSkin.flat(color, 0)
-	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-		style.set_content_margin(side, 0)
-	surface.add_theme_stylebox_override("panel", style)
-	return surface
-
-func _button(text: String, callback: Callable, kind: String = "normal", font_size: int = 11) -> Button:
-	var button := Button.new()
-	button.text = L.t(text)
-	button.custom_minimum_size.y = 44
-	button.add_theme_font_override("font", FONT)
-	button.add_theme_font_size_override("font_size", font_size)
-	button.pressed.connect(callback)
-	_style_button(button, kind)
+func _button(text: String, callback: Callable, kind: StringName = &"") -> Button:
+	var button := UiKit.button(L.t(text), callback, kind)
+	button.custom_minimum_size.x = 150
 	return button
-
-func _style_button(button: Button, kind: String = "normal") -> void:
-	# Masa oyunu: tombul karton düğme (normal krem, seçili hardal, tehlike kırmızı).
-	var color: Color = {"gold": UiTheme.GOLD, "danger": UiTheme.RED}.get(kind, UiTheme.PANEL_LIGHT)
-	UiSkin.skin_color_button(button, color)
-	for state in ["normal", "hover", "pressed", "disabled", "focus", "hover_pressed"]:
-		var box := button.get_theme_stylebox(state)
-		box.content_margin_left = 18
-		box.content_margin_right = 18
 
 func _build_menu() -> void:
 	_pages.clear()
 	_nav_buttons.clear()
 	_rows.clear()
 	_display_buttons.clear()
-	var frame := _surface(UiTheme.TEAL)
-	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	panel.add_child(frame)
-	var shell := VBoxContainer.new()
-	shell.add_theme_constant_override("separation", 3)
-	var inner := _surface(UiTheme.BG)
-	_margin(frame, 3, 3).add_child(inner)
-	inner.add_child(shell)
-	var header := _surface(UiTheme.WOOD)
-	shell.add_child(header)
-	var heading := HBoxContainer.new()
-	heading.add_theme_constant_override("separation", 14)
-	_margin(header, 24, 18).add_child(heading)
-	var brand := VBoxContainer.new()
-	brand.add_theme_constant_override("separation", 7)
-	brand.add_child(_label("OYUN MENÜSÜ", 24, UiTheme.WOOD_TEXT, true))
-	brand.add_child(_label(L.t("PGM: REPUBLIC / AYARLAR"), 12, UiTheme.WOOD_TEXT_MUTED))
-	heading.add_child(brand)
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	heading.add_child(spacer)
-	_status = _label("", 12, UiTheme.WOOD_TEXT)
-	_status.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	panel.add_child(UiKit.backdrop())
+	var shell := UiKit.vbox(0)
+	shell.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	panel.add_child(shell)
+	var heading := UiKit.hbox(UiTheme.GAP_M)
+	heading.add_child(_label("AYARLAR", UiTheme.FS_TITLE, UiTheme.TEXT, true))
+	heading.add_child(UiKit.spacer())
+	_status = _label("", UiTheme.FS_SMALL, UiTheme.TEXT_MUTED)
+	_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	heading.add_child(_status)
-	var body := HBoxContainer.new()
-	body.add_theme_constant_override("separation", 3)
+	shell.add_child(UiKit.panel(UiSkin.band(SIDE_BOTTOM), UiKit.margin(heading, 24, 12)))
+	var body := UiKit.hbox(0)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	shell.add_child(body)
-	_nav_panel = _surface(UiTheme.PANEL)
-	_nav_panel.custom_minimum_size.x = 217
+	var nav := UiKit.vbox(4)
+	_nav_panel = UiKit.panel(UiSkin.band(SIDE_RIGHT), UiKit.margin(nav, 12, 16))
 	body.add_child(_nav_panel)
-	var nav_scroll := SmoothScrollContainer.new()
-	nav_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_margin(_nav_panel, 14, 20).add_child(nav_scroll)
-	var nav := VBoxContainer.new()
-	nav.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	nav.add_theme_constant_override("separation", 8)
-	nav_scroll.add_child(nav)
-	_content_scroll = SmoothScrollContainer.new()
-	_content_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_content_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_content_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	var scroll_bg := _surface(UiTheme.PANEL_LIGHT)
-	scroll_bg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_child(scroll_bg)
-	scroll_bg.add_child(_content_scroll)
-	var scrollbar := _content_scroll.get_v_scroll_bar()
-	scrollbar.custom_minimum_size.x = 12
-	scrollbar.add_theme_stylebox_override("scroll", UiSkin.flat(UiTheme.SLOT, 99))
-	for state in ["grabber", "grabber_highlight", "grabber_pressed"]:
-		var style := UiSkin.flat(UiTheme.TEAL, 99)
-		style.content_margin_left = 3
-		style.content_margin_right = 3
-		scrollbar.add_theme_stylebox_override(state, style)
-	_content_margin = _margin(_content_scroll, 24, 24)
-	_content_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var stack := VBoxContainer.new()
-	stack.add_theme_constant_override("separation", 0)
-	_content_margin.add_child(stack)
+	var stack := UiKit.vbox(0)
+	_content_margin = UiKit.margin(stack, 24, 18)
+	_content_scroll = UiKit.scroll(_content_margin)
+	body.add_child(_content_scroll)
 	for entry in CATEGORIES:
 		var key: String = entry[0]
-		var button := _button(entry[1], func(): _select_category(key), "normal", 12)
+		var button := _button(entry[1], func(): _select_category(key))
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		nav.add_child(button)
 		_nav_buttons[key] = button
-		var page := VBoxContainer.new()
-		page.add_theme_constant_override("separation", 0)
+		var page := UiKit.vbox(0)
 		stack.add_child(page)
 		_pages[key] = page
-		var page_heading := HBoxContainer.new()
-		page_heading.add_theme_constant_override("separation", 16)
-		var words := VBoxContainer.new()
-		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		words.add_theme_constant_override("separation", 7)
-		words.add_child(_label(entry[1], 17, UiTheme.TEXT, true))
-		page_heading.add_child(words)
-		var tag := _label("OTURUM" if key == "game" else "KİŞİSEL AYARLAR", 10, UiTheme.HEAD)
-		tag.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		page_heading.add_child(tag)
-		page.add_child(page_heading)
-		_gap(page, 20)
-		var card := PanelContainer.new()
-		var card_style := UiSkin.board()
-		for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]: card_style.set_content_margin(side, 3)
-		card.add_theme_stylebox_override("panel", card_style)
-		page.add_child(card)
-		var card_content := VBoxContainer.new()
-		card_content.add_theme_constant_override("separation", 0)
-		_margin(card, 20, 20).add_child(card_content)
-		var card_title := _label(_caps(L.t(entry[1])), 12, UiTheme.HEAD, true)
-		card_content.add_child(card_title)
-		_gap(card_content, 18)
-		_build_category(key, card_content)
-		_gap(page, 28)
-	var footer := _surface(UiTheme.WOOD)
-	shell.add_child(footer)
-	var footer_row := HBoxContainer.new()
-	footer_row.add_theme_constant_override("separation", 12)
-	_margin(footer, 24, 12).add_child(footer_row)
-	_notice = _label("", 12, UiTheme.WOOD_TEXT_MUTED)
-	_notice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	footer_row.add_child(_notice)
-	# 0.0.321: sağ altta OYUNA DÖN (ESC ile aynı: her şeyi kapatıp oyuna döner).
-	footer_row.add_child(_button("OYUNA DÖN", close_menu, "gold"))
+		page.add_child(UiKit.section(L.t(entry[1])))
+		_build_category(key, page)
+	_notice = UiKit.note("")
+	_notice.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var footer := UiKit.hbox(UiTheme.GAP_M)
+	footer.add_child(_notice)
+	footer.add_child(_button("OYUNA DÖN", close_menu, UiSkin.PRIMARY))
+	shell.add_child(UiKit.panel(UiSkin.band(SIDE_TOP), UiKit.margin(footer, 24, 10)))
 	_select_category(_category)
 	_adapt_layout()
 
-func _caps(text: String) -> String:
-	return text.to_upper() if L.is_en() else text.replace("i", "İ").replace("ı", "I").to_upper()
-
-func _gap(parent: Node, height: int) -> void:
-	var gap := Control.new()
-	gap.custom_minimum_size.y = height
-	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(gap)
-
-func _row(box: VBoxContainer, title: String, control: Control) -> BoxContainer:
-	var index: int = int(box.get_meta("row_count", 0))
-	if index > 0:
-		_gap(box, 17)
-		var line := _surface(UiTheme.PANEL_LIGHT)
-		line.custom_minimum_size.y = 1
-		box.add_child(line)
-		_gap(box, 17)
-	box.set_meta("row_count", index + 1)
+func _row(box: VBoxContainer, title: String, control: Control) -> void:
 	var row := BoxContainer.new()
-	row.add_theme_constant_override("separation", 24)
-	box.add_child(row)
-	var words := VBoxContainer.new()
-	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	words.add_theme_constant_override("separation", 7)
-	var name_label := _label(title, 12, UiTheme.TEXT, true)
-	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	words.add_child(name_label)
-	row.add_child(words)
+	row.add_theme_constant_override("separation", UiTheme.GAP_S)
+	var name_label := UiKit.note(L.t(title), UiTheme.TEXT, UiTheme.FS_BODY)
+	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(name_label)
 	control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(control)
 	_rows.append(row)
-	return row
+	box.add_child(UiKit.margin(row, 0, 10))
+	box.add_child(UiKit.rule())
 
 func _segments(options: Array, selected: int, callback: Callable, display: bool = false) -> HBoxContainer:
-	var control := HBoxContainer.new()
-	control.custom_minimum_size.x = 240
-	control.add_theme_constant_override("separation", 5)
+	var control := UiKit.hbox(2)
+	control.custom_minimum_size.x = 280
 	var buttons: Array[Button] = []
 	for i in options.size():
 		var button := _button(options[i], func():
 			callback.call(i)
-			for j in buttons.size(): _style_button(buttons[j], "gold" if i == j else "normal"))
+			_mark(buttons, i))
+		button.custom_minimum_size.x = 1
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.clip_text = true
 		control.add_child(button)
 		buttons.append(button)
-		_style_button(button, "gold" if i == selected else "normal")
-	if display: _display_buttons = buttons
+	_mark(buttons, selected)
+	if display:
+		_display_buttons = buttons
 	return control
 
-func _toggle(value: bool, callback: Callable) -> HBoxContainer:
-	var control := HBoxContainer.new()
-	control.custom_minimum_size.x = 76
-	control.add_theme_constant_override("separation", 8)
-	var text := _label("Açık" if value else "Kapalı", 10, UiTheme.HEAD)
-	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	control.add_child(text)
-	var check := Button.new()
-	check.toggle_mode = true
-	check.button_pressed = value
-	check.custom_minimum_size = Vector2(38, 24)
-	# Anahtar: kapalıyken oyuk, açıkken deniz yeşili hap.
-	for state in ["normal", "hover", "focus", "disabled"]:
-		var off := UiSkin.groove()
-		off.set_corner_radius_all(99)
-		check.add_theme_stylebox_override(state, off)
-	for state in ["pressed", "hover_pressed"]:
-		var on := UiSkin.flat(UiTheme.TEAL, 99)
-		on.border_color = UiTheme.TEAL_DARK
-		on.border_width_bottom = 3
-		check.add_theme_stylebox_override(state, on)
-	check.toggled.connect(func(on):
-		text.text = L.t("Açık" if on else "Kapalı")
-		callback.call(on))
-	control.add_child(check)
-	return control
+static func _mark(buttons: Array[Button], selected: int) -> void:
+	for i in buttons.size():
+		buttons[i].theme_type_variation = UiSkin.PRIMARY if i == selected else &""
 
-func _range(value: float, minimum: float, maximum: float, step: float, formatter: Callable, callback: Callable) -> VBoxContainer:
-	var control := VBoxContainer.new()
-	control.custom_minimum_size.x = 240
-	control.add_theme_constant_override("separation", 9)
-	var outputs := HBoxContainer.new()
-	outputs.add_theme_constant_override("separation", 0)
-	control.add_child(outputs)
-	var left := _label(formatter.call(minimum), 10, UiTheme.TEXT_MUTED)
-	outputs.add_child(left)
-	var current := _label(formatter.call(value), 10, UiTheme.HEAD)
-	current.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	current.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	outputs.add_child(current)
-	outputs.add_child(_label(formatter.call(maximum), 10, UiTheme.TEXT_MUTED))
+func _toggle(value: bool, callback: Callable) -> CheckButton:
+	var out := VectorSwitch.new()
+	out.button_pressed = value
+	out.toggled.connect(callback)
+	return out
+
+func _range(value: float, minimum: float, maximum: float, step: float, formatter: Callable, callback: Callable) -> HBoxContainer:
+	var control := UiKit.hbox(UiTheme.GAP_M)
+	control.custom_minimum_size.x = 280
 	var slider := VectorSlider.new()
 	slider.min_value = minimum
 	slider.max_value = maximum
 	slider.step = step
 	slider.value = value
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	control.add_child(slider)
+	var current := _label(formatter.call(value), UiTheme.FS_BODY, UiTheme.TEXT, true)
+	current.custom_minimum_size.x = 72
+	current.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	control.add_child(current)
 	slider.value_changed.connect(func(v):
 		current.text = formatter.call(v)
 		callback.call(v))
-	control.add_child(slider)
 	return control
 
 func _build_category(key: String, box: VBoxContainer) -> void:
@@ -319,18 +164,13 @@ func _build_category(key: String, box: VBoxContainer) -> void:
 			_row(box, "Oyun günlüğü", _button("LOG İNDİR", func():
 				var path: String = GameLog.export_file()
 				_notice.text = (L.t("Günlük kaydedildi: %s") % path) if path != "" else L.t("Günlük yazılamadı.")))
-			_leave_button = _button("OYUNDAN AYRIL", _on_leave_pressed, "danger")
+			_leave_button = _button("OYUNDAN AYRIL", _on_leave_pressed, UiSkin.DANGER)
 			_row(box, "Oyundan ayrıl", _leave_button)
 		"display":
 			_row(box, "Ekran modu", _segments(["Pencereli", "Tam ekran"], GameSettings.display_mode, GameSettings.set_display_mode, true))
 			var index := FPS_OPTIONS.find(GameSettings.fps_limit)
 			_row(box, "FPS sınırı", _range(maxi(index, 0), 0, 7, 1, func(v): return L.t("Sınırsız") if FPS_OPTIONS[int(v)] == 0 else str(FPS_OPTIONS[int(v)]) + " FPS", func(v): GameSettings.set_fps_limit(FPS_OPTIONS[int(v)])))
 			_row(box, "Dikey eşitleme", _toggle(GameSettings.vsync_enabled, GameSettings.set_vsync_enabled))
-			_row(box, "Koyu mod", _toggle(GameSettings.dark_mode, func(on: bool):
-				if GameSettings.dark_mode != on:
-					GameSettings.set_dark_mode(on)
-					get_tree().reload_current_scene()
-					_restyle.call_deferred()))
 		"sound":
 			for entry in [["master", "Ana ses"], ["music", "Müzik"], ["sfx", "Efektler"]]:
 				var kind: String = entry[0]
@@ -350,7 +190,7 @@ func _build_category(key: String, box: VBoxContainer) -> void:
 
 func _adapt_layout() -> void:
 	var width := get_viewport().get_visible_rect().size.x
-	_nav_panel.custom_minimum_size.x = 217 if width > 850 else (157 if width > 600 else 122)
+	_nav_panel.custom_minimum_size.x = 200 if width > 850 else 150
 	_status.visible = width > 850
 	for side in ["left", "right", "top", "bottom"]:
 		_content_margin.add_theme_constant_override("margin_" + side, 24 if width > 850 else 16)
@@ -363,12 +203,11 @@ func _select_category(key: String) -> void:
 	_category = key
 	for category in _pages:
 		_pages[category].visible = category == key
-		_style_button(_nav_buttons[category], "gold" if category == key else "normal")
+		(_nav_buttons[category] as Button).theme_type_variation = UiSkin.PRIMARY if category == key else UiSkin.GHOST
 	_content_scroll.scroll_vertical = 0
 
 func _refresh_display_buttons() -> void:
-	for i in _display_buttons.size():
-		_style_button(_display_buttons[i], "gold" if i == GameSettings.display_mode else "normal")
+	_mark(_display_buttons, GameSettings.display_mode)
 
 func _scene_path() -> String:
 	var scene := get_tree().current_scene
@@ -426,10 +265,7 @@ func _build_pause_menu() -> void:
 	_pause.theme = panel.theme
 	_pause.hide()
 	add_child(_pause)
-	var dim := ColorRect.new()
-	dim.color = Color(0.0, 0.0, 0.0, 0.6)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	var dim := UiKit.dim(0.7)
 	dim.gui_input.connect(func(event: InputEvent):
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			close_menu())
@@ -438,29 +274,22 @@ func _build_pause_menu() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pause.add_child(center)
-	var stack := VBoxContainer.new()
-	stack.add_theme_constant_override("separation", 22)
-	center.add_child(stack)
+	var stack := UiKit.vbox(UiTheme.GAP_S)
+	stack.custom_minimum_size.x = 260
+	center.add_child(UiKit.panel(UiSkin.board(), UiKit.margin(stack, 8, 8)))
+	stack.add_child(_label("PGM: REPUBLIC", UiTheme.FS_HEAD, UiTheme.TEXT, true))
+	stack.add_child(UiKit.rule())
 	_pause_stack = stack
-	stack.add_child(_pause_button("GERİ DÖN", UiTheme.GOLD, close_menu))
-	stack.add_child(_pause_button("AYARLAR", UiTheme.TEAL, open_menu))
-	_quit_button = _pause_button("OYUNDAN ÇIK", UiTheme.RED, _on_quit_pressed)
+	stack.add_child(_pause_button("GERİ DÖN", UiSkin.PRIMARY, close_menu))
+	stack.add_child(_pause_button("AYARLAR", &"", open_menu))
+	_quit_button = _pause_button("OYUNDAN ÇIK", UiSkin.DANGER, _on_quit_pressed)
 	stack.add_child(_quit_button)
 	# Menü düğmesi kararan zeminin üstünde kalsın (tekrar basınca kapanır).
 	move_child(open_settings_button, get_child_count() - 1)
 
-func _pause_button(text: String, color: Color, callback: Callable) -> Button:
-	var button := Button.new()
-	button.text = L.t(text)
-	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size = PAUSE_BUTTON_SIZE
-	button.add_theme_font_override("font", BOLD)
-	button.add_theme_font_size_override("font_size", 28)
-	UiSkin.skin_color_button(button, color)
-	var font_color := UiSkin.text_on(color)
-	for prop in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		button.add_theme_color_override(prop, font_color)
-	button.pressed.connect(callback)
+func _pause_button(text: String, kind: StringName, callback: Callable) -> Button:
+	var button := _button(text, callback, kind)
+	button.custom_minimum_size.y = 42
 	return button
 
 func open_pause() -> void:
@@ -470,9 +299,7 @@ func open_pause() -> void:
 	var was_paused := _pause.visible
 	_pause.show()
 	if not was_paused:
-		# 0.0.386: karartma belirir, düğmeler yaylanarak gelir.
 		UiMotion.fade_in(_pause, 0.14)
-		UiMotion.pop_in(_pause_stack, 0.9, 0.3)
 	open_settings_button.show()
 	_sync_pause()
 
@@ -519,15 +346,6 @@ func _on_leave_pressed() -> void:
 		return
 	close_menu()
 	MultiplayerManager.leave_game()
-
-## Koyu / açık mod değişince kalıcı parçalar (menü düğmesi, duraklatma menüsü,
-## ayar penceresi) yeni renklerle yeniden kurulur.
-func _restyle() -> void:
-	UiSkin.skin_menu_button(open_settings_button)
-	if _pause != null:
-		_pause.queue_free()
-	_build_pause_menu()
-	_rebuild("display")
 
 func _rebuild(category: String) -> void:
 	for child in panel.get_children():

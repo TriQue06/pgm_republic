@@ -31,13 +31,11 @@ func _initialize() -> void:
 	check(gm.province_at(Vector2(-100, -100)) == "", "sea does not resolve to a province")
 	var map = load("res://scenes/Map.tscn").instantiate()
 	root.add_child(map)
-	map.set_dark_borders(true)
-	map.set_dark_borders(false)
-	map.set_isolated(gm.province_ids()[0])
-	map.set_isolated("")
+	var home: String = gm.province_ids()[0]
+	check(map.region_bounds(home).has_point(gm.center_of(home)) and not map.edges_of(home).is_empty(), "region bounds and edges available")
 	var colors := {}
 	for id in gm.province_ids():
-		colors[id] = UiTheme.TEAL
+		colors[id] = UiTheme.ACCENT
 	map.set_province_colors(colors)
 	map._update_land_colors()
 	check(map._land_mesh.get_surface_count() == 1 and not map._region_tris.is_empty(), "country mesh and region geometry remain available")

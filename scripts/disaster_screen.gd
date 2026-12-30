@@ -36,7 +36,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	z_index = 120
 	var dim := ColorRect.new()
-	dim.color = Color(0.03, 0.06, 0.04, 0.62)
+	dim.color = Color(UiTheme.BG, 0.75)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(dim)
@@ -75,8 +75,8 @@ func _build() -> void:
 	var view := get_viewport_rect().size
 	_board = PanelContainer.new()
 	var skin := UiSkin.board()
-	skin.set_content_margin_all(UiTheme.PAD_L)
-	UiSkin.apply_style(_board, "panel", skin)
+	skin.set_content_margin_all(UiTheme.GAP_L)
+	_board.add_theme_stylebox_override("panel", skin)
 	_board.size = Vector2(minf(1200.0, view.x - 40.0), minf(640.0, view.y - 124.0))
 	_board.position = (view - _board.size) * 0.5
 	add_child(_board)
@@ -90,14 +90,14 @@ func _build() -> void:
 	var icon := VoterGroupIcon.make("", 36.0)
 	icon.set_disaster(kind)
 	title.add_child(icon)
-	title.add_child(UiTheme.mono_label(L.t("AFET: %s") % Disaster.title(kind).to_upper(), 26, UiTheme.INK, true))
-	_sub = UiTheme.mono_label("", 13, UiTheme.TEXT_MUTED, true)
+	title.add_child(UiKit.label(L.t("AFET: %s") % Disaster.title(kind).to_upper(), 26, UiTheme.TEXT, true))
+	_sub = UiKit.label("", 13, UiTheme.TEXT_MUTED, true)
 	_sub.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_sub.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_child(_sub)
 	_timer_chip = PanelContainer.new()
-	UiSkin.apply_style(_timer_chip, "panel", UiSkin.flat(UiTheme.INK, 10))
-	_timer_label = UiTheme.mono_label("0:00", 17, UiTheme.INK_TEXT, true)
+	_timer_chip.add_theme_stylebox_override("panel", UiSkin.flat(UiTheme.TEXT))
+	_timer_label = UiKit.label("0:00", 17, UiTheme.BG, true)
 	_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_timer_label.custom_minimum_size = Vector2(62, 0)
 	_timer_chip.add_child(_timer_label)
@@ -119,7 +119,7 @@ func _build_place(kind: String, provinces: Array) -> Control:
 	var frame := PanelContainer.new()
 	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	frame.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
-	UiSkin.apply_style(frame, "panel", UiSkin.flat(UiTheme.SEA, 16))
+	frame.add_theme_stylebox_override("panel", UiSkin.flat(UiTheme.SEA))
 	left.add_child(frame)
 	_map_clip = Control.new()
 	_map_clip.clip_contents = true
@@ -136,14 +136,14 @@ func _build_place(kind: String, provinces: Array) -> Control:
 	_map.set_disasters([{"kind": kind, "provinces": provinces, "live": true}])
 
 	var story := PanelContainer.new()
-	UiSkin.apply_style(story, "panel", UiSkin.card())
+	story.add_theme_stylebox_override("panel", UiSkin.card())
 	left.add_child(story)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	story.add_child(row)
 	var art_frame := PanelContainer.new()
 	art_frame.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
-	UiSkin.apply_style(art_frame, "panel", UiSkin.flat(Disaster.color(kind), 12))
+	art_frame.add_theme_stylebox_override("panel", UiSkin.flat(Disaster.color(kind)))
 	row.add_child(art_frame)
 	var art := TextureRect.new()
 	art.texture = Disaster.art(kind)
@@ -156,14 +156,14 @@ func _build_place(kind: String, provinces: Array) -> Control:
 	texts.add_theme_constant_override("separation", 4)
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(texts)
-	var headline := UiTheme.mono_label(Disaster.headline(kind, provinces.size()), 19, UiTheme.INK, true)
+	var headline := UiKit.label(Disaster.headline(kind, provinces.size()), 19, UiTheme.TEXT, true)
 	headline.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	texts.add_child(headline)
-	texts.add_child(UiTheme.mono_label(L.t("AFET BÖLGESİ"), 11, UiTheme.CRISIS, true))
+	texts.add_child(UiKit.label(L.t("AFET BÖLGESİ"), 11, UiTheme.BAD, true))
 	var names: Array = []
 	for province_id in provinces:
 		names.append(ElectionNightSim.province_name(String(province_id)))
-	var where := UiTheme.body_label(", ".join(PackedStringArray(names)), 14, UiTheme.TEXT)
+	var where := UiKit.label(", ".join(PackedStringArray(names)), 14, UiTheme.TEXT)
 	where.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	texts.add_child(where)
 	return left
@@ -174,22 +174,22 @@ func _build_desk() -> Control:
 	right.add_theme_constant_override("separation", 12)
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var need := PanelContainer.new()
-	UiSkin.apply_style(need, "panel", _padded_card())
+	need.add_theme_stylebox_override("panel", _padded_card())
 	right.add_child(need)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	need.add_child(col)
 	var top := HBoxContainer.new()
 	col.add_child(top)
-	var caption := UiTheme.mono_label(L.t("GEREKEN HAZİNE YARDIMI"), 13, UiTheme.TEXT_MUTED, true)
+	var caption := UiKit.label(L.t("GEREKEN HAZİNE YARDIMI"), 13, UiTheme.TEXT_MUTED, true)
 	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(caption)
-	_need_value = UiTheme.mono_label("", 24, UiTheme.INK, true)
+	_need_value = UiKit.label("", 24, UiTheme.TEXT, true)
 	top.add_child(_need_value)
 	_need_bar = AidNeedBar.new()
 	col.add_child(_need_bar)
-	_need_note = UiTheme.body_label("", 13, UiTheme.TEXT_MUTED)
+	_need_note = UiKit.label("", 13, UiTheme.TEXT_MUTED)
 	_need_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(_need_note)
 
@@ -205,7 +205,7 @@ func _build_desk() -> Control:
 	_opposition = _side(sides, L.t("MUHALEFET"), L.t("gönüllü yardım"))
 
 	var desk := PanelContainer.new()
-	UiSkin.apply_style(desk, "panel", _padded_card())
+	desk.add_theme_stylebox_override("panel", _padded_card())
 	right.add_child(desk)
 	var mine := VBoxContainer.new()
 	desk.add_child(mine)
@@ -214,7 +214,7 @@ func _build_desk() -> Control:
 	_form.confirmed.connect(func(party_m: float, state_m: float): CardManager.aid(party_m, state_m, _id))
 	_form.cancelled.connect(func(): CardManager.pass_disaster())
 	mine.add_child(_form)
-	_status = UiTheme.mono_label("", 16, UiTheme.INK, true)
+	_status = UiKit.label("", 16, UiTheme.TEXT, true)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -222,7 +222,7 @@ func _build_desk() -> Control:
 	mine.add_child(_status)
 	return right
 
-static func _padded_card() -> BoardBox:
+static func _padded_card() -> StyleBoxFlat:
 	var card := UiSkin.card()
 	card.set_content_margin_all(12)
 	return card
@@ -236,8 +236,8 @@ func _side(parent: Control, title: String, note: String) -> VBoxContainer:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 6)
 	col.add_child(head)
-	head.add_child(UiTheme.mono_label(title, 13, UiTheme.TEXT, true))
-	var hint := UiTheme.body_label(note, 12, UiTheme.TEXT_MUTED)
+	head.add_child(UiKit.label(title, 13, UiTheme.TEXT, true))
+	var hint := UiKit.label(note, 12, UiTheme.TEXT_MUTED)
 	hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(hint)
 	var rows := VBoxContainer.new()
@@ -306,17 +306,17 @@ func _fill_parties(entry: Dictionary) -> void:
 		var row := _party_row(int(pid), paid, float(share.get("due", -1.0)))
 		(_opposition if share.is_empty() else _government).add_child(row)
 	if _opposition.get_child_count() == 0:
-		_opposition.add_child(UiTheme.body_label(L.t("Muhalefet partisi yok."), 13, UiTheme.TEXT_MUTED))
+		_opposition.add_child(UiKit.label(L.t("Muhalefet partisi yok."), 13, UiTheme.TEXT_MUTED))
 
 ## Parti satırı: pul, ad, tutar (hükümette ödenen / pay), karar durumu.
 func _party_row(pid: int, paid: float, due: float) -> PanelContainer:
 	var panel := PanelContainer.new()
-	var skin := UiSkin.flat(UiTheme.SOFT_GOLD if pid == CardManager.party_of(multiplayer.get_unique_id()) else UiTheme.ROW, 12)
+	var skin := UiSkin.flat(UiTheme.SLOT if pid == CardManager.party_of(multiplayer.get_unique_id()) else UiTheme.ROW, UiTheme.RADIUS)
 	skin.content_margin_left = 9
 	skin.content_margin_right = 9
 	skin.content_margin_top = 2
 	skin.content_margin_bottom = 2
-	UiSkin.apply_style(panel, "panel", skin)
+	panel.add_theme_stylebox_override("panel", skin)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 7)
 	panel.add_child(row)
@@ -326,7 +326,7 @@ func _party_row(pid: int, paid: float, due: float) -> PanelContainer:
 	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	row.add_child(badge)
-	var name_label := UiTheme.mono_label(String(data.get("name", "?")), 14, UiTheme.TEXT, true)
+	var name_label := UiKit.label(String(data.get("name", "?")), 14, UiTheme.TEXT, true)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.clip_text = true
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -339,9 +339,9 @@ func _party_row(pid: int, paid: float, due: float) -> PanelContainer:
 	var money := Economy.money_full(paid) if due < 0.0 else "%s / %s" % [GameRules.amount(paid), GameRules.amount(due)]
 	var color: Color = UiTheme.TEXT
 	if _stage == "reveal" and due >= 0.0:
-		color = UiTheme.RED_DARK if short and CardManager.disaster_need_left(CardManager.active_disaster()) > 0.0 else UiTheme.GREEN_DARK
-	row.add_child(UiTheme.mono_label(money, 14, color, true))
-	var mark := UiIcons.rect("check" if ready else "clock", 16.0, UiTheme.GREEN_DARK if ready else UiTheme.TEXT_MUTED)
+		color = UiTheme.BAD if short and CardManager.disaster_need_left(CardManager.active_disaster()) > 0.0 else UiTheme.OK
+	row.add_child(UiKit.label(money, 14, color, true))
+	var mark := UiIcons.rect("check" if ready else "clock", 16.0, UiTheme.OK if ready else UiTheme.TEXT_MUTED)
 	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(mark)
 	return panel

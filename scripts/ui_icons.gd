@@ -9,6 +9,7 @@ const PATHS := {
 	"cards": "<rect x='3' y='6' width='11' height='15' rx='2'/><path d='M8 3h11a2 2 0 0 1 2 2v13'/>",
 	"parl": "<path d='M3 21h18M5 21V11M9.7 21V11M14.3 21V11M19 21V11M2.5 9 12 3.5 21.5 9z'/>",
 	"aid": "<path d='M12 20s-8-4.5-8-10.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15.5 12 20 12 20z'/><path d='M12 10v5M9.5 12.5h5'/>",
+	"gov": "<rect x='3' y='8' width='18' height='12' rx='1.5'/><path d='M9 8V5h6v3M3 13h18M12 12v3'/>",
 	"next": "<path d='M4 12h14M13 6l6 6-6 6'/>",
 	"crown": "<path d='M4 18h16M4 18 3 7l5 4 4-6 4 6 5-4-1 11'/>",
 	"coin": "<circle cx='12' cy='12' r='9'/><path d='M12 7v10M9.5 9.5h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4'/>",
@@ -67,7 +68,7 @@ static func texture(icon_name: String, px: int, stroke := STROKE) -> Texture2D:
 	return SvgRaster.crisp("ui:%s@%d@%.2f" % [icon_name, px, stroke], svg(icon_name, stroke), 24.0, float(px), float(px) * 0.5)
 
 ## Hazır TextureRect: size tasarım birimi; ekran ölçeği 2'ye kadar keskin.
-static func rect(icon_name: String, size: float, color: Color = UiTheme.INK, stroke := STROKE) -> TextureRect:
+static func rect(icon_name: String, size: float, color: Color = UiTheme.TEXT, stroke := STROKE) -> TextureRect:
 	var r := TextureRect.new()
 	r.texture = texture(icon_name, int(ceil(size * 2.0)), stroke)
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

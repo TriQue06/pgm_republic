@@ -37,8 +37,8 @@ func _initialize() -> void:
 	root.add_child(_stamp)
 	for i in 90:
 		await process_frame
-	if scene.get("_event_fx") != null:
-		scene._event_fx.skip_all()
+	if scene.get("news") != null:
+		scene.news.fx.skip_all()
 	for i in 30:
 		await process_frame
 	var ids: Array = root.get_node("GameMap").province_ids()

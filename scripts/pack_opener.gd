@@ -24,9 +24,8 @@ var _dim: ColorRect
 var _rays: Control
 var _flash: ColorRect
 var _sparks: Control
-var _ray_color := Color("F2B632")
+var _ray_color := UiTheme.ACCENT_TEXT
 var _ray_alpha := 0.0
-var _ray_spin := 0.0
 var _spark_list: Array = []
 var _skip := false
 var _hold_left := 0.0
@@ -39,7 +38,7 @@ func _ready() -> void:
 		if event is InputEventMouseButton and event.pressed:
 			_skip = true)
 	_dim = ColorRect.new()
-	_dim.color = Color(0.03, 0.05, 0.08, 0.0)
+	_dim.color = Color(UiTheme.BG, 0.0)
 	_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_dim)
@@ -66,7 +65,6 @@ func _ready() -> void:
 	_run.call_deferred()
 
 func _process(delta: float) -> void:
-	_ray_spin += delta * 0.35
 	_rays.queue_redraw()
 	if not _spark_list.is_empty():
 		var alive: Array = []
@@ -158,7 +156,7 @@ func _run() -> void:
 		holder.position = center - card_size * 0.5
 		holder.scale = Vector2.ONE * 0.2
 		holder.rotation_degrees = tilt * 3.0
-		var color := CardPresets.rarity_color(card_type, Color("F2B632"))
+		var color := CardPresets.rarity_color(card_type, UiTheme.ACCENT_TEXT)
 		var halo := Control.new()
 		halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		halo.size = card_size
@@ -167,7 +165,7 @@ func _run() -> void:
 				var grow := (4 - r) * 7.0 * k
 				var sb := StyleBoxFlat.new()
 				sb.bg_color = Color(color, 0.12 + 0.05 * r)
-				sb.set_corner_radius_all(int(14.0 * k + grow))
+				sb.set_corner_radius_all(int(3.0 * k + grow * 0.5))
 				halo.draw_style_box(sb, Rect2(-Vector2.ONE * grow, card_size + Vector2.ONE * grow * 2.0)))
 		holder.add_child(halo)
 		var face := CollectorCard.make(card_type, card_size)
@@ -176,7 +174,7 @@ func _run() -> void:
 		if tier >= 0:
 			var tag := Label.new()
 			tag.text = L.t(String(CardPresets.RARITY_NAMES[tier])).to_upper()
-			tag.add_theme_font_override("font", UiTheme.mono(true))
+			tag.add_theme_font_override("font", UiTheme.font(true))
 			tag.add_theme_font_size_override("font_size", int(16 * k))
 			tag.add_theme_color_override("font_color", color.lightened(0.45))
 			tag.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
@@ -230,7 +228,7 @@ func _run() -> void:
 func _burst(center: Vector2, k: float) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	var palette := [_ray_color, _ray_color.lightened(0.4), Color("F2B632"), Color.WHITE]
+	var palette := [_ray_color, _ray_color.lightened(0.4), UiTheme.ACCENT_TEXT, Color.WHITE]
 	for i in 46:
 		var angle := rng.randf_range(0.0, TAU)
 		var speed := rng.randf_range(260.0, 620.0) * k
@@ -245,13 +243,6 @@ func _draw_rays() -> void:
 	if _ray_alpha <= 0.01:
 		return
 	var c := _center()
-	var r := get_viewport_rect().size.length()
-	var count := 14
-	for i in count:
-		var a := _ray_spin + TAU * float(i) / count
-		var w := 0.09
-		var pts := PackedVector2Array([c, c + Vector2(cos(a - w), sin(a - w)) * r, c + Vector2(cos(a + w), sin(a + w)) * r])
-		_rays.draw_colored_polygon(pts, Color(_ray_color, _ray_alpha * 0.22))
 	for ring in 5:
 		_rays.draw_circle(c, (60.0 + ring * 38.0) * _ui_scale(), Color(_ray_color, _ray_alpha * 0.07))
 

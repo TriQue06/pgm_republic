@@ -18,7 +18,7 @@ extends Node2D
 
 @export var dot_radius: float = 4.6     # nokta yarıçapı (harita/viewBox birimi)
 @export var dot_outline_width: float = 2.0  # siyah kontur kalınlığı
-@export var dot_outline_color: Color = Color(0.11, 0.12, 0.13) # eksen_projeksiyon: #1c1e21
+@export var dot_outline_color: Color = UiTheme.BG # eksen_projeksiyon: #1c1e21
 @export var dot_spacing: float = 4.4    # aynı gruptaki noktalar arası boşluk
 ## Konturlu kareler arasında EKRANDA bırakılacak en az boşluk (piksel).
 ## dot_spacing "renkli kare kenarları arası" boşluğu tanımlıyor, ama kontur
@@ -255,36 +255,29 @@ func _draw() -> void:
 				_draw_pawn(inv, scale, center_px, outline_half_px, color, alpha)
 				idx += 1
 
-## VEKİL PULU (0.0.340: siyah konturlu; 0.0.274 konsept "krem kenarlı"): içi parti renginde dolu;
-## (0.0.266: krem pul, parti renginin koyusunda kenar,
-## altında ahşap rengi sert gölge ve hafif yumuşak gölge. 0.0.267: dört
-## yumuşatılmış daire yerine pul başına TEK dörtgen; katmanları PAWN_SHADER
-## çizer (harita kayarken her karede yüzlerce daire çizmek kareyi 30-50 ms
-## uzatıyordu).
-const PAWN_LIP := 0.24
+## VEKİL NOKTASI: parti renginde dolu daire, koyu ince kontur. Nokta başına
+## TEK dörtgen; daireyi gölgelendirici çizer (yüzlerce daire çizmek harita
+## kayarken kareyi uzatıyordu).
 const PAWN_SHADER := """
 shader_type canvas_item;
+uniform vec4 outline_color : source_color = vec4(%s);
 float disc(vec2 p, vec2 c, float aa) {
 	return clamp((1.0 - length(p - c)) / aa + 0.5, 0.0, 1.0);
 }
 void fragment() {
 	// UV -> pul yarıçapı birimi; merkez (0,0), dörtgen alta gölge kadar uzun.
-	vec2 p = vec2(UV.x * 2.0 - 1.0, UV.y * (2.0 + 1.6 * %f) - 1.0);
+	vec2 p = UV * 2.0 - 1.0;
 	float aa = max(fwidth(p.x), 0.0001);
-	// 0.0.340 SİYAH KONTURLU DOLU PUL: altta parti renginin koyusu kalınlık,
-	// siyah halka (eskiden krem), içi partinin renginde dolu.
-	// Konsept A: düz pul, beyaz halka, gölge yok.
-	float unused_lip = %f;
-	vec4 col = vec4(1.0, 1.0, 1.0, disc(p, vec2(0.0), aa));
-	col = mix(col, vec4(COLOR.rgb, 1.0), disc(p / 0.7, vec2(0.0), aa / 0.7));
+	vec4 col = vec4(outline_color.rgb, disc(p, vec2(0.0), aa));
+	col = mix(col, vec4(COLOR.rgb, 1.0), disc(p / 0.8, vec2(0.0), aa / 0.8));
 	COLOR = vec4(col.rgb, col.a * COLOR.a);
 }
-""" % [PAWN_LIP, PAWN_LIP]
+""" % "%f, %f, %f, 1.0" % [UiTheme.BG.r, UiTheme.BG.g, UiTheme.BG.b]
 
 func _draw_pawn(inv: Transform2D, screen_scale: float, center_px: Vector2, half_px: int, color: Color, alpha: float) -> void:
 	var c: Vector2 = inv * center_px
 	var r := float(half_px) / screen_scale
-	draw_texture_rect(_white_texture, Rect2(c - Vector2(r, r), Vector2(2.0 * r, r * (2.0 + 1.6 * PAWN_LIP))),
+	draw_texture_rect(_white_texture, Rect2(c - Vector2(r, r), Vector2(2.0 * r, 2.0 * r)),
 		false, Color(color, alpha))
 
 ## Ekran piksel uzayında (tam sayı merkez, tam sayı yarıçap) antialiased daire;

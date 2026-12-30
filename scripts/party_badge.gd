@@ -1,76 +1,44 @@
 class_name PartyBadge
 extends RefCounted
-## Parti rengi ve simgesinden güncel yuvarlak pulu üretir.
-## Kendi partisi hardal kenarla vurgulanır.
+## PARTİ LOGOSU: parti renginde kare zemin + parti simgesi. Kendi partin ince
+## açık çerçeveyle ayrılır.
 
-## Kare kutuda, ortalanmış ve fareye geçirgen parti logosu (eski avatar
-## madalyonunun yeri; 0.0.356'da avatar özelliği kaldırıldı).
+const ICON_SHARE := 0.62
+
+## Ortalanmış ve fareye geçirgen logo.
 static func medal(party: Dictionary, side: float) -> Control:
-	var holder := Control.new()
-	holder.custom_minimum_size = Vector2(side, side)
-	holder.size = Vector2(side, side)
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	holder.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var logo := build(party, Vector2(side, side), 128 if side > 60.0 else 64)
-	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.add_child(logo)
-	return holder
+	var out := build(party, Vector2(side, side), 128 if side > 60.0 else 64)
+	out.size = Vector2(side, side)
+	out.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	out.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	out.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return out
 
 static func build(party: Dictionary, size: Vector2, icon_pixel_size: int, is_self: bool = false) -> Control:
-	var wrap := Control.new()
-	wrap.custom_minimum_size = size
-	wrap.mouse_filter = Control.MOUSE_FILTER_STOP
-
-	# KONSEPT A .emb: parti renginde düz daire, beyaz kenar; kendi partinde
-	# dışta lacivert halka. StyleBoxFlat kenarı dolgunun DIŞINA çizer: eskiden
-	# (BoardBox halkası dolgunun üstüne) yumuşatılmış dolgu kenarı halkanın
-	# dışına taşıyor, logonun çevresinde birkaç piksellik renkli çember kalıyordu.
-	var color: Color = party.get("bg_color", UiTheme.PANEL_LIGHT)
-	var inset := 0.0
+	var out := Control.new()
+	out.custom_minimum_size = size
+	out.mouse_filter = Control.MOUSE_FILTER_STOP
+	var tile := Panel.new()
+	tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tile.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var style := UiSkin.flat(Color(party.get("bg_color", UiTheme.SLOT), 1.0), maxi(2, int(size.y * 0.1)))
 	if is_self:
-		inset = maxf(1.5, size.y * 0.06)
-		var outer := Panel.new()
-		outer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var ring := StyleBoxFlat.new()
-		ring.bg_color = UiTheme.INK
-		ring.set_corner_radius_all(int(ceil(size.y)))
-		ring.anti_aliasing = true
-		outer.add_theme_stylebox_override("panel", ring)
-		outer.set_anchors_preset(Control.PRESET_FULL_RECT)
-		wrap.add_child(outer)
-	var disc := Panel.new()
-	disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := StyleBoxFlat.new()
-	style.bg_color = color
-	style.set_corner_radius_all(int(ceil(size.y)))
-	style.set_border_width_all(int(roundf(maxf(1.5, size.y * 0.075))))
-	style.border_color = UiTheme.PANEL
-	style.anti_aliasing = true
-	disc.add_theme_stylebox_override("panel", style)
-	disc.set_anchors_preset(Control.PRESET_FULL_RECT)
-	disc.offset_left = inset
-	disc.offset_top = inset
-	disc.offset_right = -inset
-	disc.offset_bottom = -inset
-	wrap.add_child(disc)
-
+		style.set_border_width_all(maxi(1, int(roundf(size.y * 0.06))))
+		style.border_color = UiTheme.TEXT
+	tile.add_theme_stylebox_override("panel", style)
+	out.add_child(tile)
 	if party.has("icon_index"):
 		var icon := TextureRect.new()
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		# 0.0.386: logo, rozetteki gerçek boyunda (kenar payları düşülmüş) çizilir.
-		icon.texture = PartyPresets.get_icon_texture(party["icon_index"], icon_pixel_size, size.y * 0.56)
+		icon.texture = PartyPresets.get_icon_texture(party["icon_index"], icon_pixel_size, size.y * ICON_SHARE)
 		icon.modulate = party.get("icon_color", Color.WHITE)
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		icon.expand_mode = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.set_anchors_preset(Control.PRESET_FULL_RECT)
-		# 0.0.268: ikon %7,5 büyük (pay 0,24 -> 0,22).
-		var margin := size.y * 0.22
-		icon.offset_left = margin
-		icon.offset_top = margin - size.y * 0.03
-		icon.offset_right = -margin
-		icon.offset_bottom = -margin - size.y * 0.03
-		wrap.add_child(icon)
-
-	return wrap
+		var pad := (1.0 - ICON_SHARE) * 0.5
+		icon.anchor_left = pad
+		icon.anchor_top = pad
+		icon.anchor_right = 1.0 - pad
+		icon.anchor_bottom = 1.0 - pad
+		out.add_child(icon)
+	return out

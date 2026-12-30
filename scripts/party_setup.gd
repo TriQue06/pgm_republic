@@ -109,17 +109,17 @@ func _editing_bot() -> bool:
 # --- Kurulum -----------------------------------------------------------------------
 
 func _build_ui() -> void:
-	add_child(TableSurface.felt())
+	add_child(UiKit.backdrop())
 
 	var top := VBoxContainer.new()
 	top.position = Vector2(24, 12)
 	top.add_theme_constant_override("separation", 0)
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(top)
-	_title = UiTheme.mono_label(L.t("YENİ BİR PARTİ"), 26, UiTheme.WOOD_TEXT, true)
+	_title = UiKit.label(L.t("YENİ BİR PARTİ"), 26, UiTheme.TEXT, true)
 	top.add_child(_title)
 	# Sağ üstte Menü düğmesi var: hazır sayısı onun solunda.
-	_ready_count = UiTheme.mono_label("", 16, UiTheme.WOOD_TEXT_MUTED, true)
+	_ready_count = UiKit.label("", 16, UiTheme.TEXT_MUTED, true)
 	_ready_count.anchor_left = 1.0
 	_ready_count.anchor_right = 1.0
 	_ready_count.offset_left = -400
@@ -158,20 +158,21 @@ func _build_ui() -> void:
 	main.add_child(_build_step_panel())
 	main.add_child(_build_side())
 
-func _panel(width: float, accent: Color) -> Array:
-	var built := PopupKit.frame(width, accent)
-	var panel: PanelContainer = built[0]
+func _panel(width: float, _accent: Color) -> Array:
+	var body := UiKit.vbox(6)
+	var panel := UiKit.panel(UiSkin.board(), body)
+	panel.custom_minimum_size.x = width
 	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	return built
+	return [panel, body]
 
 func _build_step_panel() -> Control:
-	var built := _panel(0, UiTheme.GOLD)
+	var built := _panel(0, UiTheme.WARN)
 	var panel: PanelContainer = built[0]
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var body: VBoxContainer = built[1]
-	_step_title = UiTheme.mono_label("", 20, UiTheme.TEXT, true)
+	_step_title = UiKit.label("", 20, UiTheme.TEXT, true)
 	body.add_child(_step_title)
-	body.add_child(UiTheme.rule())
+	body.add_child(UiKit.rule())
 
 	var stack := Control.new()
 	stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -186,9 +187,9 @@ func _build_step_panel() -> Control:
 	_blocker.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_blocker.mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := StyleBoxFlat.new()
-	dim.bg_color = Color(UiTheme.PANEL_DARK, 0.72)
-	UiSkin.apply_style(_blocker, "panel", dim)
-	var lock_note := UiTheme.mono_label(L.t("Hazırsın. Değiştirmek için hazırlığı iptal et."), 16, UiTheme.GREEN, true)
+	dim.bg_color = Color(UiTheme.ROW, 0.72)
+	_blocker.add_theme_stylebox_override("panel", dim)
+	var lock_note := UiKit.label(L.t("Hazırsın. Değiştirmek için hazırlığı iptal et."), 16, UiTheme.OK, true)
 	lock_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lock_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_blocker.add_child(lock_note)
@@ -203,7 +204,7 @@ func _build_step_panel() -> Control:
 	_back_button.custom_minimum_size = Vector2(130, 44)
 	_back_button.pressed.connect(func(): _show_step(_neighbor_step(_step, -1)))
 	nav.add_child(_back_button)
-	_status = PopupKit.note("", UiTheme.TEXT_MUTED)
+	_status = UiKit.note("")
 	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -246,23 +247,23 @@ func _build_identity_page() -> Control:
 	name_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_col.add_theme_constant_override("separation", 6)
 	top.add_child(name_col)
-	name_col.add_child(PopupKit.section(L.t("Parti adı")))
+	name_col.add_child(UiKit.section(L.t("Parti adı")))
 	_name_edit = LineEdit.new()
 	_name_edit.placeholder_text = L.t("Parti adını yaz")
 	_name_edit.max_length = PartyManager.NAME_MAX_LENGTH
 	_name_edit.custom_minimum_size = Vector2(0, 46)
-	_name_edit.add_theme_font_override("font", UiTheme.mono(true))
+	_name_edit.add_theme_font_override("font", UiTheme.font(true))
 	_name_edit.add_theme_font_size_override("font_size", 22)
 	_name_edit.text_changed.connect(_on_party_name_changed)
 	name_col.add_child(_name_edit)
-	_name_hint = PopupKit.note("", UiTheme.TEXT_MUTED)
+	_name_hint = UiKit.note("")
 	name_col.add_child(_name_hint)
-	page.add_child(PopupKit.section(L.t("Renk")))
+	page.add_child(UiKit.section(L.t("Renk")))
 	_color_row = HFlowContainer.new()
 	_color_row.add_theme_constant_override("h_separation", 6)
 	_color_row.add_theme_constant_override("v_separation", 6)
 	page.add_child(_color_row)
-	page.add_child(PopupKit.section(L.t("Logo")))
+	page.add_child(UiKit.section(L.t("Logo")))
 	# 0.0.354: kategori düğmeleri: yerleşik "PGM Republic" ve lobide etkin her mod.
 	_icon_tabs = HFlowContainer.new()
 	_icon_tabs.add_theme_constant_override("h_separation", 6)
@@ -313,7 +314,7 @@ func _build_color_row() -> void:
 		btn.disabled = taken
 		btn.modulate = Color.WHITE if not taken else Color(0.7, 0.7, 0.7, 1.0)
 		var selected := color.is_equal_approx(_bg_color)
-		# 0.0.269: renkler de logolar gibi 3B yuvarlak pul; seçili renkte hardal halka.
+		# Seçili renk açık çerçeveyle işaretlenir.
 		_style_disc(btn, color, selected)
 		if not taken:
 			btn.pressed.connect(_on_color_selected.bind(i))
@@ -324,7 +325,7 @@ func _build_color_row() -> void:
 func _build_voters_page() -> Control:
 	var built := _scroll_page()
 	var page: VBoxContainer = built[1]
-	page.add_child(PopupKit.section(L.t("İdeoloji")))
+	page.add_child(UiKit.section(L.t("İdeoloji")))
 	var ideology := HBoxContainer.new()
 	ideology.add_theme_constant_override("separation", 16)
 	page.add_child(ideology)
@@ -337,13 +338,13 @@ func _build_voters_page() -> Control:
 	_leaning_box.alignment = BoxContainer.ALIGNMENT_CENTER
 	_leaning_box.add_theme_constant_override("separation", 8)
 	ideology.add_child(_leaning_box)
-	page.add_child(PopupKit.section(L.t("Seçmen grupları")))
+	page.add_child(UiKit.section(L.t("Seçmen grupları")))
 	_core_grid = GridContainer.new()
 	_core_grid.columns = 2
 	_core_grid.add_theme_constant_override("h_separation", 8)
 	_core_grid.add_theme_constant_override("v_separation", 8)
 	page.add_child(_core_grid)
-	page.add_child(PopupKit.note(L.t("Seçtiğin gruplarda %%%d sadık (3. seviye) seçmenle başlarsın, diğerlerinde %%%d. Zıt iki grup da seçilebilir.") % [
+	page.add_child(UiKit.note(L.t("Seçtiğin gruplarda %%%d sadık (3. seviye) seçmenle başlarsın, diğerlerinde %%%d. Zıt iki grup da seçilebilir.") % [
 		int(VoterGroups.CORE_START), int(VoterGroups.AFFINITY_NEUTRAL)], UiTheme.TEXT_MUTED))
 	return built[0]
 
@@ -372,7 +373,7 @@ func _build_leaning() -> void:
 		button.focus_mode = Control.FOCUS_NONE
 		button.custom_minimum_size = Vector2(0, 44)
 		button.add_theme_font_size_override("font_size", 15)
-		var face := Ideology.color(id).darkened(0.12) if selected else UiTheme.PANEL_LIGHT
+		var face := Ideology.color(id).darkened(0.12) if selected else UiTheme.ROW
 		UiSkin.skin_color_button(button, face)
 		var ink := UiSkin.text_on(face) if selected else UiTheme.TEXT
 		for prop in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
@@ -399,7 +400,7 @@ func _core_button(group: String) -> Button:
 	button.disabled = blocked
 	if blocked:
 		button.modulate.a = 0.5
-	var face := VoterGroups.color(group).darkened(0.25) if selected else UiTheme.PANEL_LIGHT
+	var face := VoterGroups.color(group).darkened(0.25) if selected else UiTheme.ROW
 	UiSkin.skin_color_button(button, face)
 	# Seçili kart grup renginde: yazılar o zeminde okunur renkte.
 	var ink := UiSkin.text_on(face) if selected else UiTheme.TEXT
@@ -419,16 +420,16 @@ func _core_button(group: String) -> Button:
 	texts.add_theme_constant_override("separation", 0)
 	texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(texts)
-	var t := UiTheme.mono_label(VoterGroups.title(group), 15, ink, true)
+	var t := UiKit.label(VoterGroups.title(group), 15, ink, true)
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texts.add_child(t)
-	var blurb := UiTheme.mono_label(String(VoterGroups.data(group).get("blurb", "")), 11,
+	var blurb := UiKit.label(String(VoterGroups.data(group).get("blurb", "")), 11,
 		ink if selected else UiTheme.TEXT_MUTED)
 	blurb.clip_text = true
 	blurb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texts.add_child(blurb)
 	if selected:
-		var mark := UiTheme.mono_label(L.t("SEÇİLİ"), 11, ink, true)
+		var mark := UiKit.label(L.t("SEÇİLİ"), 11, ink, true)
 		mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(mark)
@@ -441,14 +442,14 @@ func _build_side() -> Control:
 	var side := VBoxContainer.new()
 	side.custom_minimum_size = Vector2(SIDE_WIDTH, 0)
 	side.add_theme_constant_override("separation", 12)
-	var card := _panel(SIDE_WIDTH, UiTheme.GOLD)
+	var card := _panel(SIDE_WIDTH, UiTheme.WARN)
 	(card[0] as PanelContainer).size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	side.add_child(card[0])
 	_card_box = card[1]
-	var room := _panel(SIDE_WIDTH, UiTheme.PANEL_LIGHT)
+	var room := _panel(SIDE_WIDTH, UiTheme.ROW)
 	side.add_child(room[0])
 	var room_body: VBoxContainer = room[1]
-	room_body.add_child(PopupKit.section(L.t("Oda")))
+	room_body.add_child(UiKit.section(L.t("Oda")))
 	var scroll := SmoothScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -469,7 +470,7 @@ func _refresh_card() -> void:
 	for child in _card_box.get_children():
 		_card_box.remove_child(child)
 		child.queue_free()
-	_card_box.add_child(PopupKit.section(L.t("Bot adayı") if _editing_bot() else L.t("Aday kartın")))
+	_card_box.add_child(UiKit.section(L.t("Bot adayı") if _editing_bot() else L.t("Aday kartın")))
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 12)
 	_card_box.add_child(head)
@@ -479,10 +480,10 @@ func _refresh_card() -> void:
 	head.add_child(who)
 	var target := _edit_target if _editing_bot() else multiplayer.get_unique_id()
 	var full := PoliticianPresets.display_name(target)
-	var name_label := UiTheme.mono_label(full, 18, UiTheme.TEXT, true)
+	var name_label := UiKit.label(full, 18, UiTheme.TEXT, true)
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	who.add_child(name_label)
-	_card_box.add_child(UiTheme.rule())
+	_card_box.add_child(UiKit.rule())
 	var party_row := HBoxContainer.new()
 	party_row.add_theme_constant_override("separation", 10)
 	_card_box.add_child(party_row)
@@ -491,16 +492,16 @@ func _refresh_card() -> void:
 	party_texts.add_theme_constant_override("separation", 2)
 	party_texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	party_row.add_child(party_texts)
-	var pname := UiTheme.mono_label(_party_name if PartyManager.is_valid_name(_party_name) else L.t("parti adı yok"), 16,
+	var pname := UiKit.label(_party_name if PartyManager.is_valid_name(_party_name) else L.t("parti adı yok"), 16,
 		UiTheme.TEXT if PartyManager.is_valid_name(_party_name) else UiTheme.TEXT_DIM, true)
 	pname.clip_text = true
 	party_texts.add_child(pname)
 	var core_row := HFlowContainer.new()
 	core_row.add_theme_constant_override("h_separation", 4)
 	party_texts.add_child(core_row)
-	core_row.add_child(PopupKit.chip(Ideology.title(_leaning), Ideology.color(_leaning)))
+	core_row.add_child(UiKit.chip(Ideology.title(_leaning), Ideology.color(_leaning)))
 	for group in _core:
-		core_row.add_child(PopupKit.chip(VoterGroups.title(String(group)), VoterGroups.color(String(group))))
+		core_row.add_child(UiKit.chip(VoterGroups.title(String(group)), VoterGroups.color(String(group))))
 
 ## Parti logosu: oyundaki gibi gölgeli 3B pul (0.0.269; eskiden kare).
 func _logo(icon_index: int, color: Color, side: float) -> Control:
@@ -513,16 +514,10 @@ func _logo(icon_index: int, color: Color, side: float) -> Control:
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return badge
 
-## Yuvarlak 3B pul düğme (renk ve logo seçici): bütün durumlarda aynı boy, seçili
-## olanda hardal halka; üstüne gelince hafif açılır.
+## Renk / logo karesi: bütün durumlarda aynı boy, seçili olan çerçeveli.
 func _style_disc(btn: Button, color: Color, selected: bool) -> void:
-	var side := btn.custom_minimum_size.x
 	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
-		var tone := color.lightened(0.12) if state == "hover" else color
-		var style := VoterGroupIcon.pawn_style(tone, side)
-		if selected:
-			style.rings = [[0.0, maxf(2.0, side * 0.09), UiTheme.GOLD]]
-		style.content_margin_bottom = side * 0.087
+		var style := UiSkin.bordered(color.lightened(0.12) if state == "hover" else color, UiTheme.TEXT if selected else Color.TRANSPARENT, 2)
 		btn.add_theme_stylebox_override(state, style)
 
 func _refresh_players() -> void:
@@ -553,12 +548,12 @@ func _refresh_players() -> void:
 		texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		texts.add_theme_constant_override("separation", 0)
 		var player_name := String(MultiplayerManager.players.get(peer_id, {}).get("name", L.t("Sen")))
-		var player_label := PopupKit.label(player_name + (L.t(" (sen)") if int(peer_id) == my_id else "") \
+		var player_label := UiKit.label(player_name + (L.t(" (sen)") if int(peer_id) == my_id else "") \
 			+ (L.t(" · bot") if MultiplayerManager.is_bot(peer_id) else ""), 12, UiTheme.TEXT_MUTED)
 		player_label.clip_text = true
 		player_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		texts.add_child(player_label)
-		var party_label := UiTheme.mono_label(String(party.get("name", L.t("parti kuruyor…"))), 15, UiTheme.TEXT, true)
+		var party_label := UiKit.label(String(party.get("name", L.t("parti kuruyor…"))), 15, UiTheme.TEXT, true)
 		party_label.clip_text = true
 		party_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		texts.add_child(party_label)
@@ -574,11 +569,11 @@ func _refresh_players() -> void:
 			edit_button.add_theme_font_size_override("font_size", 14)
 			edit_button.custom_minimum_size = Vector2(40, 32)
 			edit_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			edit_button.modulate = UiTheme.GOLD if editing else Color.WHITE
+			edit_button.modulate = UiTheme.WARN if editing else Color.WHITE
 			edit_button.pressed.connect(_start_editing.bind(-1 if int(peer_id) == my_id else int(peer_id)))
 			row.add_child(edit_button)
-		var ready_label := UiTheme.mono_label(L.t("HAZIR") if PartyManager.is_ready(peer_id) else "…", 12,
-			UiTheme.GREEN if PartyManager.is_ready(peer_id) else UiTheme.TEXT_DIM, true)
+		var ready_label := UiKit.label(L.t("HAZIR") if PartyManager.is_ready(peer_id) else "…", 12,
+			UiTheme.OK if PartyManager.is_ready(peer_id) else UiTheme.TEXT_DIM, true)
 		ready_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(ready_label)
 		_players_list.add_child(row)
@@ -618,7 +613,7 @@ func _refresh() -> void:
 		var b: Button = _step_buttons[i]
 		var done := _step_done(i)
 		b.text = "%d · %s%s" % [i + 1, L.t(STEP_TITLES[i]), "" if done else ""]
-		var color := UiTheme.GOLD if i == _step else (UiTheme.GREEN_DARK if done else UiTheme.PANEL_LIGHT)
+		var color := UiTheme.ACCENT if i == _step else (UiTheme.OK if done else UiTheme.ROW)
 		UiSkin.skin_color_button(b, color)
 		var font_color := UiSkin.text_on(color)
 		for prop in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
@@ -639,18 +634,18 @@ func _refresh_nav() -> void:
 		_next_button.text = L.t("İleri") if not last else L.t("Kendi partine dön")
 		_next_button.disabled = false
 		_status.text = L.t("Bot düzenleniyor: değişiklikler anında kaydedilir.")
-		_status.add_theme_color_override("font_color", UiTheme.HEAD)
+		_status.add_theme_color_override("font_color", UiTheme.TEXT)
 		return
 	if _is_locked:
 		_next_button.text = L.t("İptal Et")
 		_next_button.disabled = false
 		_status.text = L.t("Herkesin hazır olması bekleniyor…")
-		_status.add_theme_color_override("font_color", UiTheme.GREEN)
+		_status.add_theme_color_override("font_color", UiTheme.OK)
 	elif last:
 		_next_button.text = L.t("Hazırım")
 		_next_button.disabled = not missing.is_empty()
 		_status.text = L.t("Eksik: %s") % ", ".join(missing) if not missing.is_empty() else L.t("Her şey tamam. Hazır olduğunda bas.")
-		_status.add_theme_color_override("font_color", UiTheme.TEXT_MUTED if missing.is_empty() else UiTheme.RED)
+		_status.add_theme_color_override("font_color", UiTheme.TEXT_MUTED if missing.is_empty() else UiTheme.BAD)
 	else:
 		_next_button.text = L.t("İleri")
 		_next_button.disabled = false
@@ -693,7 +688,7 @@ func _refresh_identity() -> void:
 	_preview_holder.add_child(_logo(_icon_index, _bg_color, PREVIEW_SIZE))
 	var valid := PartyManager.is_valid_name(_party_name)
 	_name_hint.text = L.t("%d-%d karakter") % [PartyManager.NAME_MIN_LENGTH, PartyManager.NAME_MAX_LENGTH]
-	_name_hint.add_theme_color_override("font_color", UiTheme.TEXT_MUTED if valid else UiTheme.RED)
+	_name_hint.add_theme_color_override("font_color", UiTheme.TEXT_MUTED if valid else UiTheme.BAD)
 	for child in _icon_grid.get_children():
 		_style_disc(child as Button, _bg_color, int(child.get_meta("icon_index", -1)) == _icon_index)
 	_build_color_row()
@@ -729,7 +724,7 @@ func _build_icon_grid() -> void:
 	if cats.is_empty():
 		return
 	var cat: Dictionary = cats[clampi(_icon_category, 0, cats.size() - 1)]
-	# 0.0.269: her logo partinin renginde 3B pul; seçili olanda hardal halka.
+	# Logolar partinin renginde; seçili olan açık çerçeveyle işaretlenir.
 	for i in range(int(cat["start"]), int(cat["start"]) + int(cat["count"])):
 		var btn := Button.new()
 		btn.focus_mode = Control.FOCUS_NONE

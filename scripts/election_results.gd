@@ -19,7 +19,7 @@ const BREAK_SECONDS := 2.4
 const TICKER_SPEED := 120.0
 const RANK_HYSTERESIS := 0.1
 const CANVAS := Vector2(1440, 810)
-const WOOD_DEEP := Color("5D3C1D")
+const WOOD_DEEP := UiTheme.BG
 ## Bir ekranın (sayfanın) tasarım boyu; üst bandın altından başlar.
 const PAGE := Vector2(1440, 678)
 const TOP := 74.0
@@ -298,7 +298,7 @@ func _refresh_parliament() -> void:
 		var n := int(seats.get(peer_id, 0))
 		assigned += n
 		entries.append({"seats": n, "color": _party_color(peer_id)})
-	entries.append({"seats": maxi(0, _sim.total_seats - assigned), "color": UiTheme.PANEL_LIGHT})
+	entries.append({"seats": maxi(0, _sim.total_seats - assigned), "color": UiTheme.ROW})
 	_parliament.set_results(entries)
 	var rows: Array = []
 	for peer_id in _sim.peer_ids:
@@ -338,9 +338,9 @@ func _refresh_map() -> void:
 		var list: Array = []
 		var total := int(_sim.province_seats.get(id, 0))
 		if c <= 0.0 or order.is_empty():
-			colors[id] = UiTheme.PANEL_LIGHT
+			colors[id] = UiTheme.ROW
 		else:
-			colors[id] = _party_color(order[0]).lerp(Color.WHITE, 0.18).lerp(UiTheme.PANEL_LIGHT, (1.0 - c) * 0.6)
+			colors[id] = _party_color(order[0]).lerp(Color.WHITE, 0.18).lerp(UiTheme.ROW, (1.0 - c) * 0.6)
 			for peer_id in order:
 				for i in int(seats[peer_id]):
 					list.append(_party_color(peer_id))
@@ -601,10 +601,10 @@ func _board(rect: Rect2, title: String, note: String) -> void:
 	panel.position = rect.position
 	panel.size = rect.size
 	_target.add_child(panel)
-	var head := _label(title, 21, UiTheme.TEAL)
+	var head := _label(title, 19, UiTheme.TEXT)
 	head.position = rect.position + Vector2(20, 13)
 	_target.add_child(head)
-	var small := _label(note, 13, UiTheme.TEXT_MUTED, UiTheme.body_black())
+	var small := _label(note, 13, UiTheme.TEXT_MUTED, UiTheme.font(true))
 	small.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	small.position = rect.position + Vector2(rect.size.x * 0.4, 18)
 	small.size = Vector2(rect.size.x * 0.6 - 22, 20)
@@ -612,14 +612,16 @@ func _board(rect: Rect2, title: String, note: String) -> void:
 	_boards.append(panel)
 
 func _build_ui() -> void:
-	add_child(TableSurface.felt())
+	add_child(UiKit.backdrop())
 	_canvas = Control.new()
 	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.size = CANVAS
 	add_child(_canvas)
 
-	# --- Üst ahşap bant ---
-	var band := TableSurface.wood("band")
+	# --- Üst bant ---
+	var band := Panel.new()
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	band.add_theme_stylebox_override("panel", UiSkin.band(SIDE_BOTTOM))
 	band.position = Vector2.ZERO
 	band.size = Vector2(CANVAS.x, 74)
 	_canvas.add_child(band)
@@ -628,7 +630,7 @@ func _build_ui() -> void:
 	_live.position = Vector2(24, 21)
 	_live.size = Vector2(108, 34)
 	band.add_child(_live)
-	var title := _label(L.t("SEÇİM GECESİ"), 34, UiTheme.WOOD_TEXT)
+	var title := _label(L.t("SEÇİM GECESİ"), 34, UiTheme.TEXT)
 	title.position = Vector2(148, 3)
 	title.add_theme_color_override("font_shadow_color", WOOD_DEEP)
 	title.add_theme_constant_override("shadow_offset_x", 0)
@@ -640,21 +642,21 @@ func _build_ui() -> void:
 	elif _has_pres:
 		kind_text += " + " + L.t("BAŞKANLIK SEÇİMİ")
 	var sub := _label("%s · %s" % [GameRules.election_label(CardManager.last_election_round).to_upper(), kind_text],
-		13, UiTheme.WOOD_TEXT_MUTED, UiTheme.body_black())
+		13, UiTheme.TEXT_MUTED, UiTheme.font(true))
 	sub.position = Vector2(150, 44)
 	band.add_child(sub)
 	_status_box = Panel.new()
 	_status_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_status_box.add_theme_stylebox_override("panel", UiSkin.flat(WOOD_DEEP, 6))
+	_status_box.add_theme_stylebox_override("panel", UiSkin.flat(WOOD_DEEP))
 	band.add_child(_status_box)
-	_status = _label("", 14, Color("FFD75A"))
+	_status = _label("", 14, UiTheme.WARN)
 	_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status_box.add_child(_status)
-	var counted_title := _label(L.t("AÇILAN SANDIK"), 16, UiTheme.WOOD_TEXT)
+	var counted_title := _label(L.t("AÇILAN SANDIK"), 16, UiTheme.TEXT)
 	counted_title.position = Vector2(1010, 8)
 	band.add_child(counted_title)
-	_counted_value = _label("", 27, UiTheme.WOOD_TEXT)
+	_counted_value = _label("", 27, UiTheme.TEXT)
 	_counted_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_counted_value.position = Vector2(1120, 0)
 	_counted_value.size = Vector2(150, 36)
@@ -663,10 +665,10 @@ func _build_ui() -> void:
 	_progress.position = Vector2(1010, 38)
 	_progress.size = Vector2(250, 10)
 	band.add_child(_progress)
-	_counted_done = _label("", 12, UiTheme.WOOD_TEXT_MUTED)
+	_counted_done = _label("", 12, UiTheme.TEXT_MUTED)
 	_counted_done.position = Vector2(1010, 51)
 	band.add_child(_counted_done)
-	_counted_wave = _label("", 12, UiTheme.WOOD_TEXT_MUTED)
+	_counted_wave = _label("", 12, UiTheme.TEXT_MUTED)
 	_counted_wave.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_counted_wave.position = Vector2(1120, 51)
 	_counted_wave.size = Vector2(150, 18)
@@ -716,7 +718,9 @@ func _add_map(sea: Panel) -> Node2D:
 	return map
 
 func _add_sea(rect: Rect2) -> Panel:
-	var sea := TableSurface.sea()
+	var sea := Panel.new()
+	sea.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sea.add_theme_stylebox_override("panel", UiSkin.flat(UiTheme.SEA))
 	sea.position = rect.position
 	sea.size = rect.size
 	_target.add_child(sea)
@@ -774,19 +778,19 @@ func _build_parl_page() -> void:
 func _build_ticker() -> void:
 	var ticker_bg := Panel.new()
 	ticker_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ticker_bg.add_theme_stylebox_override("panel", UiSkin.flat(UiTheme.PANEL_DARK, 0))
+	ticker_bg.add_theme_stylebox_override("panel", UiSkin.flat(UiTheme.ROW, 0))
 	ticker_bg.position = Vector2(0, 762)
 	ticker_bg.size = Vector2(CANVAS.x, 48)
 	_canvas.add_child(ticker_bg)
 	var edge := ColorRect.new()
-	edge.color = UiTheme.EDGE
+	edge.color = UiTheme.LINE
 	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	edge.position = Vector2(0, -3)
 	edge.size = Vector2(CANVAS.x, 3)
 	ticker_bg.add_child(edge)
 	var tag := Panel.new()
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tag.add_theme_stylebox_override("panel", UiSkin.flat(UiTheme.RED, 0))
+	tag.add_theme_stylebox_override("panel", UiSkin.flat(UiTheme.BAD, 0))
 	tag.size = Vector2(160, 48)
 	ticker_bg.add_child(tag)
 	var tag_label := _label(L.t("SON DAKİKA"), 21, Color.WHITE)
@@ -796,7 +800,7 @@ func _build_ticker() -> void:
 	tag.add_child(tag_label)
 	var clock_box := Panel.new()
 	clock_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	clock_box.add_theme_stylebox_override("panel", UiSkin.flat(UiTheme.TEAL, 0))
+	clock_box.add_theme_stylebox_override("panel", UiSkin.flat(UiTheme.ACCENT, 0))
 	clock_box.position = Vector2(CANVAS.x - 92, 0)
 	clock_box.size = Vector2(92, 48)
 	ticker_bg.add_child(clock_box)
@@ -819,30 +823,30 @@ func _build_overlays() -> void:
 	_breaking.position = Vector2(20, 672)
 	_breaking.size = Vector2((988.0 if _dual else CANVAS.x - 20.0) - 20.0, 84)
 	_breaking.show_headline(L.t("SEÇİM GECESİ"), L.t("Sandıklar açılıyor") if _has_parl else L.t("Başkanlık için sandıklar açılıyor"),
-		L.t("Sonuçlar kesin değildir, sayım devam ediyor"), UiTheme.TEAL, null)
+		L.t("Sonuçlar kesin değildir, sayım devam ediyor"), UiTheme.ACCENT, null)
 	_canvas.add_child(_breaking)
 
 	_stamp = PanelContainer.new()
 	_stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var stamp_style := UiSkin.flat(Color(UiTheme.PANEL_DARK, 0.93), 12)
-	stamp_style.border_color = UiTheme.RED
+	var stamp_style := UiSkin.flat(Color(UiTheme.ROW, 0.93))
+	stamp_style.border_color = UiTheme.BAD
 	stamp_style.set_border_width_all(5)
 	stamp_style.content_margin_left = 24
 	stamp_style.content_margin_right = 24
 	stamp_style.content_margin_top = 4
 	stamp_style.content_margin_bottom = 6
 	_stamp.add_theme_stylebox_override("panel", stamp_style)
-	var stamp_label := _label(L.t("KESİN OLMAYAN SONUÇLAR"), 42, UiTheme.RED)
+	var stamp_label := _label(L.t("KESİN OLMAYAN SONUÇLAR"), 42, UiTheme.BAD)
 	_stamp.add_child(stamp_label)
 	_canvas.add_child(_stamp)
 	_stamp.reset_size()
 	_stamp.pivot_offset = _stamp.size * 0.5
 	_stamp.position = Vector2(CANVAS.x * 0.5, 330) - _stamp.size * 0.5
-	_stamp.rotation = deg_to_rad(-7.0)
+	_stamp.rotation = 0.0
 	_stamp.hide()
 
 func _place_status() -> void:
-	var font := UiTheme.mono()
+	var font := UiTheme.font()
 	var w := font.get_string_size(_status.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 22.0
 	_status_box.position = Vector2(400, 26)
 	_status_box.size = Vector2(w, 24)
@@ -1092,7 +1096,7 @@ func _refresh_pres_map() -> void:
 		var p: Dictionary = _sample["provinces"][id]
 		var c := float(p["c"])
 		if c <= 0.0 or _pres_cands.is_empty():
-			colors[id] = UiTheme.PANEL_LIGHT
+			colors[id] = UiTheme.ROW
 			continue
 		var cs := _cand_shares(p["shares"])
 		var best := -1
@@ -1107,7 +1111,7 @@ func _refresh_pres_map() -> void:
 		var margin := float(cs[best]) - second
 		# Fark açıldıkça renk koyulaşır; kıl payı iller açık kalır.
 		var color := _party_color(best).lerp(Color.WHITE, 0.1 + 0.38 * (1.0 - clampf(margin / 25.0, 0.0, 1.0)))
-		colors[id] = color.lerp(UiTheme.PANEL_LIGHT, (1.0 - c) * 0.6)
+		colors[id] = color.lerp(UiTheme.ROW, (1.0 - c) * 0.6)
 	_map_pres.replace_province_colors(colors)
 
 func _refresh_pres_cities() -> void:
@@ -1239,7 +1243,7 @@ func _queue_parl_paper() -> void:
 		"subtitle": L.t("%s seçimi: %s %d vekille birinci (oy oranı %s).") % [
 			GameRules.election_label(CardManager.last_election_round), _party_name(winner), seats,
 			L.pct(float(CardManager.last_vote_shares.get(winner, 0.0)))],
-		"party": winner, "accent": UiTheme.GOLD, "stamp": L.t("BİRİNCİ PARTİ"), "sound": "law_passed",
+		"party": winner, "accent": UiTheme.WARN, "stamp": L.t("BİRİNCİ PARTİ"), "sound": "law_passed",
 		"status": L.t("%d VEKİL") % seats}])
 
 func _queue_pres_paper() -> void:
@@ -1263,7 +1267,7 @@ func _queue_pres_paper() -> void:
 	else:
 		_papers.append([key, {"headline": L.t("BAŞKANLIK İÇİN ADAY ÇIKMADI"),
 			"subtitle": L.t("Hiçbir parti aday göstermedi; bir sonraki tur yeniden aday gösterilebilir."),
-			"party": -1, "accent": UiTheme.RED, "stamp": L.t("MAKAM BOŞ"), "sound": "law_rejected",
+			"party": -1, "accent": UiTheme.BAD, "stamp": L.t("MAKAM BOŞ"), "sound": "law_rejected",
 			"status": L.t("ADAY YOK")}])
 
 func _next_paper() -> bool:
@@ -1276,7 +1280,7 @@ func _next_paper() -> bool:
 func _label(text: String, font_size: int, color: Color, font: Font = null) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_override("font", font if font != null else UiTheme.mono())
+	label.add_theme_font_override("font", font if font != null else UiTheme.font())
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1290,10 +1294,10 @@ class LiveBadge extends Control:
 	var blink := 0.0
 
 	func _draw() -> void:
-		draw_style_box(UiSkin.flat(UiTheme.RED, 7), Rect2(Vector2.ZERO, size))
+		draw_style_box(UiSkin.flat(UiTheme.BAD), Rect2(Vector2.ZERO, size))
 		var a := 0.2 + 0.8 * absf(cos(blink * 3.2))
 		draw_circle(Vector2(17, size.y * 0.5), 5, Color(1, 1, 1, a))
-		var font := UiTheme.mono()
+		var font := UiTheme.font()
 		draw_string(font, Vector2(29, size.y * 0.5 + 8), text, HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, 21, Color.WHITE)
 
 ## Açılan sandık çubuğu; veri akışında parlar.
@@ -1303,14 +1307,13 @@ class ProgressStrip extends Control:
 	var blink := 0.0
 
 	func _draw() -> void:
-		var r := size.y * 0.5
-		draw_style_box(UiSkin.flat(Color("5D3C1D"), int(r)), Rect2(Vector2.ZERO, size))
+		draw_style_box(UiSkin.flat(UiTheme.SLOT, 2), Rect2(Vector2.ZERO, size))
 		var w := size.x * clampf(value, 0.0, 1.0)
 		if w > 1.0:
-			var color := UiTheme.GOLD
+			var color := UiTheme.ACCENT
 			if surge:
-				color = color.lerp(Color("FFF1B8"), 0.5 + 0.5 * sin(blink * 18.0))
-			draw_style_box(UiSkin.flat(color, int(r)), Rect2(0, 0, maxf(w, size.y), size.y))
+				color = color.lerp(UiTheme.TEXT, 0.5 + 0.5 * sin(blink * 18.0))
+			draw_style_box(UiSkin.flat(color, 2), Rect2(0, 0, w, size.y))
 
 ## En büyük üç ilden biri: sayım halkası, ilk üç parti, vekil kareleri, durum.
 class CityCard extends Control:
@@ -1321,24 +1324,24 @@ class CityCard extends Control:
 	var pawns: Array = []
 	var status := ""
 	var closed := false
-	var winner_color := UiTheme.TEAL
+	var winner_color := UiTheme.ACCENT
 	## Boş değilse "%d vekil" yerine yazılır (başkanlık ekranı).
 	var sub := ""
 	var _card := UiSkin.card()
 
 	func _draw() -> void:
 		draw_style_box(_card, Rect2(Vector2.ZERO, size))
-		var font := UiTheme.mono()
-		var body := UiTheme.body_black()
+		var font := UiTheme.font()
+		var body := UiTheme.font(true)
 		# Sayım halkası
 		var rc := Vector2(26, 27)
 		draw_arc(rc, 15, 0, TAU, 40, UiTheme.SLOT, 5, true)
 		if counted > 0.0:
-			draw_arc(rc, 15, -PI * 0.5, -PI * 0.5 + TAU * clampf(counted, 0, 1), 40, UiTheme.TEAL, 5, true)
+			draw_arc(rc, 15, -PI * 0.5, -PI * 0.5 + TAU * clampf(counted, 0, 1), 40, UiTheme.ACCENT, 5, true)
 		var pct := L.pct(counted * 100.0, 0)
-		draw_string(font, rc + Vector2(-16, 4), pct, HORIZONTAL_ALIGNMENT_CENTER, 32, 10, UiTheme.INK)
+		draw_string(font, rc + Vector2(-16, 4), pct, HORIZONTAL_ALIGNMENT_CENTER, 32, 10, UiTheme.TEXT)
 		var fs := RaceColumnsHelper.fit(font, title, size.x - 54, 17, 12)
-		draw_string(font, Vector2(48, 25), title, HORIZONTAL_ALIGNMENT_LEFT, size.x - 54, fs, UiTheme.INK)
+		draw_string(font, Vector2(48, 25), title, HORIZONTAL_ALIGNMENT_LEFT, size.x - 54, fs, UiTheme.TEXT)
 		draw_string(body, Vector2(48, 41), sub if sub != "" else L.t("%d vekil") % seats, HORIZONTAL_ALIGNMENT_LEFT, size.x - 54, 11, UiTheme.TEXT_MUTED)
 		# İlk üç parti
 		var top := 0.0
@@ -1348,13 +1351,13 @@ class CityCard extends Control:
 			var e: Dictionary = lines[i]
 			var y := 54.0 + i * 25.0
 			draw_pawn_static(self, Vector2(17, y + 10), 10, e["color"], e["icon"])
-			draw_string(font, Vector2(33, y + 9), String(e["name"]), HORIZONTAL_ALIGNMENT_LEFT, size.x - 92, 12, UiTheme.INK)
+			draw_string(font, Vector2(33, y + 9), String(e["name"]), HORIZONTAL_ALIGNMENT_LEFT, size.x - 92, 12, UiTheme.TEXT)
 			var bar := Rect2(33, y + 13, size.x - 92, 6)
 			draw_style_box(UiSkin.flat(UiTheme.SLOT, 3), bar)
 			bar.size.x *= clampf(float(e["percent"]) / maxf(1.0, top), 0, 1)
 			if bar.size.x > 0:
 				draw_style_box(UiSkin.flat(e["color"], 3), bar)
-			draw_string(font, Vector2(size.x - 58, y + 18), L.pct(float(e["percent"])), HORIZONTAL_ALIGNMENT_RIGHT, 50, 15, UiTheme.INK)
+			draw_string(font, Vector2(size.x - 58, y + 18), L.pct(float(e["percent"])), HORIZONTAL_ALIGNMENT_RIGHT, 50, 15, UiTheme.TEXT)
 		# Vekil kareleri
 		var per_row := maxi(1, int((size.x - 20) / 11.0))
 		for i in seats:
@@ -1366,11 +1369,11 @@ class CityCard extends Control:
 			var sfs := RaceColumnsHelper.fit(font, status, size.x - 32, 12, 9)
 			var w := font.get_string_size(status, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs).x + 16
 			var box := Rect2(8, size.y - 30, w, 22)
-			draw_style_box(UiSkin.flat(winner_color if closed else UiTheme.SLOT, 6), box)
-			draw_string(font, box.position + Vector2(8, 16), status, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs, Color.WHITE if closed else UiTheme.TEAL)
+			draw_style_box(UiSkin.flat(winner_color if closed else UiTheme.SLOT), box)
+			draw_string(font, box.position + Vector2(8, 16), status, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs, Color.WHITE if closed else UiTheme.ACCENT)
 
 	static func draw_pawn_static(ci: CanvasItem, center: Vector2, radius: float, color: Color, icon: Texture2D) -> void:
-		ci.draw_circle(center, radius, color, true, -1.0, true)
+		ci.draw_style_box(UiSkin.flat(color, 2), Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0))
 		if icon != null:
 			ci.draw_texture_rect(icon, Rect2(center - Vector2.ONE * radius * 0.62, Vector2.ONE * radius * 1.24), false)
 
@@ -1382,8 +1385,8 @@ class RaceColumns extends Control:
 	var scale_max := 35.0
 
 	func _draw() -> void:
-		var font := UiTheme.mono()
-		var body := UiTheme.body_black()
+		var font := UiTheme.font()
+		var body := UiTheme.font(true)
 		var left := 46.0
 		var top := 88.0
 		var bottom := size.y - 118.0
@@ -1392,7 +1395,7 @@ class RaceColumns extends Control:
 		var v := step
 		while v <= scale_max + 0.01:
 			var gy := bottom - gh * v / scale_max
-			draw_line(Vector2(left, gy), Vector2(size.x, gy), UiTheme.PANEL_LIGHT, 1.0)
+			draw_line(Vector2(left, gy), Vector2(size.x, gy), UiTheme.ROW, 1.0)
 			draw_string(font, Vector2(0, gy + 5), L.pct(v, 0), HORIZONTAL_ALIGNMENT_LEFT, left - 6, 13, UiTheme.TEXT_DIM)
 			v += step
 		var n := maxi(1, rows.size())
@@ -1407,50 +1410,42 @@ class RaceColumns extends Control:
 			if h > 0.5:
 				if r["me"]:
 					var ring := StyleBoxFlat.new()
-					ring.bg_color = UiTheme.GOLD
-					ring.set_corner_radius_all(12)
-					ring.corner_radius_bottom_left = 4
-					ring.corner_radius_bottom_right = 4
-					draw_style_box(ring, bar.grow(3))
+					ring.bg_color = UiTheme.TEXT
+					ring.set_corner_radius_all(3)
+					draw_style_box(ring, bar.grow(2))
 				var sb := StyleBoxFlat.new()
 				sb.bg_color = Color(color, alpha)
-				sb.corner_radius_top_left = 10
-				sb.corner_radius_top_right = 10
-				sb.corner_radius_bottom_left = 3
-				sb.corner_radius_bottom_right = 3
+				sb.set_corner_radius_all(2)
 				sb.anti_aliasing = true
 				draw_style_box(sb, bar)
-				if h > 18.0:
-					draw_rect(Rect2(bar.position.x + bar.size.x * 0.22, bar.position.y + 8, bar.size.x * 0.2, h - 16), Color(1, 1, 1, 0.22 * alpha))
-					draw_rect(Rect2(bar.position.x, bottom - 5, bar.size.x, 5), Color(0, 0, 0, 0.14 * alpha))
 			var cx := x + col_w * 0.5
 			draw_pawn_static(self, Vector2(cx, bottom - h - 25), 20, color, r["icon"], alpha)
 			var pct := L.pct(float(r["percent"]))
 			var pfs := RaceColumnsHelper.fit(font, pct, (slot if n > 1 else 120.0) - 6.0, 25, 13)
-			draw_string(font, Vector2(cx - 50, bottom - h - 53), pct, HORIZONTAL_ALIGNMENT_CENTER, 100, pfs, Color(UiTheme.INK, alpha))
+			draw_string(font, Vector2(cx - 50, bottom - h - 53), pct, HORIZONTAL_ALIGNMENT_CENTER, 100, pfs, Color(UiTheme.TEXT, alpha))
 			# Alt bilgiler
 			var name := String(r["name"])
 			var nfs := RaceColumnsHelper.fit(font, name, col_w + 26, 16, 10)
-			draw_string(font, Vector2(cx - (col_w + 26) * 0.5, bottom + 22), name, HORIZONTAL_ALIGNMENT_CENTER, col_w + 26, nfs, Color(UiTheme.INK, alpha))
+			draw_string(font, Vector2(cx - (col_w + 26) * 0.5, bottom + 22), name, HORIZONTAL_ALIGNMENT_CENTER, col_w + 26, nfs, Color(UiTheme.TEXT, alpha))
 			if r["me"]:
 				var chip := Rect2(cx - 18, bottom + 28, 36, 16)
-				draw_style_box(UiSkin.flat(UiTheme.GOLD, 4), chip)
-				draw_string(font, chip.position + Vector2(0, 13), L.t("SEN"), HORIZONTAL_ALIGNMENT_CENTER, chip.size.x, 12, UiTheme.TEXT_ON_GOLD)
-			draw_string(font, Vector2(cx - 40, bottom + 74), str(r["seats"]), HORIZONTAL_ALIGNMENT_CENTER, 80, 30, Color(UiTheme.TEAL, alpha))
+				draw_style_box(UiSkin.flat(UiTheme.WARN, 4), chip)
+				draw_string(font, chip.position + Vector2(0, 13), L.t("SEN"), HORIZONTAL_ALIGNMENT_CENTER, chip.size.x, 12, UiTheme.BG)
+			draw_string(font, Vector2(cx - 40, bottom + 74), str(r["seats"]), HORIZONTAL_ALIGNMENT_CENTER, 80, 30, Color(UiTheme.TEXT, alpha))
 			draw_string(body, Vector2(cx - 40, bottom + 89), L.t("vekil"), HORIZONTAL_ALIGNMENT_CENTER, 80, 11, UiTheme.TEXT_MUTED)
 			var rank := int(roundf(float(r["rank"]))) + 1
 			var badge := Rect2(cx - 17, bottom + 96, 34, 20)
-			draw_style_box(UiSkin.flat(UiTheme.RED if r["lead"] else UiTheme.TEAL, 6), badge)
+			draw_style_box(UiSkin.flat(UiTheme.BAD if r["lead"] else UiTheme.ACCENT), badge)
 			draw_string(font, badge.position + Vector2(0, 16), "%d." % rank, HORIZONTAL_ALIGNMENT_CENTER, badge.size.x, 15, Color.WHITE)
 		# Baraj çizgisi en üstte.
 		if threshold > 0.0:
 			var ty := bottom - gh * threshold / scale_max
-			draw_dashed_line(Vector2(left - 2, ty), Vector2(size.x, ty), UiTheme.RED, 2.0, 8.0)
-			draw_string(font, Vector2(0, ty - 4), L.t("BARAJ"), HORIZONTAL_ALIGNMENT_LEFT, left - 4, 11, UiTheme.RED)
-			draw_string(font, Vector2(0, ty + 12), L.pct(threshold, 0), HORIZONTAL_ALIGNMENT_LEFT, left - 4, 13, UiTheme.RED)
+			draw_dashed_line(Vector2(left - 2, ty), Vector2(size.x, ty), UiTheme.BAD, 2.0, 8.0)
+			draw_string(font, Vector2(0, ty - 4), L.t("BARAJ"), HORIZONTAL_ALIGNMENT_LEFT, left - 4, 11, UiTheme.BAD)
+			draw_string(font, Vector2(0, ty + 12), L.pct(threshold, 0), HORIZONTAL_ALIGNMENT_LEFT, left - 4, 13, UiTheme.BAD)
 
 	static func draw_pawn_static(ci: CanvasItem, center: Vector2, radius: float, color: Color, icon: Texture2D, alpha: float) -> void:
-		ci.draw_circle(center, radius, Color(color, alpha), true, -1.0, true)
+		ci.draw_style_box(UiSkin.flat(Color(color, alpha), 2), Rect2(center - Vector2(radius, radius), Vector2(radius, radius) * 2.0))
 		if icon != null:
 			ci.draw_texture_rect(icon, Rect2(center - Vector2.ONE * radius * 0.62, Vector2.ONE * radius * 1.24), false, Color(1, 1, 1, alpha))
 
@@ -1475,10 +1470,10 @@ class MajorityMark extends Control:
 		var radius := diagram.arc_width() * 0.5
 		var a := PI * (1.0 - (float(majority) - 0.5) / float(total))
 		var dir := Vector2(cos(a), -sin(a))
-		draw_dashed_line(origin + dir * radius * 0.4, origin + dir * radius * 1.03, UiTheme.RED, 2.0, 5.0)
-		var font := UiTheme.mono()
+		draw_dashed_line(origin + dir * radius * 0.4, origin + dir * radius * 1.03, UiTheme.BAD, 2.0, 5.0)
+		var font := UiTheme.font()
 		var tip := origin + dir * radius * 1.03
-		draw_string(font, Vector2(tip.x - 70, tip.y - 6), L.t("%d ÇOĞUNLUK") % majority, HORIZONTAL_ALIGNMENT_CENTER, 140, 12, UiTheme.RED)
+		draw_string(font, Vector2(tip.x - 70, tip.y - 6), L.t("%d ÇOĞUNLUK") % majority, HORIZONTAL_ALIGNMENT_CENTER, 140, 12, UiTheme.BAD)
 
 ## Meclis dağılımı: vekil sayısına göre partiler, çoğunluğa kadar dolan çubuk;
 ## altta çoğunluk durumu ve en güçlü ikili.
@@ -1489,8 +1484,8 @@ class SeatTally extends Control:
 	func _draw() -> void:
 		if rows.is_empty():
 			return
-		var font := UiTheme.mono()
-		var body := UiTheme.body_black()
+		var font := UiTheme.font()
+		var body := UiTheme.font(true)
 		var order := rows.duplicate()
 		order.sort_custom(func(a, b):
 			if int(a["seats"]) != int(b["seats"]):
@@ -1503,34 +1498,34 @@ class SeatTally extends Control:
 			var y := i * rh
 			var alpha := 0.5 if r["below"] else 1.0
 			if r["me"]:
-				draw_style_box(UiSkin.flat(Color(UiTheme.GOLD, 0.22), 8), Rect2(-6, y + 1, size.x + 12, rh - 2))
+				draw_style_box(UiSkin.flat(Color(UiTheme.WARN, 0.22)), Rect2(-6, y + 1, size.x + 12, rh - 2))
 			RaceColumns.draw_pawn_static(self, Vector2(14, y + rh * 0.5), minf(14, rh * 0.34), r["color"], r["icon"], alpha)
 			var name := String(r["name"])
-			draw_string(font, Vector2(36, y + rh * 0.46), name, HORIZONTAL_ALIGNMENT_LEFT, size.x - 120, 16, Color(UiTheme.INK, alpha))
+			draw_string(font, Vector2(36, y + rh * 0.46), name, HORIZONTAL_ALIGNMENT_LEFT, size.x - 120, 16, Color(UiTheme.TEXT, alpha))
 			if r["me"]:
 				var nw := minf(size.x - 120, font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x)
 				var chip := Rect2(42 + nw, y + rh * 0.46 - 13, 32, 15)
-				draw_style_box(UiSkin.flat(UiTheme.GOLD, 4), chip)
-				draw_string(font, chip.position + Vector2(0, 12), L.t("SEN"), HORIZONTAL_ALIGNMENT_CENTER, chip.size.x, 11, UiTheme.TEXT_ON_GOLD)
+				draw_style_box(UiSkin.flat(UiTheme.WARN, 4), chip)
+				draw_string(font, chip.position + Vector2(0, 12), L.t("SEN"), HORIZONTAL_ALIGNMENT_CENTER, chip.size.x, 11, UiTheme.BG)
 			var bar := Rect2(36, y + rh * 0.46 + 5, size.x - 110, 6)
 			draw_style_box(UiSkin.flat(UiTheme.SLOT, 3), bar)
 			var fill := clampf(float(r["seats"]) / maxf(1.0, majority), 0.0, 1.0)
 			if fill > 0.0:
 				draw_style_box(UiSkin.flat(Color(r["color"], alpha), 3), Rect2(bar.position, Vector2(maxf(6.0, bar.size.x * fill), bar.size.y)))
-			draw_string(font, Vector2(size.x - 66, y + rh * 0.5 + 9), str(r["seats"]), HORIZONTAL_ALIGNMENT_RIGHT, 64, 25, Color(UiTheme.TEAL, alpha))
+			draw_string(font, Vector2(size.x - 66, y + rh * 0.5 + 9), str(r["seats"]), HORIZONTAL_ALIGNMENT_RIGHT, 64, 25, Color(UiTheme.TEXT, alpha))
 		# Çoğunluk durumu
 		var fy := size.y - footer + 10
-		draw_line(Vector2(0, fy - 4), Vector2(size.x, fy - 4), UiTheme.PANEL_LIGHT, 1.0)
+		draw_line(Vector2(0, fy - 4), Vector2(size.x, fy - 4), UiTheme.ROW, 1.0)
 		var first: Dictionary = order[0]
 		if int(first["seats"]) >= majority:
-			draw_string(font, Vector2(0, fy + 22), L.t("%s TEK BAŞINA ÇOĞUNLUKTA") % String(first["name"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, size.x, 16, UiTheme.GREEN_DARK)
+			draw_string(font, Vector2(0, fy + 22), L.t("%s TEK BAŞINA ÇOĞUNLUKTA") % String(first["name"]).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, size.x, 16, UiTheme.OK)
 		else:
-			draw_string(font, Vector2(0, fy + 22), L.t("TEK BAŞINA ÇOĞUNLUK YOK"), HORIZONTAL_ALIGNMENT_LEFT, size.x, 16, UiTheme.RED)
+			draw_string(font, Vector2(0, fy + 22), L.t("TEK BAŞINA ÇOĞUNLUK YOK"), HORIZONTAL_ALIGNMENT_LEFT, size.x, 16, UiTheme.BAD)
 		if order.size() > 1:
 			var second: Dictionary = order[1]
 			var pair := int(first["seats"]) + int(second["seats"])
 			var text := L.t("En güçlü ikili: %s + %s · %d vekil") % [first["name"], second["name"], pair]
-			draw_string(body, Vector2(0, fy + 44), text, HORIZONTAL_ALIGNMENT_LEFT, size.x, 13, UiTheme.GREEN_DARK if pair >= majority else UiTheme.TEXT_MUTED)
+			draw_string(body, Vector2(0, fy + 44), text, HORIZONTAL_ALIGNMENT_LEFT, size.x, 13, UiTheme.OK if pair >= majority else UiTheme.TEXT_MUTED)
 
 ## Kayan SON DAKİKA bandı: haberler sırayla sağdan girer; bant boşalınca
 ## güncel sıralama ya da genel bir cümle eklenir.
@@ -1552,7 +1547,7 @@ class TickerStrip extends Control:
 			_pending.pop_front()
 
 	func advance(delta: float, speed: float) -> void:
-		var font := UiTheme.body_black()
+		var font := UiTheme.font(true)
 		for e in _entries:
 			e["x"] = float(e["x"]) - speed * delta
 		while not _entries.is_empty() and float(_entries[0]["x"]) + float(_entries[0]["w"]) < -20.0:
@@ -1570,13 +1565,13 @@ class TickerStrip extends Control:
 		queue_redraw()
 
 	func _draw() -> void:
-		var font := UiTheme.body_black()
+		var font := UiTheme.font(true)
 		var cy := size.y * 0.5
 		for e in _entries:
 			var x := float(e["x"])
 			var d := 5.0
-			draw_colored_polygon(PackedVector2Array([Vector2(x, cy - d), Vector2(x + d, cy), Vector2(x, cy + d), Vector2(x - d, cy)]), UiTheme.RED)
-			draw_string(font, Vector2(x + 16, cy + 7), String(e["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, FS, UiTheme.INK)
+			draw_colored_polygon(PackedVector2Array([Vector2(x, cy - d), Vector2(x + d, cy), Vector2(x, cy + d), Vector2(x - d, cy)]), UiTheme.BAD)
+			draw_string(font, Vector2(x + 16, cy + 7), String(e["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, FS, UiTheme.TEXT)
 
 ## MANŞET SATIRI: alttaki gazete manşeti kutusu. Yeni manşet aşağıdan
 ## kayarak gelir, eskisi yukarı çıkar; geldiği an çerçeve altın parlar.
@@ -1605,7 +1600,7 @@ class HeadlineStrip extends Control:
 
 	func _draw() -> void:
 		var rect := Rect2(Vector2.ZERO, size)
-		draw_style_box(UiSkin.flat(UiTheme.PANEL_DARK, 10), rect)
+		draw_style_box(UiSkin.flat(UiTheme.ROW), rect)
 		var e := 1.0 - pow(1.0 - _in, 3.0)
 		if not _prev.is_empty() and _in < 1.0:
 			_item(_prev, -e * size.y)
@@ -1613,19 +1608,19 @@ class HeadlineStrip extends Control:
 			_item(_cur, (1.0 - e) * size.y)
 		var ring := StyleBoxFlat.new()
 		ring.draw_center = false
-		ring.set_corner_radius_all(10)
+		ring.set_corner_radius_all(UiTheme.RADIUS)
 		ring.set_border_width_all(3)
-		ring.border_color = UiTheme.EDGE.lerp(UiTheme.GOLD, _flash)
+		ring.border_color = UiTheme.LINE.lerp(UiTheme.WARN, _flash)
 		draw_style_box(ring, rect)
 
 	func _item(item: Dictionary, dy: float) -> void:
-		var font := UiTheme.mono()
-		var body := UiTheme.body_black()
+		var font := UiTheme.font()
+		var body := UiTheme.font(true)
 		var h := size.y
 		var tag := String(item["tag"])
 		var tag_w := maxf(132.0, font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 28.0)
 		var color: Color = item["color"]
-		draw_rect(Rect2(0, dy, tag_w, h), UiTheme.RED if tag != L.t("SEÇİM GECESİ") else UiTheme.TEAL)
+		draw_rect(Rect2(0, dy, tag_w, h), UiTheme.BAD if tag != L.t("SEÇİM GECESİ") else UiTheme.ACCENT)
 		draw_string(font, Vector2(0, dy + h * 0.5 - 2), L.t("MANŞET"), HORIZONTAL_ALIGNMENT_CENTER, tag_w, 13, Color(1, 1, 1, 0.75))
 		draw_string(font, Vector2(0, dy + h * 0.5 + 20), tag, HORIZONTAL_ALIGNMENT_CENTER, tag_w, 18, Color.WHITE)
 		draw_rect(Rect2(tag_w, dy, 10, h), color)
@@ -1634,7 +1629,7 @@ class HeadlineStrip extends Control:
 		var tx := px + 26 + 18
 		var head := String(item["head"])
 		var room := size.x - tx - 18
-		draw_string(font, Vector2(tx, dy + h * 0.5 + 4), head, HORIZONTAL_ALIGNMENT_LEFT, room, RaceColumnsHelper.fit(font, head, room, 34, 18), UiTheme.INK)
+		draw_string(font, Vector2(tx, dy + h * 0.5 + 4), head, HORIZONTAL_ALIGNMENT_LEFT, room, RaceColumnsHelper.fit(font, head, room, 34, 18), UiTheme.TEXT)
 		draw_string(body, Vector2(tx + 2, dy + h * 0.5 + 28), String(item["sub"]), HORIZONTAL_ALIGNMENT_LEFT, room, 16, UiTheme.TEXT_MUTED)
 
 ## BAŞKANLIK YARIŞI: üstte bütün adayları tek şeritte gösteren oy çubuğu ve
@@ -1649,19 +1644,19 @@ class CandidateRace extends Control:
 	var finalists: Array = []
 
 	func _draw() -> void:
-		var font := UiTheme.mono()
-		var body := UiTheme.body_black()
+		var font := UiTheme.font()
+		var body := UiTheme.font(true)
 		if rows.is_empty():
 			var c := Vector2(size.x * 0.5, 190)
 			PresidentSeal.draw_seal(self, c, 92)
 			draw_circle(c, 96, Color(UiTheme.PANEL, 0.55))
-			draw_string(font, Vector2(0, 352), L.t("ADAY ÇIKMADI"), HORIZONTAL_ALIGNMENT_CENTER, size.x, 34, UiTheme.RED)
+			draw_string(font, Vector2(0, 352), L.t("ADAY ÇIKMADI"), HORIZONTAL_ALIGNMENT_CENTER, size.x, 34, UiTheme.BAD)
 			draw_string(body, Vector2(0, 386), L.t("Hiçbir parti başkan adayı göstermedi."), HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, UiTheme.TEXT_MUTED)
 			draw_string(body, Vector2(0, 410), L.t("Bir sonraki turun sonunda yeniden sandık kurulur."), HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, UiTheme.TEXT_MUTED)
 			return
 		# Tek şerit: adaylar oy oranı kadar yer kaplar, %50 çizgisi ortada.
 		var bar := Rect2(0, 30, size.x, 40)
-		draw_style_box(UiSkin.flat(UiTheme.SLOT, 6), bar)
+		draw_style_box(UiSkin.flat(UiTheme.SLOT), bar)
 		var by_rank := rows.duplicate()
 		by_rank.sort_custom(func(a, b): return float(a["rank"]) < float(b["rank"]))
 		var x := bar.position.x
@@ -1674,9 +1669,9 @@ class CandidateRace extends Control:
 					draw_string(font, Vector2(x, bar.position.y + 28), L.pct(float(r["share"]), 0), HORIZONTAL_ALIGNMENT_CENTER, w, 20, Color.WHITE)
 			x += w
 		var mx := bar.position.x + bar.size.x * 0.5
-		draw_line(Vector2(mx, 14), Vector2(mx, bar.end.y + 8), UiTheme.INK, 3.0)
+		draw_line(Vector2(mx, 14), Vector2(mx, bar.end.y + 8), UiTheme.TEXT, 3.0)
 		draw_dashed_line(Vector2(mx, 14), Vector2(mx, bar.end.y + 8), Color.WHITE, 1.5, 5.0)
-		draw_string(font, Vector2(mx - 90, 10), L.t("%50 + 1 KAZANIR"), HORIZONTAL_ALIGNMENT_CENTER, 180, 14, UiTheme.RED)
+		draw_string(font, Vector2(mx - 90, 10), L.t("%50 + 1 KAZANIR"), HORIZONTAL_ALIGNMENT_CENTER, 180, 14, UiTheme.BAD)
 		draw_string(body, Vector2(0, bar.end.y + 22), L.t("AÇILAN SANDIK %s") % L.pct(counted), HORIZONTAL_ALIGNMENT_LEFT, size.x * 0.5 - 10, 12, UiTheme.TEXT_MUTED)
 		if runoff:
 			draw_string(body, Vector2(size.x * 0.5 + 10, bar.end.y + 22), L.t("İKİ ADAY · TEK TUR"), HORIZONTAL_ALIGNMENT_RIGHT, size.x * 0.5 - 10, 12, UiTheme.TEXT_MUTED)
@@ -1695,12 +1690,12 @@ class CandidateRace extends Control:
 			var into_runoff := finished and finalists.has(id)
 			var out := finished and not won and not into_runoff
 			if won:
-				var glow := UiSkin.flat(Color(UiTheme.GOLD, 0.0), 10)
-				glow.border_color = UiTheme.GOLD
+				var glow := UiSkin.flat(Color(UiTheme.WARN, 0.0))
+				glow.border_color = UiTheme.WARN
 				glow.set_border_width_all(4)
 				draw_style_box(glow, card.grow(2))
 			elif r["me"]:
-				draw_rect(Rect2(card.position.x + 6, card.position.y + 8, 5, card.size.y - 16), UiTheme.GOLD)
+				draw_rect(Rect2(card.position.x + 6, card.position.y + 8, 5, card.size.y - 16), UiTheme.WARN)
 			draw_rect(Rect2(card.position.x, card.position.y, 8, card.size.y), color)
 			var alpha := 0.55 if out else 1.0
 			var pr := minf(30.0, rh * 0.28)
@@ -1712,10 +1707,10 @@ class CandidateRace extends Control:
 			var name := String(r["name"])
 			var nfs := RaceColumnsHelper.fit(font, name, size.x - tx - 120, 22, 13)
 			var ny := y + 32
-			draw_string(font, Vector2(tx, ny), name, HORIZONTAL_ALIGNMENT_LEFT, size.x - tx - 120, nfs, Color(UiTheme.INK, alpha))
+			draw_string(font, Vector2(tx, ny), name, HORIZONTAL_ALIGNMENT_LEFT, size.x - tx - 120, nfs, Color(UiTheme.TEXT, alpha))
 			# Durum çipi
 			var chip := ""
-			var chip_color := UiTheme.TEAL
+			var chip_color := UiTheme.ACCENT
 			if won:
 				chip = L.t("BAŞKAN")
 				chip_color = PresidentSeal.NAVY
@@ -1727,12 +1722,12 @@ class CandidateRace extends Control:
 				chip_color = UiTheme.TEXT_DIM
 			elif r["lead"]:
 				chip = L.t("ÖNDE")
-				chip_color = UiTheme.RED
+				chip_color = UiTheme.BAD
 			var cx := tx + minf(size.x - tx - 120, font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, nfs).x) + 10
 			if r["me"]:
 				var me_chip := Rect2(cx, ny - 15, 38, 18)
-				draw_style_box(UiSkin.flat(UiTheme.GOLD, 4), me_chip)
-				draw_string(font, me_chip.position + Vector2(0, 14), L.t("SEN"), HORIZONTAL_ALIGNMENT_CENTER, me_chip.size.x, 12, UiTheme.TEXT_ON_GOLD)
+				draw_style_box(UiSkin.flat(UiTheme.WARN, 4), me_chip)
+				draw_string(font, me_chip.position + Vector2(0, 14), L.t("SEN"), HORIZONTAL_ALIGNMENT_CENTER, me_chip.size.x, 12, UiTheme.BG)
 				cx += 44
 			if chip != "":
 				var cw := font.get_string_size(chip, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 14
@@ -1742,15 +1737,15 @@ class CandidateRace extends Control:
 					draw_string(font, chip_rect.position + Vector2(0, 14), chip, HORIZONTAL_ALIGNMENT_CENTER, cw, 12, Color.WHITE)
 			# Oy çubuğu ve %50 işareti
 			var vb := Rect2(tx, ny + 10, size.x - tx - 108, 16)
-			draw_style_box(UiSkin.flat(UiTheme.SLOT, 5), vb)
+			draw_style_box(UiSkin.flat(UiTheme.SLOT), vb)
 			var fill := vb.size.x * clampf(float(r["share"]) / 100.0, 0.0, 1.0)
 			if fill > 1.0:
-				draw_style_box(UiSkin.flat(Color(color, alpha), 5), Rect2(vb.position, Vector2(maxf(fill, 10.0), vb.size.y)))
+				draw_style_box(UiSkin.flat(Color(color, alpha)), Rect2(vb.position, Vector2(maxf(fill, 10.0), vb.size.y)))
 				draw_rect(Rect2(vb.position.x + 4, vb.position.y + 3, maxf(fill - 8.0, 0.0), 3), Color(1, 1, 1, 0.25))
 			var half := vb.position.x + vb.size.x * 0.5
-			draw_line(Vector2(half, vb.position.y - 4), Vector2(half, vb.end.y + 4), UiTheme.RED, 2.0)
+			draw_line(Vector2(half, vb.position.y - 4), Vector2(half, vb.end.y + 4), UiTheme.BAD, 2.0)
 			var pct := L.pct(float(r["share"]))
-			draw_string(font, Vector2(size.x - 100, ny + 26), pct, HORIZONTAL_ALIGNMENT_RIGHT, 90, RaceColumnsHelper.fit(font, pct, 90, 30, 16), Color(UiTheme.TEAL, alpha))
+			draw_string(font, Vector2(size.x - 100, ny + 26), pct, HORIZONTAL_ALIGNMENT_RIGHT, 90, RaceColumnsHelper.fit(font, pct, 90, 30, 16), Color(UiTheme.TEXT, alpha))
 			# Destekleyenler
 			if rh > 84:
 				var ey := ny + 50
@@ -1781,8 +1776,8 @@ class OfficeBoard extends Control:
 	var blink := 0.0
 
 	func _draw() -> void:
-		var font := UiTheme.mono()
-		var body := UiTheme.body_black()
+		var font := UiTheme.font()
+		var body := UiTheme.font(true)
 		var c := Vector2(size.x * 0.5, 96)
 		var r := 74.0 * pop
 		var won := state == "winner" and not lead.is_empty()
@@ -1801,18 +1796,18 @@ class OfficeBoard extends Control:
 		var y := 214.0
 		match state:
 			"count":
-				_chip(L.t("SAYIM SÜRÜYOR"), UiTheme.TEAL, y)
+				_chip(L.t("SAYIM SÜRÜYOR"), UiTheme.ACCENT, y)
 				if counted > 0.0 and not lead.is_empty():
 					RaceColumns.draw_pawn_static(self, Vector2(40, y + 52), 18, lead["color"], lead["icon"], 1.0)
-					draw_string(body, Vector2(68, y + 42), L.t("ÖNDE"), HORIZONTAL_ALIGNMENT_LEFT, 120, 12, UiTheme.RED)
-					draw_string(font, Vector2(68, y + 64), String(lead["name"]), HORIZONTAL_ALIGNMENT_LEFT, size.x - 150, RaceColumnsHelper.fit(font, String(lead["name"]), size.x - 150, 20, 12), UiTheme.INK)
-					draw_string(font, Vector2(size.x - 84, y + 62), L.pct(float(lead["share"])), HORIZONTAL_ALIGNMENT_RIGHT, 80, 22, UiTheme.TEAL)
+					draw_string(body, Vector2(68, y + 42), L.t("ÖNDE"), HORIZONTAL_ALIGNMENT_LEFT, 120, 12, UiTheme.BAD)
+					draw_string(font, Vector2(68, y + 64), String(lead["name"]), HORIZONTAL_ALIGNMENT_LEFT, size.x - 150, RaceColumnsHelper.fit(font, String(lead["name"]), size.x - 150, 20, 12), UiTheme.TEXT)
+					draw_string(font, Vector2(size.x - 84, y + 62), L.pct(float(lead["share"])), HORIZONTAL_ALIGNMENT_RIGHT, 80, 22, UiTheme.ACCENT)
 				else:
 					draw_string(body, Vector2(0, y + 56), L.t("Sandıklar açılıyor"), HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, UiTheme.TEXT_MUTED)
 			"winner":
 				_chip(L.t("YENİ BAŞKAN"), PresidentSeal.NAVY, y)
 				var name := String(lead["name"])
-				draw_string(font, Vector2(0, y + 62), name, HORIZONTAL_ALIGNMENT_CENTER, size.x, RaceColumnsHelper.fit(font, name, size.x - 10, 28, 14), UiTheme.INK)
+				draw_string(font, Vector2(0, y + 62), name, HORIZONTAL_ALIGNMENT_CENTER, size.x, RaceColumnsHelper.fit(font, name, size.x - 10, 28, 14), UiTheme.TEXT)
 				draw_string(body, Vector2(0, y + 86), L.t("%s oyla seçildi") % L.pct(float(lead["share"])), HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, UiTheme.TEXT_MUTED)
 			"runoff":
 				_chip(L.t("İKİNCİ TURA KALDI"), PresidentSeal.RIBBON, y)
@@ -1820,15 +1815,15 @@ class OfficeBoard extends Control:
 					var f: Dictionary = finalists[i]
 					var fx := size.x * (0.22 if i == 0 else 0.78)
 					RaceColumns.draw_pawn_static(self, Vector2(fx, y + 54), 20, f["color"], f["icon"], 1.0)
-					draw_string(font, Vector2(fx - 75, y + 92), String(f["name"]), HORIZONTAL_ALIGNMENT_CENTER, 150, RaceColumnsHelper.fit(font, String(f["name"]), 140, 15, 10), UiTheme.INK)
-				draw_string(font, Vector2(0, y + 62), L.t("vs"), HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, UiTheme.RED)
+					draw_string(font, Vector2(fx - 75, y + 92), String(f["name"]), HORIZONTAL_ALIGNMENT_CENTER, 150, RaceColumnsHelper.fit(font, String(f["name"]), 140, 15, 10), UiTheme.TEXT)
+				draw_string(font, Vector2(0, y + 62), L.t("vs"), HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, UiTheme.BAD)
 			"empty":
-				_chip(L.t("MAKAM BOŞ"), UiTheme.RED, y)
+				_chip(L.t("MAKAM BOŞ"), UiTheme.BAD, y)
 				draw_string(body, Vector2(0, y + 56), L.t("Aday çıkmadı"), HORIZONTAL_ALIGNMENT_CENTER, size.x, 16, UiTheme.TEXT_MUTED)
 		# Destek ağı
 		var wy := 330.0
-		draw_line(Vector2(0, wy), Vector2(size.x, wy), UiTheme.PANEL_LIGHT, 2.0)
-		draw_string(font, Vector2(0, wy + 26), L.t("DESTEK AĞI"), HORIZONTAL_ALIGNMENT_LEFT, size.x, 17, UiTheme.TEAL)
+		draw_line(Vector2(0, wy), Vector2(size.x, wy), UiTheme.ROW, 2.0)
+		draw_string(font, Vector2(0, wy + 26), L.t("DESTEK AĞI"), HORIZONTAL_ALIGNMENT_LEFT, size.x, 17, UiTheme.ACCENT)
 		if web.is_empty():
 			return
 		var top := wy + 40
@@ -1837,11 +1832,11 @@ class OfficeBoard extends Control:
 			var e: Dictionary = web[i]
 			var ry := top + i * rh + rh * 0.5
 			if int(e["id"]) == me:
-				draw_style_box(UiSkin.flat(Color(UiTheme.GOLD, 0.22), 6), Rect2(-6, ry - rh * 0.5 + 1, size.x + 12, rh - 2))
+				draw_style_box(UiSkin.flat(Color(UiTheme.WARN, 0.22)), Rect2(-6, ry - rh * 0.5 + 1, size.x + 12, rh - 2))
 			var pr := minf(12.0, rh * 0.32)
 			RaceColumns.draw_pawn_static(self, Vector2(pr + 2, ry), pr, e["color"], e["icon"], 1.0)
 			var name := String(e["name"])
-			draw_string(font, Vector2(pr * 2 + 10, ry + 5), name, HORIZONTAL_ALIGNMENT_LEFT, 118, RaceColumnsHelper.fit(font, name, 118, 14, 9), UiTheme.INK)
+			draw_string(font, Vector2(pr * 2 + 10, ry + 5), name, HORIZONTAL_ALIGNMENT_LEFT, 118, RaceColumnsHelper.fit(font, name, 118, 14, 9), UiTheme.TEXT)
 			var ax := 158.0
 			match String(e["mode"]):
 				"own":
@@ -1852,20 +1847,20 @@ class OfficeBoard extends Control:
 					draw_colored_polygon(PackedVector2Array([Vector2(ax + 38, ry), Vector2(ax + 28, ry - 6), Vector2(ax + 28, ry + 6)]), col)
 					RaceColumns.draw_pawn_static(self, Vector2(ax + 52, ry), pr, e["target_color"], e["target_icon"], 1.0)
 					var target := String(e["target_name"])
-					draw_string(font, Vector2(ax + 52 + pr + 6, ry + 5), target, HORIZONTAL_ALIGNMENT_LEFT, size.x - ax - 70, RaceColumnsHelper.fit(font, target, size.x - ax - 70, 13, 9), UiTheme.INK)
+					draw_string(font, Vector2(ax + 52 + pr + 6, ry + 5), target, HORIZONTAL_ALIGNMENT_LEFT, size.x - ax - 70, RaceColumnsHelper.fit(font, target, size.x - ax - 70, 13, 9), UiTheme.TEXT)
 				_:
 					_tag(Rect2(ax, ry - 10, size.x - ax, 20), L.t("TARAFSIZ"), UiTheme.SLOT, UiTheme.TEXT_MUTED)
 
 	func _chip(text: String, color: Color, y: float) -> void:
-		var font := UiTheme.mono()
+		var font := UiTheme.font()
 		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 24
 		var rect := Rect2(size.x * 0.5 - w * 0.5, y, w, 24)
-		draw_style_box(UiSkin.flat(color, 6), rect)
+		draw_style_box(UiSkin.flat(color), rect)
 		draw_string(font, rect.position + Vector2(0, 18), text, HORIZONTAL_ALIGNMENT_CENTER, w, 15, Color.WHITE)
 
 	func _tag(rect: Rect2, text: String, bg: Color, fg: Color) -> void:
-		var font := UiTheme.mono()
-		draw_style_box(UiSkin.flat(bg, 5), rect)
+		var font := UiTheme.font()
+		draw_style_box(UiSkin.flat(bg), rect)
 		draw_string(font, rect.position + Vector2(0, 15), text, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 12, fg)
 
 ## Alttaki küçük ekran önizlemesi: yayındaki ekranın canlı özeti. Tıklanınca
@@ -1895,15 +1890,15 @@ class MiniScreen extends Control:
 			return
 		var st: Dictionary = source.mini_state(index)
 		var active := bool(st["active"])
-		var font := UiTheme.mono()
+		var font := UiTheme.font()
 		var frame := Rect2(Vector2.ZERO, size)
 		if active:
-			draw_style_box(UiSkin.flat(UiTheme.GOLD, 11), frame.grow(3))
+			draw_style_box(UiSkin.flat(UiTheme.WARN), frame.grow(3))
 		elif _hover:
-			draw_style_box(UiSkin.flat(UiTheme.TEAL, 11), frame.grow(2))
-		draw_style_box(UiSkin.flat(Color("2B2620"), 9), frame)
+			draw_style_box(UiSkin.flat(UiTheme.ACCENT), frame.grow(2))
+		draw_style_box(UiSkin.flat(UiTheme.SLOT), frame)
 		var screen := Rect2(6, 6, size.x - 12, size.y - 26)
-		draw_style_box(UiSkin.flat(UiTheme.PANEL if active else UiTheme.PANEL_LIGHT, 4), screen)
+		draw_style_box(UiSkin.flat(UiTheme.PANEL if active else UiTheme.ROW, 4), screen)
 		var rows: Array = st["rows"]
 		if kind == "parl":
 			# Yarım daire meclis + sağda oy sütunları
@@ -1934,12 +1929,12 @@ class MiniScreen extends Control:
 				var w := bar.size.x * clampf(float(r["share"]) / 100.0, 0.0, 1.0)
 				draw_rect(Rect2(x, bar.position.y, w, bar.size.y), r["color"])
 				x += w
-			draw_line(Vector2(bar.position.x + bar.size.x * 0.5, bar.position.y - 4), Vector2(bar.position.x + bar.size.x * 0.5, bar.end.y + 4), UiTheme.RED, 2.0)
+			draw_line(Vector2(bar.position.x + bar.size.x * 0.5, bar.position.y - 4), Vector2(bar.position.x + bar.size.x * 0.5, bar.end.y + 4), UiTheme.BAD, 2.0)
 		# Alt şerit: ad, yayında işareti, geçiş sayacı
 		var label := L.t("MİLLETVEKİLİ") if kind == "parl" else L.t("BAŞKANLIK")
 		draw_string(font, Vector2(9, size.y - 5), label, HORIZONTAL_ALIGNMENT_LEFT, size.x - 70, 12, Color.WHITE)
 		if active:
 			var blink := 0.35 + 0.65 * absf(cos(Time.get_ticks_msec() * 0.003))
-			draw_circle(Vector2(size.x - 62, size.y - 9), 4, Color(UiTheme.RED, blink))
-			draw_string(font, Vector2(size.x - 55, size.y - 5), L.t("YAYINDA"), HORIZONTAL_ALIGNMENT_LEFT, 52, 10, UiTheme.GOLD)
-			draw_rect(Rect2(6, size.y - 2, (size.x - 12) * float(st["progress"]), 2), UiTheme.GOLD)
+			draw_circle(Vector2(size.x - 62, size.y - 9), 4, Color(UiTheme.BAD, blink))
+			draw_string(font, Vector2(size.x - 55, size.y - 5), L.t("YAYINDA"), HORIZONTAL_ALIGNMENT_LEFT, 52, 10, UiTheme.WARN)
+			draw_rect(Rect2(6, size.y - 2, (size.x - 12) * float(st["progress"]), 2), UiTheme.WARN)

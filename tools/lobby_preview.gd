@@ -44,15 +44,15 @@ func _initialize() -> void:
 	var bottom: float = start.get_global_rect().end.y
 	check("baslat butonu ekranda", start.visible and bottom <= root.get_visible_rect().size.y, "alt kenar %.0f / %.0f" % [bottom, root.get_visible_rect().size.y])
 
-	# Lobi ayarları: oyun süresi (4 turda bir, 7 seçim) ve artırma.
-	check("varsayilan: 4 yilda bir, 5 secim, 40 tur (20 yil)", mm.election_interval == 4 and mm.election_count == 5 and GameRules.MAX_ROUNDS == 40)
+	# Lobi ayarları: oyun süresi (2,5 yılda bir, 6 seçim) ve artırma.
+	check("varsayilan: 2,5 yilda bir, 6 secim, 30 tur", is_equal_approx(mm.election_interval, 2.5) and mm.election_count == 6 and GameRules.MAX_ROUNDS == 30)
 	scene._on_section_pressed("elections")
 	for i in 5:
 		await process_frame
 	scene.count_plus.pressed.emit()
 	await process_frame
-	check("secim sayisi +1 -> 9 secim, 72 tur", mm.election_count == 9 and GameRules.MAX_ROUNDS == 72 and GameRules.is_election_round(72))
-	check("ozet yaziyor", String(scene.game_length_summary.text).find("36") != -1, scene.game_length_summary.text)
+	check("secim sayisi +1 -> 7 secim, 35 tur", mm.election_count == 7 and GameRules.MAX_ROUNDS == 35 and GameRules.is_election_round(35))
+	check("ozet yaziyor", String(scene.game_length_summary.text).contains("17,5"), scene.game_length_summary.text)
 	root.get_texture().get_image().save_png("%s/lobby_settings.png" % OS.get_user_data_dir())
 	for id in ["timing", "bots"]:
 		scene._on_section_pressed(id)
@@ -61,7 +61,11 @@ func _initialize() -> void:
 		root.get_texture().get_image().save_png("%s/lobby_settings_%s.png" % [OS.get_user_data_dir(), id])
 	# Tohum girilince harita onizlemesi gorunur.
 	mm.set_map_seed("12345")
-	await create_timer(0.6).timeout
+	for i in 50:  # ülke arka planda üretilir
+		if scene._map != null:
+			break
+		await create_timer(0.1).timeout
+	await create_timer(0.3).timeout
 	check("tohumla harita onizlemesi", scene._map != null and scene._map_clip.visible and not scene._map_placeholder.visible)
 	root.get_texture().get_image().save_png("%s/lobby_map.png" % OS.get_user_data_dir())
 	mm.set_map_seed("")

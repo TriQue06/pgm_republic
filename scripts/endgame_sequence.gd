@@ -10,18 +10,18 @@ extends Control
 ##      parti, spot ışığı altında gazete kupürleri olarak flaşla dizilir.
 ##   4. SEÇİM GRAFİĞİ (4A): tur tur oy oranı çizgileri; logo merkezi çizginin
 ##      ucunda; seçim turunda beyaz flaş, seçim çizgisi, rozet ve yüzdeler.
-##   5. PUAN SIRALAMASI (5A Kürsü): basamaklar yükselir, parti logoları iner, taç ve konfeti.
+##   5. PUAN SIRALAMASI (5A Kürsü): basamaklar yükselir, parti logoları ve taç iner.
 ## Herkes bütün sahneleri izler (atlama yok). Veriler: CardManager.game_stats,
 ## axis_history, final_ranking (her istemci kendi ekranında oynatır).
 
-const C_RED := Color("d93636")
-const C_RED_DARK := Color("8a1f1f")
-const C_CARD := Color("fffaf0")
-const C_INK := Color("2d2a26")
-const C_MUTED := Color("7a7166")
-const C_GOLD := Color("f2b632")
-const C_GOLD_DARK := Color("b58312")
-const C_CREAM := Color("fff6e0")
+const C_RED := UiTheme.BAD
+const C_RED_DARK := Color("7A3436")
+const C_CARD := UiTheme.PANEL
+const C_INK := UiTheme.TEXT
+const C_MUTED := UiTheme.TEXT_MUTED
+const C_GOLD := UiTheme.WARN
+const C_GOLD_DARK := Color("8F6D31")
+const C_CREAM := UiTheme.TEXT
 
 ## [ünvan, açıklama, simge, sayaç ("" = eksen), en çok mu]
 const TITLES := [
@@ -167,7 +167,7 @@ static func title_winners(spec: Array, parties: Array) -> Array:
 static func text(value: String, display: bool, size_px: int, color: Color) -> Label:
 	var label := Label.new()
 	label.text = value
-	label.add_theme_font_override("font", UiTheme.mono(true) if display else UiTheme.mono_regular())
+	label.add_theme_font_override("font", UiTheme.font(true) if display else UiTheme.font())
 	label.add_theme_font_size_override("font_size", size_px)
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -175,6 +175,7 @@ static func text(value: String, display: bool, size_px: int, color: Color) -> La
 
 ## Sahneyi sarsar (strength: piksel).
 static func shake(node: Control, strength: float = 9.0) -> void:
+	strength = minf(strength, 4.0)
 	var base := node.position
 	if node.has_meta("shake_base"):
 		base = node.get_meta("shake_base")
@@ -186,9 +187,9 @@ static func shake(node: Control, strength: float = 9.0) -> void:
 	tw.tween_property(node, "position", base, 0.05)
 
 ## Beyaz flaş (peak: en yüksek saydamlık).
-static func flash(parent: Control, peak: float = 0.8, seconds: float = 0.25) -> void:
+static func flash(parent: Control, peak: float = 0.3, seconds: float = 0.25) -> void:
 	var rect := ColorRect.new()
-	rect.color = Color(1, 1, 1, peak)
+	rect.color = Color(1, 1, 1, minf(peak, 0.3))
 	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(rect)
@@ -198,11 +199,7 @@ static func flash(parent: Control, peak: float = 0.8, seconds: float = 0.25) -> 
 
 class _Felt extends Control:
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color("103a2a"))
-		var c := Vector2(size.x * 0.5, size.y * 0.35)
-		for i in 16:
-			var k := 1.0 - float(i) / 16.0
-			draw_circle(c, size.x * 0.75 * k, Color(Color("24624a"), 0.07), true, -1.0, true)
+		draw_rect(Rect2(Vector2.ZERO, size), UiTheme.BG)
 
 class _Icon extends Control:
 	var icon := ""
@@ -242,11 +239,11 @@ class _TitlesStage extends Control:
 			var medal := PartyBadge.medal(data, 64.0)
 			medal.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			col.add_child(medal)
-			var name_label := EndgameSequence.text(String(data.get("name", "?")), true, 18, Color("fff6e0"))
+			var name_label := EndgameSequence.text(String(data.get("name", "?")), true, 18, UiTheme.TEXT)
 			name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			name_label.clip_text = true
 			col.add_child(name_label)
-			var leader := EndgameSequence.text(String(EndgameSequence.stat_parties().get(pid, {}).get("leader", "")), false, 11, Color("bfe0cf"))
+			var leader := EndgameSequence.text(String(EndgameSequence.stat_parties().get(pid, {}).get("leader", "")), false, 11, UiTheme.TEXT_MUTED)
 			leader.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			leader.clip_text = true
 			col.add_child(leader)
@@ -295,7 +292,7 @@ class _TitlesStage extends Control:
 		box.bg_color = EndgameSequence.C_CARD
 		box.border_color = EndgameSequence.C_RED
 		box.set_border_width_all(2 if small else 3)
-		box.set_corner_radius_all(9 if small else 14)
+		box.set_corner_radius_all(UiTheme.RADIUS)
 		box.shadow_color = Color(0, 0, 0, 0.35)
 		box.shadow_size = 3 if small else 10
 		box.shadow_offset = Vector2(0, 3 if small else 6)
@@ -317,7 +314,7 @@ class _TitlesStage extends Control:
 		row.add_child(icon)
 		var label := EndgameSequence.text(L.t(String(spec[0])).to_upper(), true, 12 if small else 32, EndgameSequence.C_RED)
 		row.add_child(label)
-		panel.rotation_degrees = -2.0 if small else -3.0
+		panel.rotation_degrees = 0.0
 		return panel
 
 	func _center_of(control: Control) -> Vector2:
@@ -334,11 +331,11 @@ class _TitlesStage extends Control:
 		big.position = Vector2(view.x * 0.5, view.y * 0.55) - big.size * 0.5
 		big.scale = Vector2(3, 3)
 		big.modulate.a = 0.0
-		big.rotation_degrees = -14.0
+		big.rotation_degrees = 0.0
 		var tw := create_tween().set_parallel(true)
 		tw.tween_property(big, "scale", Vector2.ONE, 0.28).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 		tw.tween_property(big, "modulate:a", 1.0, 0.18)
-		tw.tween_property(big, "rotation_degrees", -3.0, 0.28)
+		tw.tween_property(big, "rotation_degrees", 0.0, 0.28)
 		await tw.finished
 		AudioManager.play("censure_open")
 		EndgameSequence.shake(self, 10.0)
@@ -383,11 +380,11 @@ class _TitlesStage extends Control:
 			pieces.append(piece)
 			var sp := create_tween().set_parallel(true)
 			sp.tween_property(last, "position", last.position - offset, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			sp.tween_property(last, "rotation_degrees", -2.0 + 6.0 * power, 0.12)
+			sp.tween_property(last, "rotation_degrees", 0.0, 0.12)
 			sp.tween_property(piece, "position", piece.position + offset, 0.24 + 0.03 * k).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			sp.tween_property(piece, "scale", Vector2.ONE, 0.24)
 			await sp.finished
-			last.rotation_degrees = -2.0
+			last.rotation_degrees = 0.0
 			if not await _wait(maxf(0.12, 0.26 - 0.03 * k)):
 				return false
 		if not await _wait(0.25):
@@ -445,11 +442,7 @@ class _RevealStage extends Control:
 	var _spot: Control
 
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color("0b0e17"))
-		var c := Vector2(size.x * 0.5, size.y * 0.3)
-		for i in 14:
-			var k := 1.0 - float(i) / 14.0
-			draw_circle(c, size.x * 0.7 * k, Color(Color("22293d"), 0.08), true, -1.0, true)
+		draw_rect(Rect2(Vector2.ZERO, size), UiTheme.BG)
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -462,7 +455,7 @@ class _RevealStage extends Control:
 		var banner_box := PanelContainer.new()
 		var style := StyleBoxFlat.new()
 		style.bg_color = EndgameSequence.C_RED
-		style.set_corner_radius_all(10)
+		style.set_corner_radius_all(UiTheme.RADIUS)
 		style.shadow_color = EndgameSequence.C_RED_DARK
 		style.shadow_offset = Vector2(0, 4)
 		style.content_margin_left = 16
@@ -501,8 +494,8 @@ class _RevealStage extends Control:
 		panel.custom_minimum_size = Vector2(220, minf(height, 64))
 		panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var style := StyleBoxFlat.new()
-		style.bg_color = Color("1b2133")
-		style.set_corner_radius_all(14)
+		style.bg_color = UiTheme.PANEL
+		style.set_corner_radius_all(UiTheme.RADIUS)
 		style.border_color = data.get("bg_color", Color.GRAY)
 		style.border_width_left = 5
 		style.content_margin_left = 12
@@ -524,7 +517,7 @@ class _RevealStage extends Control:
 		texts.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(texts)
 		texts.add_child(EndgameSequence.text(String(data.get("name", "?")), true, 17, Color.WHITE))
-		texts.add_child(EndgameSequence.text(String(EndgameSequence.stat_parties().get(pid, {}).get("leader", "")), false, 11, Color("9aa3bd")))
+		texts.add_child(EndgameSequence.text(String(EndgameSequence.stat_parties().get(pid, {}).get("leader", "")), false, 11, UiTheme.TEXT_MUTED))
 		return panel
 
 	func _clip(deed: Array) -> Control:
@@ -534,12 +527,12 @@ class _RevealStage extends Control:
 		panel.custom_minimum_size = Vector2(150, 0)
 		panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var style := StyleBoxFlat.new()
-		style.bg_color = Color("efe3c4")
+		style.bg_color = UiTheme.ROW
 		style.set_corner_radius_all(3)
 		style.shadow_color = Color(0, 0, 0, 0.6)
 		style.shadow_size = 6
 		style.shadow_offset = Vector2(0, 5)
-		style.border_color = Color("c9a46a")
+		style.border_color = UiTheme.LINE_STRONG
 		style.set_border_width_all(1)
 		style.content_margin_left = 9
 		style.content_margin_right = 9
@@ -564,7 +557,7 @@ class _RevealStage extends Control:
 		stamp_box.add_theme_stylebox_override("panel", sb)
 		stamp_box.add_child(stamp)
 		stamp_box.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		stamp_box.rotation_degrees = -4.0
+		stamp_box.rotation_degrees = 0.0
 		box.add_child(stamp_box)
 		var hit := HBoxContainer.new()
 		hit.add_theme_constant_override("separation", 5)
@@ -578,7 +571,7 @@ class _RevealStage extends Control:
 		name_label.clip_text = true
 		name_label.custom_minimum_size.x = 70
 		hit.add_child(name_label)
-		panel.rotation_degrees = randf_range(-3.0, 3.0)
+		panel.rotation_degrees = 0.0
 		return panel
 
 	func _wait(seconds: float) -> bool:
@@ -609,7 +602,7 @@ class _RevealStage extends Control:
 			mine.sort_custom(func(a, b): return int(a[0]) < int(b[0]))
 			var deeds: HBoxContainer = row.get_meta("deeds")
 			if mine.is_empty():
-				var clean := EndgameSequence.text(L.t("Temiz çıktı. Ya da çok iyi saklandı."), false, 14, Color("9aa3bd"))
+				var clean := EndgameSequence.text(L.t("Temiz çıktı. Ya da çok iyi saklandı."), false, 14, UiTheme.TEXT_MUTED)
 				deeds.add_child(clean)
 				clean.modulate.a = 0.0
 				create_tween().tween_property(clean, "modulate:a", 1.0, 0.4)
@@ -618,7 +611,7 @@ class _RevealStage extends Control:
 				continue
 			for n in mine.size():
 				if n >= MAX_CLIPS:
-					deeds.add_child(EndgameSequence.text("+%d" % (mine.size() - MAX_CLIPS), true, 22, Color("ff6b6b")))
+					deeds.add_child(EndgameSequence.text("+%d" % (mine.size() - MAX_CLIPS), true, 22, UiTheme.BAD))
 					break
 				var clip := _clip(mine[n])
 				deeds.add_child(clip)
@@ -802,15 +795,15 @@ class _ChartStage extends Control:
 					done.emit())
 
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color("efe2c0"))
-		var font := UiTheme.mono(true)
-		var body := UiTheme.mono_regular()
+		draw_rect(Rect2(Vector2.ZERO, size), UiTheme.BG)
+		var font := UiTheme.font(true)
+		var body := UiTheme.font()
 		draw_string(font, Vector2(90, 56), L.t("Oy oranları, sıra sıra"), HORIZONTAL_ALIGNMENT_LEFT, -1, 26, EndgameSequence.C_INK)
 		var r := _plot()
 		var v := _min
 		while v <= _max + 0.01:
 			var y := _y(v)
-			draw_line(Vector2(r.position.x, y), Vector2(r.end.x, y), Color(0.12, 0.43, 0.44, 0.15), 1.0)
+			draw_line(Vector2(r.position.x, y), Vector2(r.end.x, y), UiTheme.LINE, 1.0)
 			draw_string(body, Vector2(r.position.x - 52, y + 5), "%%%d" % int(v), HORIZONTAL_ALIGNMENT_RIGHT, 40, 13, EndgameSequence.C_MUTED)
 			v += _grid
 		# Tur başları: alt eksende küçük işaret ve tur numarası.
@@ -837,7 +830,7 @@ class _ChartStage extends Control:
 			var rect := Rect2(Vector2(x - w * 0.5, r.position.y - 50), Vector2(w, 28))
 			draw_rect(Rect2(rect.position + Vector2(0, 4), rect.size), EndgameSequence.C_GOLD_DARK)
 			draw_rect(rect, EndgameSequence.C_GOLD)
-			draw_string(font, rect.position + Vector2(10, 20), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("4a3203"))
+			draw_string(font, rect.position + Vector2(10, 20), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UiTheme.BG)
 			# Etikette seçimin GERÇEK sonucu; konum çizgideki noktaya göre.
 			var results: Dictionary = CardManager.game_stats.get("election_results", {}).get(step, {})
 			var items: Array = []
@@ -875,7 +868,7 @@ class _ChartStage extends Control:
 				draw_polyline(pts, s["color"], 5.0, true)
 		for tag in tags:
 			var tw := body.get_string_size(String(tag[2]), HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
-			draw_rect(Rect2(Vector2(float(tag[0]) + PAWN * 0.5 + 6, float(tag[1]) - 12), Vector2(tw + 8, 22)), Color(0.97, 0.93, 0.85, 0.92))
+			draw_rect(Rect2(Vector2(float(tag[0]) + PAWN * 0.5 + 6, float(tag[1]) - 12), Vector2(tw + 8, 22)), Color(UiTheme.PANEL, 0.92))
 			draw_string(body, Vector2(float(tag[0]) + PAWN * 0.5 + 10, float(tag[1]) + 5), String(tag[2]), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, tag[3])
 
 # --- 5. PUAN SIRALAMASI (Kürsü) -----------------------------------------------------
@@ -883,20 +876,9 @@ class _ChartStage extends Control:
 class _PodiumStage extends Control:
 	var cancelled := false
 	const HEIGHTS := [230.0, 170.0, 130.0]
-	var _t := 0.0
-
-	func _process(delta: float) -> void:
-		_t += delta
-		queue_redraw()
 
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color("0b0e17"))
-		var c := Vector2(size.x * 0.5, size.y * 0.45)
-		var rays := 22
-		for i in rays:
-			var a := _t * 0.12 + TAU * float(i) / float(rays)
-			var pts := PackedVector2Array([c, c + Vector2(cos(a), sin(a)) * 1600.0, c + Vector2(cos(a + 0.14), sin(a + 0.14)) * 1600.0])
-			draw_colored_polygon(pts, Color(1, 0.94, 0.7, 0.05))
+		draw_rect(Rect2(Vector2.ZERO, size), UiTheme.BG)
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -930,8 +912,8 @@ class _PodiumStage extends Control:
 			var step := Panel.new()
 			var style := StyleBoxFlat.new()
 			style.bg_color = color
-			style.corner_radius_top_left = 14
-			style.corner_radius_top_right = 14
+			style.corner_radius_top_left = 2
+			style.corner_radius_top_right = 2
 			style.border_width_top = 4
 			style.border_color = color.lightened(0.3)
 			step.add_theme_stylebox_override("panel", style)
@@ -978,7 +960,7 @@ class _PodiumStage extends Control:
 			var box := PanelContainer.new()
 			var bs := StyleBoxFlat.new()
 			bs.bg_color = EndgameSequence.C_CARD
-			bs.set_corner_radius_all(12)
+			bs.set_corner_radius_all(UiTheme.RADIUS)
 			bs.content_margin_left = 14
 			bs.content_margin_right = 14
 			bs.content_margin_top = 8
@@ -1006,7 +988,7 @@ class _PodiumStage extends Control:
 		back.text = L.t("Ana Menüye Dön")
 		back.custom_minimum_size = Vector2(240, 46)
 		back.focus_mode = Control.FOCUS_NONE
-		UiSkin.skin_color_button(back, UiTheme.GREEN_DARK)
+		UiSkin.skin_color_button(back, UiTheme.OK)
 		back.pressed.connect(func():
 			MultiplayerManager.leave_room()
 			SceneTransition.fade_to_scene("res://scenes/Lobby.tscn"))
@@ -1039,7 +1021,6 @@ class _PodiumStage extends Control:
 				add_child(crown)
 				var fall := create_tween()
 				fall.tween_property(crown, "position:y", top.position.y - 14, 0.3).set_ease(Tween.EASE_IN)
-				_confetti(view)
 			if not await _wait(0.5):
 				return
 		var i := 0
@@ -1048,22 +1029,6 @@ class _PodiumStage extends Control:
 			i += 1
 		create_tween().tween_property(buttons, "modulate:a", 1.0, 0.4).set_delay(0.3)
 
-	func _confetti(view: Vector2) -> void:
-		var colors := [Color("f2b632"), Color("e0283a"), Color("2fa866"), Color("7b5bd6"), Color.WHITE]
-		for n in 90:
-			var bit := ColorRect.new()
-			bit.color = colors[n % colors.size()]
-			bit.size = Vector2(10, 16)
-			bit.position = Vector2(randf() * view.x, -20)
-			bit.pivot_offset = bit.size * 0.5
-			bit.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			add_child(bit)
-			var tw := bit.create_tween().set_parallel(true)
-			var t := randf_range(1.6, 3.0)
-			tw.tween_property(bit, "position:y", view.y + 40, t).set_delay(randf() * 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-			tw.tween_property(bit, "rotation", randf_range(-12.0, 12.0), t)
-			tw.chain().tween_callback(bit.queue_free)
-
 	## Altın taç (yazı / emoji yerine vektör).
 	class _Crown extends Control:
 		func _draw() -> void:
@@ -1071,7 +1036,7 @@ class _PodiumStage extends Control:
 			var h := size.y
 			var pts := PackedVector2Array([Vector2(0, h), Vector2(0, h * 0.25), Vector2(w * 0.25, h * 0.6), Vector2(w * 0.5, 0),
 				Vector2(w * 0.75, h * 0.6), Vector2(w, h * 0.25), Vector2(w, h)])
-			draw_colored_polygon(PackedVector2Array([Vector2(0, h + 4), Vector2(w, h + 4), Vector2(w, h * 0.3 + 4), Vector2(0, h * 0.3 + 4)]), Color("b58312"))
-			draw_colored_polygon(pts, Color("f2b632"))
+			draw_colored_polygon(PackedVector2Array([Vector2(0, h + 4), Vector2(w, h + 4), Vector2(w, h * 0.3 + 4), Vector2(0, h * 0.3 + 4)]), Color("8F6D31"))
+			draw_colored_polygon(pts, UiTheme.WARN)
 			for p in [Vector2(0, h * 0.25), Vector2(w * 0.5, 0), Vector2(w, h * 0.25)]:
-				draw_circle(p, 4.0, Color("fff3c6"), true, -1.0, true)
+				draw_circle(p, 4.0, UiTheme.TEXT, true, -1.0, true)

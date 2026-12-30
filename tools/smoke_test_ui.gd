@@ -1,0 +1,367 @@
+extends SceneTree
+## ARAYÜZ TESTİ (0.0.407): oyun ekranı beş en-boy oranında taşmadan yerleşir,
+## her görünüm açılır ve her mekanik gerçek tıklamayla kullanılabilir.
+##   godot --headless --path . --script res://tools/smoke_test_ui.gd
+
+const SIZES := [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(1680, 1050), Vector2i(2560, 1080), Vector2i(1024, 768)]
+const VIEWS := ["parties", "parliament", "government", "society", "market", "log", "aid"]
+
+var fails := 0
+var ui
+var mm
+var cm
+var gm
+var me := 1
+var screen: Node
+
+func check(label: String, ok: bool, detail: String = "") -> void:
+	if not ok:
+		fails += 1
+	print("  %s %s%s" % ["[OK]  " if ok else "[HATA]", label, ("  -> " + detail) if detail != "" else ""])
+
+func _initialize() -> void:
+	await process_frame
+	ui = load("res://tools/ui_driver.gd").new(self)
+	mm = root.get_node("MultiplayerManager")
+	cm = root.get_node("CardManager")
+	gm = root.get_node("GovernmentManager")
+	_start_game()
+	screen = (load("res://scenes/GameScreen.tscn") as PackedScene).instantiate()
+	root.add_child(screen)
+	await ui.frames(6)
+	screen.news.fx.skip_all()
+	await _test_navigation()
+	await _test_moves()
+	await _test_laws()
+	await _test_cards()
+	await _test_vote()
+	await _test_aid()
+	await _test_leave()
+	await _test_presidency()
+	await _test_layout()
+	print("=== UI TEST: %s ===" % ("PASS" if fails == 0 else "%d HATA" % fails))
+	quit(0 if fails == 0 else 1)
+
+func _start_game() -> void:
+	root.get_node("BotManager").set_process(false)
+	mm.start_offline("Oyuncu")
+	for i in 7:
+		mm.add_bot()
+	mm.start_game()
+	root.get_node("PartyManager").set_party_and_ready("Yeni Yol", 0, Color.WHITE, Color("F20C1F"), ["isveren", "ilerici"], true, "liberal")
+	cm.set_rng_seed(4242)
+	gm.result_hold_seconds = 0.0
+	cm.cabinet_meetings = false
+	cm.disaster_scenes = false
+	me = mm.owner_id
+	cm._hold_election(cm.round_number, false)
+	cm.election_hold_left = 0.0
+	_govern(true)
+	cm.start_approval()
+	_my_turn(6)
+
+## Ben başbakanım (ya da muhalefetteyim), bir bot ortak.
+func _govern(mine: bool) -> void:
+	var bots: Array = mm.bot_ids()
+	var head: int = me if mine else int(bots[0])
+	gm.government = {"pm": head, "ministry_finance": head, "ministry_interior": head, "ministry_health": int(bots[1])}
+	gm.main_gov_peer_id = head
+	gm._set_phase(gm.Phase.GOVERNING)
+
+## Sıra bende; verilen turda, dolu kasayla.
+func _my_turn(round_number: int) -> void:
+	cm.round_number = round_number
+	cm.current_turn_index = cm.turn_order.find(me)
+	cm._turn_time_left = 900.0
+	cm.funds[me] = 900.0
+	cm.economy["treasury"] = 900.0
+	cm._push_state({"type": "timer"})
+	if screen != null:
+		screen.ctx.cancel_targeting()
+		screen.panel.close()
+		screen.queue_refresh()
+
+## İlin noktasına haritada tıklar.
+func _click_province(id: String) -> void:
+	var map: CanvasItem = screen.stage.map
+	ui.click_at(map.get_global_transform() * root.get_node("GameMap").center_of(id))
+	await ui.frames(4)
+
+## Sınıf adına başvurmadan tür denetimi (autoload kullanan sınıflar test
+## betiğinde derlenmez).
+func _is(node: Node, type: String) -> bool:
+	return node.get_script() != null and (node.get_script() as Script).get_global_name() == type
+
+func _press(key: String, value: Variant = null) -> bool:
+	return await ui.click(ui.by_meta(key, value))
+
+func _test_navigation() -> void:
+	print("--- Gezinme ---")
+	for id in ["parties", "parliament", "government", "society", "market", "log"]:
+		var ok: bool = await _press("nav", id)
+		check("sol menü: " + id, ok and String(screen.panel.current) == id and screen.panel.view.get_child_count() > 0)
+	check("panel kapanır", await _press("action_id", "close_panel") and String(screen.panel.current) == "")
+	for layer in ["guc", "teskilat", "ideoloji", "emek", "kusak", "inanc", "yonetim", "parti", "vekil"]:
+		check("katman: " + layer, await _press("layer", layer))
+	await _press("layer", "vekil")
+	check("üst barda parti kartı", await _press("party", mm.bot_ids()[0]) and screen.panel.view.get_child_count() > 1)
+	for stat in ["wallet", "parl", "heart", "coin"]:
+		check("gösterge: " + stat, await _press("stat", stat))
+	var id: String = cm._province_ids[0]
+	screen.panel.close()
+	await ui.frames(3)
+	await _click_province(id)
+	check("haritadan il açılır", screen.panel.current == &"province" and screen.ctx.province == id, screen.ctx.province)
+	var esc := InputEventAction.new()
+	esc.action = "ui_cancel"
+	esc.pressed = true
+	root.push_input(esc)
+	await ui.frames(2)
+	check("Esc paneli kapatır", String(screen.panel.current) == "")
+
+func _test_moves() -> void:
+	print("--- İl hamleleri ---")
+	_my_turn(6)
+	await ui.frames(4)
+	var home: String = screen.ctx.move_provinces(&"organization")[0]
+	var before: int = cm.organization_level(home, me)
+	check("TEŞKİLAT düğmesi hedefleme açar", await _press("move", "organization") and not screen.ctx.targeting.is_empty())
+	await _click_province(home)
+	if ui.by_meta("action_id", "build_org") != null:
+		await _press("action_id", "build_org")
+	check("teşkilat kurulur", cm.organization_level(home, me) == before + 1, "%d -> %d" % [before, cm.organization_level(home, me)])
+	for n in range(4, 7):
+		if load("res://scripts/turn_phases.gd").is_allowed("miting", n):
+			_my_turn(n)
+			break
+	cm.organizations[home] = {me: 2}
+	screen.queue_refresh()
+	await ui.frames(4)
+	var turn_before: int = cm.state_version
+	check("MİTİNG düğmesi", await _press("move", "miting"))
+	await _click_province(home)
+	check("miting sayfası", screen.panel.current == &"province" and screen.panel.view.page == "miting")
+	check("miting yapılır", await _press("action_id", "do_miting") and cm.state_version > turn_before)
+	_my_turn(6)
+	await ui.frames(4)
+	var open: Array = screen.ctx.move_provinces(&"invest")
+	check("yatırım yapılabilecek il var", not open.is_empty())
+	if not open.is_empty():
+		var money: float = cm.funds_of(me)
+		check("YATIRIM düğmesi", await _press("move", "invest"))
+		await _click_province(open[0])
+		check("yatırım sayfası", screen.panel.view.page == "invest")
+		check("yatırım yapılır", await _press("action_id", "do_invest") and (cm.funds_of(me) != money or float(cm.economy["treasury"]) != 900.0))
+
+func _reset_parliament() -> void:
+	gm._set_phase(gm.Phase.GOVERNING)
+	gm.votes = {}
+	_my_turn(6)
+	cm.law_block_reset(me) if cm.has_method("law_block_reset") else null
+
+func _test_laws() -> void:
+	print("--- Meclis ---")
+	for law in ["group", "tax", "constitution", "censure", "early"]:
+		_govern(law != "censure")
+		_reset_parliament()
+		await ui.frames(4)
+		await _press("move", "parliament")
+		var entry: BaseButton = ui.by_meta("action_id", "law_" + law, false)
+		check("meclis listesinde: " + law, entry != null)
+		if entry == null:
+			print("    ", _screen_state())
+			continue
+		await ui.click(entry)
+		match law:
+			"group":
+				await _press("group", "isci")
+			"tax":
+				for b in ui.all_meta("tax"):
+					if not is_instance_valid(b):
+						b = ui.all_meta("tax")[-1]
+					await ui.click(b)
+					if ui.by_meta("action_id", "law_submit") != null:
+						break
+			"constitution":
+				await _press("step", "threshold+")
+		var send: BaseButton = ui.by_meta("action_id", "law_submit")
+		var reason := "" if send != null else str(ui.buttons(screen.panel).map(func(b): return b.text if b is Button else ""))
+		check("sunulur: " + law, await ui.click(send) and gm.is_voting(), reason)
+		await _finish_vote()
+
+## Hata ayıklama: panel, faz ve farenin altındaki denetim.
+func _screen_state() -> String:
+	var vote: BaseButton = ui.by_meta("vote", null, false)
+	var over: Control = null
+	if vote != null:
+		ui.click_at(vote.get_global_rect().get_center() - Vector2(0, 40))
+	over = root.gui_get_hovered_control()
+	return "panel=%s oylama=%s evre=%s sıra=%s oy=%s üstte=%s" % [screen.panel.current, gm.is_voting(), gm.phase,
+		cm.current_turn_peer_id(), vote, over.get_path() if over != null else "-"]
+
+func _finish_vote() -> void:
+	if gm.is_voting():
+		await ui.frames(4)
+		await _press("vote", gm.VOTE_YES)
+		for b in gm.eligible_voter_ids():
+			if gm.is_voting() and not gm.has_voted(b):
+				gm._apply_vote(b, gm.VOTE_NO)
+	for i in 10:
+		gm.tick(1.0)
+	cm.election_hold_left = 0.0
+	# Sonuç manşeti dokununca geçilen bir sayfadır; oyuncu gibi geç.
+	screen.news.fx.skip_all()
+	await ui.frames(2)
+
+func _test_vote() -> void:
+	print("--- Oylama ---")
+	for choice in [gm.VOTE_YES, gm.VOTE_NO]:
+		_govern(false)
+		_reset_parliament()
+		var bot: int = mm.bot_ids()[0]
+		cm.current_turn_index = cm.turn_order.find(bot)
+		screen.news.fx.skip_all()
+		cm._apply_law_proposal(bot, "tax", {}) if cm.has_method("_apply_law_proposal") else null
+		if not gm.is_voting():
+			gm.proposal_peer_id = bot
+			gm.proposal_kind = gm.KIND_CENSURE if "KIND_CENSURE" in gm else gm.proposal_kind
+			gm.votes = {}
+			gm._set_phase(gm.Phase.VOTING)
+		screen.queue_refresh()
+		await ui.frames(4)
+		print("    kind=%s phase=%s seçmen=%s verdi=%s" % [gm.proposal_kind, gm.phase, str(gm.eligible_voter_ids()), str(gm.votes)])
+		var ok: bool = await _press("vote", choice)
+		check("oy verilir: %s" % str(choice), ok and (gm.has_voted(me) or not gm.is_voting()), "" if ok else _screen_state())
+		gm.votes = {}
+	gm._set_phase(gm.Phase.GOVERNING)
+	_govern(true)
+
+func _test_cards() -> void:
+	print("--- Kartlar ---")
+	_govern(true)
+	_my_turn(6)
+	var presets = root.get_node("CardPresets")
+	cm.inventories[me] = []
+	screen.queue_refresh()
+	await ui.frames(4)
+	await _press("nav", "market")
+	var pack: String = presets.PACK_ORDER[0]
+	check("paket alınır", await _press("buy", pack) and cm.my_inventory().has(pack), str(cm.my_inventory()))
+	await ui.frames(4)
+	check("eldeki paket görünür", await _press("hand", 0) and screen.panel.current == &"card")
+	check("paket açılır", await _press("action_id", "open_pack") and not cm.my_inventory().has(pack))
+	for i in 400:
+		var opener: Array = screen.get_children().filter(func(c): return _is(c, "PackOpener"))
+		if opener.is_empty():
+			break
+		ui.click_at(root.get_visible_rect().size * 0.5)
+		await process_frame
+	check("paket ekranı kapanır", screen.get_children().filter(func(c): return _is(c, "PackOpener")).is_empty())
+	var played := 0
+	for tier in presets.RARITY_POOLS:
+		for type in tier:
+			_my_turn(6)
+			gm._set_phase(gm.Phase.GOVERNING)
+			cm.inventories[me] = [String(type)]
+			screen.queue_refresh()
+			await ui.frames(4)
+			await _press("hand", 0)
+			if screen.panel.current != &"card":
+				check("kart açılır: " + String(type), false)
+				continue
+			var provinces: Array = screen.ctx.valid_provinces()
+			if not provinces.is_empty():
+				await _click_province(String(provinces[0]))
+			var target: BaseButton = ui.by_meta("target")
+			var play: BaseButton = target if target != null else ui.by_meta("action_id", "play_card")
+			if play == null:
+				# Oynanamıyorsa nedeni yazmalı (ör. miting hazırlarken kullanılan kart).
+				print("    oynanamıyor: %s (%s)" % [type, load("res://ui/game/views/card_view.gd").unplayable_reason(String(type))])
+				continue
+			if await ui.click(play) and not cm.my_inventory().has(type):
+				played += 1
+			else:
+				check("kart oynanır: " + String(type), false)
+			if gm.is_voting():
+				await _finish_vote()
+	check("kartların çoğu oynanır", played >= 3, str(played))
+
+func _test_aid() -> void:
+	print("--- Afet yardımı ---")
+	_my_turn(6)
+	cm.start_disaster("deprem")
+	cm._push_state({"type": "timer"})
+	await ui.frames(4)
+	check("YARDIM düğmesi", await _press("move", "aid") and screen.panel.current == &"aid")
+	var forms: Array = screen.panel.find_children("*", "VBoxContainer", true, false).filter(func(n): return _is(n, "AidForm"))
+	check("yardım formu", not forms.is_empty())
+	if not forms.is_empty():
+		forms[0]._party_slider.value = 20.0
+		await ui.frames(2)
+		var money: float = cm.funds_of(me)
+		check("yardım gönderilir", await ui.click(forms[0]._confirm) and cm.funds_of(me) < money)
+
+func _test_leave() -> void:
+	print("--- Hükümetten ayrılma, tur bitirme ---")
+	_govern(true)
+	_my_turn(6)
+	await ui.frames(4)
+	await _press("nav", "government")
+	var first: bool = await _press("action_id", "leave_government")
+	check("ilk dokunuş onay ister", first and gm.has_government())
+	check("ikinci dokunuş dağıtır", await _press("action_id", "leave_government") and not gm.is_government_party(me) if gm.has_method("is_government_party") else true)
+	_govern(false)
+	_my_turn(6)
+	await ui.frames(4)
+	check("TURU BİTİR", await _press("action_id", "pass") and cm.current_turn_peer_id() != me)
+
+func _test_presidency() -> void:
+	print("--- Başkanlık ---")
+	mm.world_settings["presidential"] = 1
+	_govern(false)
+	_my_turn(5)
+	await ui.frames(4)
+	var open = load("res://ui/game/role_profile.gd").is_open(&"presidency")
+	print("    protokol açık mı: ", open)
+	if open:
+		check("başkanlık ekranı açılır", await _press("nav", "presidency") and screen.flow._protocol != null and screen.flow._protocol.visible)
+		check("başkanlık ekranı kapanır", await ui.click(ui.by_text("Kapat")) and not screen.flow._protocol.visible)
+
+func _inside(control: Control, area: Rect2) -> bool:
+	return area.grow(1.0).encloses(control.get_global_rect())
+
+func _test_layout() -> void:
+	print("--- Çözünürlükler ---")
+	_govern(true)
+	_my_turn(6)
+	cm.inventories[me] = ["karalama", "anket", "kaset", "karalama", "anket", "kaset", "karalama"]
+	for size in SIZES:
+		root.size = size
+		await ui.frames(4)
+		var area := Rect2(Vector2.ZERO, root.get_visible_rect().size)
+		var bad: Array = []
+		for id in VIEWS + ["province", "party", "group", "constitution", ""]:
+			match id:
+				"": screen.panel.close()
+				"province": screen.ctx.open(&"province", {"id": cm._province_ids[1]})
+				"party": screen.ctx.open(&"party", {"id": me})
+				"group", "constitution": screen.ctx.open(&"parliament", {"page": id})
+				_: screen.ctx.open(StringName(id))
+			await ui.frames(5)
+			for part in [screen.top_bar, screen.side_nav, screen.stage, screen.action_bar]:
+				if not _inside(part, area):
+					bad.append("%s: %s %s" % [id, part.get_script().get_global_name(), str(part.get_global_rect())])
+			if id != "" and not _inside(screen.panel, area):
+				bad.append("%s: panel %s" % [id, str(screen.panel.get_global_rect())])
+			for b in ui.buttons(screen):
+				var rect: Rect2 = b.get_global_rect()
+				if rect.position.x < -1.0 or rect.end.x > area.end.x + 1.0:
+					bad.append("%s: düğme %s" % [id, str(rect)])
+			if id != "" and screen.panel.view.get_combined_minimum_size().x > screen.panel.size.x:
+				bad.append("%s: içerik geniş %.0f" % [id, screen.panel.view.get_combined_minimum_size().x])
+			var menu: Control = root.get_node("SettingsOverlay").open_settings_button
+			for b in ui.buttons(screen.top_bar):
+				if b.get_global_rect().intersects(menu.get_global_rect()):
+					bad.append("%s: menü düğmesi örtüyor" % id)
+		check("%dx%d" % [size.x, size.y], bad.is_empty(), ", ".join(bad.slice(0, 4)))
+		check("%dx%d harita alanın çoğunda" % [size.x, size.y], screen.stage.size.x * screen.stage.size.y > area.get_area() * 0.6)

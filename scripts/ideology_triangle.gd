@@ -51,8 +51,8 @@ func _add(node: Control, at: Vector2, side: float) -> void:
 
 ## Üçgenin merkezi ve merkezden köşeye uzunluk (piksel).
 func geometry() -> Array:
-	var top := UiTheme.d(16) if labels else UiTheme.d(4)
-	var bottom := UiTheme.d(18) if labels else UiTheme.d(4)
+	var top := 16.0 if labels else 3.0
+	var bottom := 16.0 if labels else 3.0
 	var side_pad := UiTheme.d(6)
 	var r := minf((size.y - top - bottom) / 1.5, (size.x - side_pad * 2.0) / Ideology.SIDE)
 	return [Vector2(size.x * 0.5, top + r + (size.y - top - bottom - r * 1.5) * 0.5), maxf(1.0, r)]
@@ -134,7 +134,7 @@ func _draw() -> void:
 	draw_polyline(inner, guide, 1.0, true)
 	for id in Ideology.IDS:
 		draw_line(center, corners[id], guide, 1.0, true)
-	draw_polyline(outer, UiTheme.EDGE_DARK, UiTheme.d(3), true)
+	draw_polyline(outer, UiTheme.LINE_STRONG, UiTheme.d(3), true)
 	for id in Ideology.IDS:
 		draw_circle(corners[id], UiTheme.d(5), Ideology.color(id), true, -1.0, true)
 	draw_circle(center, UiTheme.d(3), UiTheme.TEXT_MUTED, true, -1.0, true)
@@ -149,17 +149,17 @@ func _draw() -> void:
 		_draw_arrow(to_px(arrow[0]), to_px(arrow[1]))
 
 func _tint(id: String) -> Color:
-	return UiTheme.SLOT.lerp(Ideology.color(id), 0.78 if _hover == id else 0.55)
+	return UiTheme.SLOT.lerp(Ideology.color(id), 0.7 if _hover == id else 0.4)
 
 func _draw_labels(corners: Dictionary) -> void:
-	var font := UiTheme.body_black()
-	var px := UiTheme.fs(11)
+	var font := UiTheme.font(true)
+	var px := UiTheme.FS_TINY
 	for id in Ideology.IDS:
 		var text := Ideology.title(id)
 		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 		var at: Vector2 = corners[id]
 		var x := at.x - w * 0.5
-		var y := at.y - UiTheme.d(8) if id == Ideology.LIBERAL else at.y + UiTheme.d(17)
+		var y := at.y - 5.0 if id == Ideology.LIBERAL else at.y + 14.0
 		if id == Ideology.SOCIAL:
 			x = maxf(0.0, minf(at.x - UiTheme.d(5), size.x * 0.5 - w - UiTheme.d(4)))
 		elif id == Ideology.CONSERVATIVE:

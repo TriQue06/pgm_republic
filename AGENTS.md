@@ -31,13 +31,24 @@
 - Oran, sadakat, tutarlılık ve katılım hesaplanır, ayrıca saklanmaz.
 - İdeoloji ve memnuniyet herkese açık; `voter_base` yalnız host'ta, istemciye kendi partisininki özel yükle gider. Arayüz rakibin seçmenini `visible_group_votes` / `visible_loyalty` / `known_strength` ile (son anketten) okur.
 
+## Arayüz (0.0.407)
+
+- Tek koyu tema: renk, boşluk ve yazı boyu yalnız `ui/core/ui_theme.gd`'de; Godot Theme'i ve stil kutuları `ui_skin.gd`, hazır bileşenler (düğme, satır, ölçer, bölüm, rozet) `ui_kit.gd`. Ekrana elle renk ya da stil yazmayın. Parti rengi yalnız siyasi veride (harita, koltuk, oy, logo) kullanılır.
+- Oyun ekranı `ui/game/`: `GameScreen` yalnız parçaları dizer (`TopBar`, `SideNav`, `MapStage`, `ContextPanel`, `ActionBar`). Parçalar birbirini çağırmaz, `GameContext` üzerinden konuşur. Tam ekran anlar `FlowDirector`, manşetler `NewsDirector`.
+- Yeni sağ panel sayfası: `ui/game/views/` içinde `GameView`'dan türetin, `ContextPanel._create`'e ekleyin. Hangi rolün hangi gezinme simgesini ve hamleyi göreceği yalnız `role_profile.gd`'de; iktidar / muhalefet ayrımı burada yapılır.
+- Oyun kuralı arayüze yazılmaz: engel nedeni ve sonuç `CardManager`, `GovernmentManager`, `MoveRules`'tan okunur.
+- Konum anchor ve container ile verilir; 1280x720, 16:10, 21:9 ve 4:3 desteklenir (`smoke_test_ui` ölçer). Testlerin bulması için yeni düğmeye `action_id`, `move`, `nav` gibi meta verin.
+- Görüntü almak: `PREVIEW_SIZE=1280x720 VIEWS=none,province godot --path . --script res://tools/ui_shots.gd`. Eski arayüz `ui-legacy-0.0.406` etiketinde.
+- Çeviri: yeni metinden sonra `python tools/l10n/check_missing.py`, eksikleri `localization/en_source.json`'a ekleyin, sonra `build_po.py`.
+
 ## Testler
 
 - Duman testleri: `godot --headless --path . --script res://tools/smoke_test_<ad>.gd`. Testler oyuncu verisi klasörüne yazabilir: `APPDATA` değişkenini geçici bir klasöre yönlendirin.
 - Ağ testleri aynı anda başlatılan ayrı süreçlerdir (`-- --role=...`): `net_test` (host, client), `net_rejoin_test` (host, victim, spy), `net_secrets_test` (host, owner, spy). Röle: `relay-server` içinde `node --test`.
 - Turları elle döndüren testlerde afet kriz ekranı ve kabine toplantısı oyunu durdurur: `cm.tick` çağırın ya da `cm.disaster_scenes = false` / `cm.cabinet_meetings = false` yapın. Pasif oy hareketini ayırmak için `cm.society_rounds = false`.
 - Autoload kullanan sınıflara (VoterModel, MoveRules, PoliticalMoves) test betiğinden doğrudan başvurmayın, `load()` ile alın; yoksa derlenmez.
-- Bilinen sorunlar (29 Aralık 2026): `party_politics` kaldırılmış sabitler yüzünden derlenmiyor; `voter_groups`, `language` ve `hover_scroll` kalıyor; `approval` ("karşılanmayan ilde...") kalıyor, `cabinet` ("ret: gönderen kaybeder") kararsız. `offline_flow` geçer ama 4 dakikadan uzun sürer.
+- Arayüz: `smoke_test_ui` (her görünüm ve hamle gerçek tıklamayla, beş çözünürlük) ve `smoke_test_ui_game` (menüden oyun sonuna kadar yalnız tıklayarak; yaklaşık 2 dakika).
+- Bilinen sorunlar (30 Aralık 2026): `party_politics` kaldırılmış sabitler yüzünden derlenmiyor; `voter_groups` kalıyor; `approval` ("karşılanmayan ilde...") kalıyor, `cabinet` ("ret: gönderen kaybeder") kararsız. `offline_flow` geçer ama 4 dakikadan uzun sürer.
 
 ## Yayın (yalnız kullanıcı açıkça isterse)
 

@@ -10,8 +10,8 @@ extends Control
 
 signal share_changed(share: float)
 
-const PARTY_COLOR := UiTheme.BLUE
-const STATE_COLOR := UiTheme.GOLD
+const PARTY_COLOR := UiTheme.ACCENT
+const STATE_COLOR := UiTheme.WARN
 const TRACK_H := 6.0
 const THUMB_R := 10.0
 const PAD := 14.0
@@ -110,7 +110,7 @@ func _draw() -> void:
 	for i in steps:
 		var a := float(i) / steps
 		var b := float(i + 1) / steps
-		var color := PARTY_COLOR.lerp(STATE_COLOR, (a + b) * 0.5).darkened(0.35)
+		var color := PARTY_COLOR.lerp(STATE_COLOR, (a + b) * 0.5).darkened(0.2)
 		draw_rect(Rect2(lerpf(left, right, a), y - TRACK_H * 0.5, (right - left) / steps + 0.5, TRACK_H), color, true)
 	# Çeyrek işaretleri (%0, 25, 50, 75, 100).
 	for q in 5:
@@ -129,19 +129,15 @@ func _draw() -> void:
 		var cx := _x_of(_shown)
 		var tint := PARTY_COLOR.lerp(STATE_COLOR, _shown)
 		var active := _dragging or has_focus() or _hover
-		draw_circle(Vector2(cx, y + 2.0), THUMB_R, Color(UiTheme.INK, 0.6))
-		draw_circle(Vector2(cx, y), THUMB_R, UiTheme.INK)
-		draw_circle(Vector2(cx, y), THUMB_R - 2.5, tint)
-		draw_arc(Vector2(cx, y), THUMB_R + (2.5 if active else 0.5), 0.0, TAU, 28,
-			Color(UiTheme.TEAL, 0.95 if active else 0.55), 2.0 if active else 1.2, true)
-		draw_circle(Vector2(cx, y), 2.5, UiTheme.PANEL_DARK)
+		var edge := UiTheme.TEXT if active else UiTheme.TEXT_MUTED
+		draw_style_box(UiSkin.bordered(tint, edge, 2), Rect2(cx - 6.0, y - THUMB_R, 12.0, THUMB_R * 2.0))
 
 func _draw_blocked(from: float, to: float, y: float) -> void:
 	if to - from < 1.0:
 		return
 	var rect := Rect2(from, y - TRACK_H, to - from, TRACK_H * 2.0)
-	draw_rect(rect, Color(UiTheme.INK, 0.75), true)
+	draw_rect(rect, Color(UiTheme.BG, 0.75), true)
 	var x := from
 	while x < to:
-		draw_line(Vector2(x, y + TRACK_H), Vector2(minf(x + TRACK_H * 2.0, to), y - TRACK_H), Color(UiTheme.RED, 0.55), 1.0)
+		draw_line(Vector2(x, y + TRACK_H), Vector2(minf(x + TRACK_H * 2.0, to), y - TRACK_H), Color(UiTheme.BAD, 0.55), 1.0)
 		x += 6.0

@@ -1,5 +1,5 @@
 extends Control
-## ODA LOBİSİ (0.0.278, konsept C "komuta panosu"): her şey tek ekranda,
+## ODA LOBİSİ: her şey tek ekranda,
 ## kaydırma yok.
 ##   - Solda sekiz satırlık OYUNCU listesi: pul, ad, rol; oda sahibine
 ##     Devret / At (insan) ve Çıkar (bot); boş satırda kesik çizgili sandalye
@@ -10,15 +10,14 @@ extends Control
 ##   - Sağda katlanır KURAL bölümleri: biri açıkken diğerleri tek satırda
 ##     seçili değeri gösterir. Herkes görür, yalnız oda sahibi değiştirir.
 ##   - Altta solda "Ayrıl", sağda "Oyunu başlat".
-## Arayüz tamamen kodla kurulur (sahne yalnız kök düğüm). Ölçüler konseptin
-## 1280×720 ekranındaki pikselleri (konseptler/lobi_konseptleri.html).
+## Arayüz tamamen kodla kurulur (sahne yalnız kök düğüm).
 
 const MAP_SCENE := preload("res://scenes/Map.tscn")
-const CREAM := Color("FFF6E0")
-const MINT := Color("D8EFE2")
-const MUTED2 := Color("9A9082")
-const FELT_INK := Color("0B3A28")
-const SEA := Color("93D2D7")
+const CREAM := UiTheme.TEXT
+const MINT := UiTheme.TEXT_MUTED
+const MUTED2 := UiTheme.TEXT_DIM
+const FELT_INK := UiTheme.BG
+const SEA := UiTheme.SEA
 const ROW_H := 50.0
 ## Harita önizlemesi ayar değiştikçe bu kadar bekleyip bir kez üretilir.
 const MAP_DEBOUNCE := 0.3
@@ -81,7 +80,7 @@ var _facts: Dictionary = {}
 var _icon_cache: Dictionary = {}
 
 func _ready() -> void:
-	add_child(TableSurface.felt())
+	add_child(UiKit.backdrop())
 	_build()
 	_refresh_code_display()
 	GameSettings.streamer_mode_changed.connect(_on_streamer_mode_changed)
@@ -123,7 +122,7 @@ func _build_top() -> Control:
 	var row := HBoxContainer.new()
 	row.custom_minimum_size.y = 52
 	row.add_theme_constant_override("separation", 14)
-	var title := UiTheme.mono_label(L.t("Oda"), 34, CREAM, true)
+	var title := UiKit.label(L.t("Oda"), 34, CREAM, true)
 	title.add_theme_color_override("font_shadow_color", FELT_INK)
 	title.add_theme_constant_override("shadow_offset_x", 0)
 	title.add_theme_constant_override("shadow_offset_y", 3)
@@ -132,10 +131,9 @@ func _build_top() -> Control:
 	row.add_child(title)
 	# BİLET: oda kodu ve Kopyala (çevrim dışında yalnız "ÇEVRİM DIŞI OYUN").
 	var ticket := PanelContainer.new()
-	var style := BoardBox.new()
-	style.fill = UiTheme.PANEL
-	style.set_radius(14)
-	style.lips = [[4.0, UiTheme.EDGE]]
+	var style := StyleBoxFlat.new()
+	style.bg_color = UiTheme.PANEL
+	style.set_corner_radius_all(UiTheme.RADIUS)
 	style.content_margin_left = 14
 	style.content_margin_right = 6
 	style.content_margin_top = 6
@@ -150,7 +148,7 @@ func _build_top() -> Control:
 	key.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	key.name = "Key"
 	ticket_row.add_child(key)
-	code_label = UiTheme.mono_label("", 26, UiTheme.TEXT, true)
+	code_label = UiKit.label("", 26, UiTheme.TEXT, true)
 	code_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ticket_row.add_child(code_label)
 	copy_code_button = _teal_button(L.t("Kopyala"), 14)
@@ -159,7 +157,7 @@ func _build_top() -> Control:
 	ticket_row.add_child(copy_code_button)
 	# Sağ üstteki Menü düğmesine (SettingsOverlay) yer.
 	var menu_gap := Control.new()
-	menu_gap.custom_minimum_size.x = 120
+	menu_gap.custom_minimum_size.x = 34
 	row.add_child(menu_gap)
 	return row
 
@@ -189,14 +187,15 @@ func _build_country() -> Control:
 	box.add_child(head[0])
 	_seed_note = head[1]
 	var frame := PanelContainer.new()
-	var sea := BoardBox.new()
+	var sea := StyleBoxFlat.new()
 	# 0.0.393: çerçevenin kendisi deniz (oyundaki deniz rengi); harita kendi
 	# deniz dikdörtgeni aynı renkte olduğu için görünmez. Eskiden çerçeve
 	# başka renkti; haritanın tohuma / boyuta göre değişen deniz dikdörtgeni
 	# çerçevenin içinde ayrı bir kutu gibi duruyordu.
-	sea.fill = UiTheme.SEA
-	sea.set_radius(14)
-	sea.rings = [[0.0, 3.0, UiTheme.TEAL]]
+	sea.bg_color = UiTheme.SEA
+	sea.set_corner_radius_all(UiTheme.RADIUS)
+	sea.border_color = UiTheme.LINE
+	sea.set_border_width_all(maxi(1, int(3.0)))
 	sea.set_content_margin_all(3)
 	frame.add_theme_stylebox_override("panel", sea)
 	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -220,7 +219,7 @@ func _build_country() -> Control:
 	map_seed_edit.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_NUMBER
 	map_seed_edit.custom_minimum_size = Vector2(130, 34)
 	map_seed_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	map_seed_edit.add_theme_font_override("font", UiTheme.mono(true))
+	map_seed_edit.add_theme_font_override("font", UiTheme.font(true))
 	map_seed_edit.add_theme_font_size_override("font_size", 15)
 	map_seed_edit.text_submitted.connect(func(text: String): MultiplayerManager.set_map_seed(text))
 	map_seed_edit.focus_exited.connect(func(): MultiplayerManager.set_map_seed(map_seed_edit.text))
@@ -247,7 +246,7 @@ func _build_country() -> Control:
 		var inner := VBoxContainer.new()
 		inner.add_theme_constant_override("separation", 3)
 		card.add_child(inner)
-		var value := UiTheme.mono_label("", 24, UiTheme.TEXT, true)
+		var value := UiKit.label("", 24, UiTheme.TEXT, true)
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		inner.add_child(value)
 		var caption: String = {"start": L.t("BAŞLANGIÇ"), "elections": L.t("SEÇİM"), "seats": L.t("VEKİL"), "threshold": L.t("BARAJ")}[key]
@@ -264,13 +263,13 @@ func _build_map_placeholder() -> Control:
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 6)
 	center.add_child(box)
-	var icon := _icon("dice", 44, UiTheme.TEAL, 2.0)
+	var icon := _icon("dice", 40, UiTheme.TEXT_DIM, 1.8)
 	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	box.add_child(icon)
-	var title := UiTheme.mono_label(L.t("Her oyunda rastgele ülke"), 20, UiTheme.TEAL_DARK, true)
+	var title := UiKit.label(L.t("Her oyunda rastgele ülke"), 18, UiTheme.TEXT, true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
-	var note := _small(L.t("Haritayı önceden görmek için \"Yeni harita\"ya dokun ya da tohum yaz."), UiTheme.TEAL_DARK, 12)
+	var note := _small(L.t("Haritayı önceden görmek için \"Yeni harita\"ya dokun ya da tohum yaz."), UiTheme.TEXT_MUTED, 12)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(note)
 	return center
@@ -338,15 +337,16 @@ func _build_rules() -> Control:
 	year_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	year_edit.custom_minimum_size = Vector2(72, 30)
 	year_edit.select_all_on_focus = true
-	year_edit.add_theme_font_override("font", UiTheme.mono(true))
+	year_edit.add_theme_font_override("font", UiTheme.font(true))
 	year_edit.add_theme_font_size_override("font_size", 18)
 	year_edit.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for state in ["normal", "focus", "read_only"]:
-		var slot := BoardBox.new()
-		slot.fill = UiTheme.SLOT if state != "focus" else UiTheme.PANEL
-		slot.set_radius(9)
+		var slot := StyleBoxFlat.new()
+		slot.bg_color = UiTheme.SLOT if state != "focus" else UiTheme.PANEL
+		slot.set_corner_radius_all(UiTheme.RADIUS)
 		if state == "focus":
-			slot.rings = [[0.0, 2.0, UiTheme.TEAL]]
+			slot.border_color = UiTheme.ACCENT
+			slot.set_border_width_all(maxi(1, int(2.0)))
 		slot.content_margin_left = 4
 		slot.content_margin_right = 4
 		slot.content_margin_top = 1
@@ -376,7 +376,7 @@ func _build_rules() -> Control:
 	count_plus = count_row[2]
 	count_minus.pressed.connect(func(): _change_election_count(-1))
 	count_plus.pressed.connect(func(): _change_election_count(1))
-	game_length_summary = _small("", UiTheme.HEAD, 12)
+	game_length_summary = _small("", UiTheme.TEXT, 12)
 	game_length_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	game_length_summary.custom_minimum_size.x = 1
 	vote_body.add_child(game_length_summary)
@@ -513,7 +513,7 @@ func _refresh_mods() -> void:
 		elif not mod.is_empty():
 			note = L.t("%d parti ikonu") % (mod["icons"] as Array).size()
 		if note != "":
-			var note_label := _small(note, UiTheme.RED if not missing.is_empty() else MUTED2, 12)
+			var note_label := _small(note, UiTheme.BAD if not missing.is_empty() else MUTED2, 12)
 			note_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			mods_box.add_child(note_label)
 	_sections["mods"]["summary"].text = L.t("%d etkin") % MultiplayerManager.active_mods.size() 		if not MultiplayerManager.active_mods.is_empty() else L.t("kapalı")
@@ -526,10 +526,10 @@ func _build_footer() -> Control:
 	start_button.text = L.t("Oyunu başlat")
 	start_button.custom_minimum_size = Vector2(190, 54)
 	start_button.add_theme_font_size_override("font_size", 20)
-	UiSkin.skin_color_button(start_button, UiTheme.GREEN_DARK)
+	UiSkin.skin_color_button(start_button, UiTheme.OK)
 	start_button.pressed.connect(func(): MultiplayerManager.start_game())
 	info_label = Label.new()
-	info_label.add_theme_font_override("font", UiTheme.body_black())
+	info_label.add_theme_font_override("font", UiTheme.font(true))
 	info_label.add_theme_font_size_override("font_size", 14)
 	info_label.add_theme_color_override("font_color", UiTheme.TEXT_MUTED)
 	info_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -542,9 +542,9 @@ func _build_footer() -> Control:
 	leave_button.custom_minimum_size = Vector2(110, 54)
 	leave_button.add_theme_font_size_override("font_size", 20)
 	UiSkin.skin_color_button(leave_button, UiTheme.PANEL)
-	leave_button.add_theme_color_override("font_color", UiTheme.TEAL)
-	leave_button.add_theme_color_override("font_hover_color", UiTheme.TEAL)
-	leave_button.add_theme_color_override("font_pressed_color", UiTheme.TEAL)
+	leave_button.add_theme_color_override("font_color", UiTheme.TEXT)
+	leave_button.add_theme_color_override("font_hover_color", UiTheme.TEXT)
+	leave_button.add_theme_color_override("font_pressed_color", UiTheme.TEXT)
 	leave_button.pressed.connect(_on_leave_pressed)
 	row.add_child(leave_button)
 	row.move_child(leave_button, 0)
@@ -703,8 +703,8 @@ func _update_map_preview() -> void:
 		var markers := _map.get_node_or_null("SeatMarkers")
 		if markers != null:
 			markers.visible = false
-	# İller krem karton (konsept): parti rengi yokken koyu görünmesinler.
-	var creams := [Color("F7EED8"), Color("EFE2C0"), Color("F3E7C9"), Color("E9DBB5"), Color("F5EBD2")]
+	# Parti rengi yokken koyu görünmesinler.
+	var creams := [UiTheme.LAND, UiTheme.LAND.lightened(0.05), UiTheme.LAND.darkened(0.06), UiTheme.LAND.lightened(0.09), UiTheme.LAND.darkened(0.1)]
 	var colors := {}
 	var ids: Array = GameMap.province_ids()
 	for i in ids.size():
@@ -750,7 +750,7 @@ func _player_row(peer_id: int, index: int, am_owner: bool, local_id: int) -> Con
 	var style := UiSkin.card()
 	style.content_margin_left = 9
 	style.content_margin_right = 9
-	# Baloo 2'nin satır yüksekliği büyük: dolu satır boş satırdan uzun olmasın.
+	# Dolu satır boş satırdan uzun olmasın.
 	style.content_margin_top = 2
 	style.content_margin_bottom = 2
 	row.add_theme_stylebox_override("panel", style)
@@ -770,7 +770,7 @@ func _player_row(peer_id: int, index: int, am_owner: bool, local_id: int) -> Con
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	texts.alignment = BoxContainer.ALIGNMENT_CENTER
 	line.add_child(texts)
-	var name_label := UiTheme.mono_label(player_name, 15, UiTheme.TEXT, true)
+	var name_label := UiKit.label(player_name, 15, UiTheme.TEXT, true)
 	name_label.clip_text = true
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.custom_minimum_size.x = 1
@@ -809,7 +809,7 @@ func _player_row(peer_id: int, index: int, am_owner: bool, local_id: int) -> Con
 
 ## Boş yer: kesik çizgili çerçeve ve sandalye; ilk boş yerde "Bot" düğmesi.
 func _empty_row(index: int, can_add: bool) -> Control:
-	var row := DashedBox.new()
+	var row := EmptySlot.new()
 	row.custom_minimum_size.y = ROW_H
 	var line := HBoxContainer.new()
 	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -817,18 +817,18 @@ func _empty_row(index: int, can_add: bool) -> Control:
 	line.offset_right = -9
 	line.add_theme_constant_override("separation", 9)
 	row.add_child(line)
-	var chair := DashedBox.new()
-	chair.circle = true
+	var chair := EmptySlot.new()
 	chair.custom_minimum_size = Vector2(34, 34)
 	chair.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(chair)
-	var label := UiTheme.mono_label("%d · %s" % [index + 1, L.t("Bot ekle") if MultiplayerManager.offline_mode else L.t("Boş")], 15, MUTED2, true)
+	var label := UiKit.label("%d · %s" % [index + 1, L.t("Bot ekle") if MultiplayerManager.offline_mode else L.t("Boş")], 15, MUTED2, true)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(label)
 	if can_add:
 		var add := _mini_button(L.t("Bot"), false, "bot")
 		add.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		add.set_meta("add_bot", true)
 		add.pressed.connect(MultiplayerManager.add_bot)
 		line.add_child(add)
 	return row
@@ -863,8 +863,8 @@ func _rule_section(parent: Control, id: String, icon_key: String, title: String)
 	head_row.add_theme_constant_override("separation", 8)
 	head_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	header.add_child(head_row)
-	head_row.add_child(_icon(icon_key, 20, UiTheme.TEAL, 2.2))
-	var name_label := UiTheme.mono_label(title, 16, UiTheme.TEAL, true)
+	head_row.add_child(_icon(icon_key, 20, UiTheme.TEXT_MUTED, 2.2))
+	var name_label := UiKit.label(title, 15, UiTheme.TEXT, true)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head_row.add_child(name_label)
@@ -872,7 +872,7 @@ func _rule_section(parent: Control, id: String, icon_key: String, title: String)
 	summary.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	summary.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head_row.add_child(summary)
-	var plus := UiTheme.mono_label("+", 16, UiTheme.TEAL, true)
+	var plus := UiKit.label("+", 16, UiTheme.TEXT_MUTED, true)
 	plus.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head_row.add_child(plus)
 	var body := VBoxContainer.new()
@@ -952,22 +952,15 @@ func _board() -> PanelContainer:
 	var panel := PanelContainer.new()
 	var style := UiSkin.board()
 	style.set_content_margin_all(14)
-	style.dot_radius = 0.0
 	panel.add_theme_stylebox_override("panel", style)
 	return panel
 
-## Bölüm başlığı (konsept .sech): hardal nokta + başlık; sağdaki küçük notu da döner.
+## Bölüm başlığı : başlık; sağdaki küçük notu da döner.
 func _section_header(title: String) -> Array:
 	var row := HBoxContainer.new()
-	var label := UiTheme.mono_label(title, 18, UiTheme.HEAD, true)
-	var dot := BoardBox.new()
-	dot.draw_fill = false
-	dot.dot_radius = 6
-	dot.dot_pos = Vector2(6, 12)
-	dot.dot_color = UiTheme.GOLD
-	dot.dot_lip = 2
-	dot.dot_lip_color = UiTheme.GOLD_DIM
-	dot.content_margin_left = 20
+	var label := UiKit.label(title, 18, UiTheme.TEXT, true)
+	var dot := StyleBoxFlat.new()
+	dot.draw_center = false
 	label.add_theme_stylebox_override("normal", dot)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(label)
@@ -979,13 +972,13 @@ func _section_header(title: String) -> Array:
 func _small(text: String, color: Color, size: int) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_override("font", UiTheme.body_black())
+	label.add_theme_font_override("font", UiTheme.font(true))
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_color", color)
 	return label
 
 func _row_name(text: String) -> Label:
-	return UiTheme.mono_label(text, 15, UiTheme.TEXT, true)
+	return UiKit.label(text, 15, UiTheme.TEXT, true)
 
 ## "Ad ........ değer" satırı; değer etiketini döner.
 func _value_row(parent: Control, text: String) -> Label:
@@ -993,7 +986,7 @@ func _value_row(parent: Control, text: String) -> Label:
 	var name_label := _row_name(text)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(name_label)
-	var value := UiTheme.mono_label("", 15, UiTheme.TEAL, true)
+	var value := UiKit.label("", 15, UiTheme.TEXT, true)
 	row.add_child(value)
 	parent.add_child(row)
 	return value
@@ -1006,7 +999,7 @@ func _stepper_row(parent: Control, text: String) -> Array:
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(name_label)
 	var minus := _step_button("−")
-	var value := UiTheme.mono_label("", 18, UiTheme.TEXT, true)
+	var value := UiKit.label("", 18, UiTheme.TEXT, true)
 	value.custom_minimum_size.x = 56
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var plus := _step_button("+")
@@ -1021,18 +1014,14 @@ func _step_button(text: String) -> Button:
 	button.text = text
 	button.focus_mode = Control.FOCUS_NONE
 	button.custom_minimum_size = Vector2(30, 30)
-	button.add_theme_font_override("font", UiTheme.mono(true))
+	button.add_theme_font_override("font", UiTheme.font(true))
 	button.add_theme_font_size_override("font_size", 20)
 	for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
-		var style := BoardBox.new()
-		style.fill = UiTheme.TEAL.lightened(0.08) if state == "hover" else UiTheme.TEAL
+		var style := StyleBoxFlat.new()
+		style.bg_color = UiTheme.ACCENT.lightened(0.08) if state == "hover" else UiTheme.ACCENT
 		if state == "disabled":
-			style.fill = UiTheme.TEAL.lerp(UiTheme.PANEL_LIGHT, 0.6)
-		style.set_radius(9)
-		style.lips = [[3.0, UiTheme.TEAL_DARK if state != "disabled" else UiTheme.CARD_LIP]]
-		if state == "pressed" or state == "hover_pressed":
-			style.offset_y = 2
-			style.lips = [[1.0, UiTheme.TEAL_DARK]]
+			style.bg_color = UiTheme.ACCENT.lerp(UiTheme.ROW, 0.6)
+		style.set_corner_radius_all(UiTheme.RADIUS)
 		button.add_theme_stylebox_override(state, style)
 	for prop in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
 		button.add_theme_color_override(prop, Color.WHITE)
@@ -1051,31 +1040,26 @@ func _seg_button(text: String) -> Button:
 	button.focus_mode = Control.FOCUS_NONE
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.custom_minimum_size = Vector2(0, 32)
-	button.add_theme_font_override("font", UiTheme.mono(true))
+	button.add_theme_font_override("font", UiTheme.font(true))
 	button.add_theme_font_size_override("font_size", 14)
 	# 1.5x ölçekte yazı yarım piksele düşünce glif dokusu yumuşak süzülüp
 	# bulanıklaşıyordu (il sayısı düğmeleri); en yakın piksel keskin tutar.
 	button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	return button
 
-## Seçili parça hardal, diğerleri krem oyuk (konsept .seg).
+## Parçalı seçimin tek düğmesi.
 func _mark_seg(button: Button, on: bool, locked: bool) -> void:
 	button.set_pressed_no_signal(on)
 	button.disabled = locked
-	var face := UiTheme.GOLD if on else UiTheme.SLOT
-	var lip := UiTheme.GOLD_DIM if on else UiTheme.CARD_LIP
+	var face := UiTheme.ACCENT if on else UiTheme.SLOT
 	for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
-		var style := BoardBox.new()
-		style.fill = face.lightened(0.08) if state.begins_with("hover") and not on else face
-		style.set_radius(10)
-		style.lips = [[3.0, lip]]
-		if on:
-			style.highlight_size = 2
-			style.highlight_color = Color(1, 1, 1, 0.4)
+		var style := StyleBoxFlat.new()
+		style.bg_color = face.lightened(0.08) if state.begins_with("hover") and not on else face
+		style.set_corner_radius_all(UiTheme.RADIUS)
 		style.content_margin_left = 4
 		style.content_margin_right = 4
 		button.add_theme_stylebox_override(state, style)
-	var ink := UiTheme.TEXT_ON_GOLD if on else UiTheme.TAB_TEXT
+	var ink := UiTheme.ON_COLOR if on else UiTheme.TEXT_MUTED
 	for prop in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color", "font_disabled_color"]:
 		button.add_theme_color_override(prop, ink)
 
@@ -1086,7 +1070,7 @@ func _switch(text: String) -> CheckButton:
 	var check := VectorSwitch.new()
 	check.text = text
 	check.focus_mode = Control.FOCUS_NONE
-	check.add_theme_font_override("font", UiTheme.mono(true))
+	check.add_theme_font_override("font", UiTheme.font(true))
 	check.add_theme_font_size_override("font_size", 15)
 	for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		check.add_theme_stylebox_override(state, StyleBoxEmpty.new())
@@ -1098,16 +1082,12 @@ func _teal_button(text: String, font_size: int) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_override("font", UiTheme.mono(true))
+	button.add_theme_font_override("font", UiTheme.font(true))
 	button.add_theme_font_size_override("font_size", font_size)
 	for state in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
-		var style := BoardBox.new()
-		style.fill = UiTheme.TEAL.lightened(0.08) if state == "hover" else UiTheme.TEAL
-		style.set_radius(10)
-		style.lips = [[3.0, UiTheme.TEAL_DARK]]
-		if state.ends_with("pressed"):
-			style.offset_y = 2
-			style.lips = [[1.0, UiTheme.TEAL_DARK]]
+		var style := StyleBoxFlat.new()
+		style.bg_color = UiTheme.ACCENT.lightened(0.08) if state == "hover" else UiTheme.ACCENT
+		style.set_corner_radius_all(UiTheme.RADIUS)
 		style.content_margin_left = 12
 		style.content_margin_right = 12
 		button.add_theme_stylebox_override(state, style)
@@ -1115,24 +1095,20 @@ func _teal_button(text: String, font_size: int) -> Button:
 		button.add_theme_color_override(prop, Color.WHITE)
 	return button
 
-## Küçük krem düğme (konsept .mini); red: kırmızı tonlu (At, Çıkar).
+## Küçük düğme; red: kırmızı tonlu (At, Çıkar).
 func _mini_button(text: String, red: bool, icon_key: String = "") -> Button:
 	var button := Button.new()
 	button.text = text
 	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_override("font", UiTheme.mono(true))
+	button.add_theme_font_override("font", UiTheme.font(true))
 	button.add_theme_font_size_override("font_size", 12)
-	var face := Color("F3D7D2") if red else UiTheme.SLOT
-	var lip := Color("D9A9A0") if red else UiTheme.CARD_LIP
-	var ink := UiTheme.CRISIS if red else UiTheme.TEXT_MUTED
+	var face := Color(UiTheme.BAD, 0.2) if red else UiTheme.SLOT
+	var lip := UiTheme.BAD if red else UiTheme.LINE
+	var ink := UiTheme.BAD if red else UiTheme.TEXT_MUTED
 	for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
-		var style := BoardBox.new()
-		style.fill = face.lightened(0.1) if state == "hover" else face
-		style.set_radius(8)
-		style.lips = [[2.0, lip]]
-		if state.ends_with("pressed"):
-			style.offset_y = 1
-			style.lips = [[1.0, lip]]
+		var style := StyleBoxFlat.new()
+		style.bg_color = face.lightened(0.1) if state == "hover" else face
+		style.set_corner_radius_all(UiTheme.RADIUS)
 		style.content_margin_left = 8
 		style.content_margin_right = 8
 		style.content_margin_top = 4
@@ -1148,7 +1124,7 @@ func _mini_button(text: String, red: bool, icon_key: String = "") -> Button:
 		button.add_theme_constant_override("h_separation", 4)
 	return button
 
-## Simgeli krem çip düğme ("Yeni harita").
+## Simgeli küçük düğme ("Yeni harita").
 func _chip_button(text: String, icon_key: String) -> Button:
 	var button := _mini_button(text, false, icon_key)
 	button.add_theme_font_size_override("font_size", 13)
@@ -1191,8 +1167,8 @@ class Pawn extends Control:
 	func _draw() -> void:
 		var side := minf(size.x, size.y)
 		var rect := Rect2((size - Vector2(side, side)) * 0.5, Vector2(side, side))
-		draw_style_box(VoterGroupIcon.pawn_style(color, side), rect)
-		var c := rect.get_center() - Vector2(0, side * 0.04)
+		draw_style_box(UiSkin.flat(color), rect)
+		var c := rect.get_center()
 		var ink := UiSkin.text_on(color)
 		if robot:
 			var s := side * 0.62
@@ -1203,43 +1179,16 @@ class Pawn extends Control:
 			draw_circle(c + Vector2(0.12, 0.0) * s, s * 0.06, ink)
 			draw_line(c + Vector2(-0.12, 0.14) * s, c + Vector2(0.12, 0.14) * s, ink, line * 0.8, true)
 			return
-		var font := UiTheme.mono(true)
+		var font := UiTheme.font(true)
 		var fs := int(side * 0.44)
 		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		draw_string(font, Vector2(c.x - w * 0.5, c.y + fs * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
 
-## Kesik çizgili çerçeve (boş oyuncu yeri) ya da daire (boş sandalye).
-class DashedBox extends Control:
-	var circle := false
-	const DASH := 5.0
-	const GAP := 4.0
-	const RADIUS := 14.0
-
+## Boş oyuncu yeri: yalnız ince çerçeve.
+class EmptySlot extends Control:
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		resized.connect(queue_redraw)
 
 	func _draw() -> void:
-		var color := UiTheme.EDGE
-		if circle:
-			var r := minf(size.x, size.y) * 0.5 - 1.5
-			var n := int(TAU * r / (DASH + GAP))
-			for i in n:
-				var a0 := TAU * i / n
-				draw_arc(size * 0.5, r, a0, a0 + TAU / n * DASH / (DASH + GAP), 6, color, 2.5, true)
-			return
-		var rect := Rect2(Vector2(1, 1), size - Vector2(2, 2))
-		var r := RADIUS
-		var edges := [
-			[rect.position + Vector2(r, 0), rect.position + Vector2(rect.size.x - r, 0)],
-			[rect.position + Vector2(rect.size.x, r), rect.end - Vector2(0, r)],
-			[rect.end - Vector2(r, 0), rect.position + Vector2(r, rect.size.y)],
-			[rect.position + Vector2(0, rect.size.y - r), rect.position + Vector2(0, r)],
-		]
-		for e in edges:
-			draw_dashed_line(e[0], e[1], color, 2.0, DASH, true, true)
-		var corners := [rect.position + Vector2(r, r), Vector2(rect.end.x - r, rect.position.y + r),
-			rect.end - Vector2(r, r), Vector2(rect.position.x + r, rect.end.y - r)]
-		var starts := [PI, -PI * 0.5, 0.0, PI * 0.5]
-		for i in 4:
-			draw_arc(corners[i], r, starts[i], starts[i] + PI * 0.5, 8, color, 2.0, true)
+		draw_style_box(UiSkin.bordered(Color.TRANSPARENT, UiTheme.LINE), Rect2(Vector2.ZERO, size))

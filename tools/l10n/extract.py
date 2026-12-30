@@ -7,15 +7,19 @@ CONST_BLOCKS = {
     'scripts/cabinet_files.gd': ['FILES'],
     'scripts/card_presets.gd': ['AGENDAS', 'CRISES'],
     'scripts/economy.gd': ['TAX_TITLES'],
-    'scripts/economy_panel.gd': ['INQUIRY_TAGS'],
     'scripts/effect_words.gd': ['GOOD', 'BAD', 'AMOUNT'],
     'scripts/election_results.gd': ['FLAVOR', 'PRES_FLAVOR'],
-    'scripts/game_screen.gd': ['PLAYER_TAB_TITLES', 'PLAYER_TAB_TOOLTIPS', 'PLAYER_TAB_COLUMNS', 'MAP_LAYER_TITLES', 'SIDE_TAB_TITLES'],
     'scripts/government_presets.gd': ['POSTS'],
     'scripts/party_setup.gd': ['STEP_TITLES', 'STEP_HINTS', 'GENDER_STYLE'],
-    'scripts/parliament_flow.gd': ['STAGE_TITLES', 'STAGE_SHORT', 'LAW_PAGE_TITLES'],
-    'scripts/province_actions.gd': ['TIER_NAMES', 'TIER_NOTES', 'INVEST_NOTES'],
     'scripts/politician_presets.gd': ['BACKGROUNDS'],
+    'scripts/settings_overlay.gd': ['CATEGORIES'],
+    'scripts/endgame_sequence.gd': ['TITLES'],
+    'scripts/government_formation.gd': ['SHORT_TITLES'],
+    'ui/game/action_bar.gd': ['MOVE_INFO'],
+    'ui/game/role_profile.gd': ['NAV'],
+    'ui/game/map_layers.gd': ['INFO'],
+    'ui/game/views/parliament_view.gd': ['ARTICLES'],
+    'ui/game/views/province_view.gd': ['MITING_TIER_NAMES', 'INVEST_TIER_NAMES'],
     'scripts/voter_groups.gd': ['GROUPS'],
 }
 
@@ -44,7 +48,12 @@ def add(s, where):
     if wanted(s):
         ids.setdefault(s, where)
 
-for f in sorted(glob.glob('scripts/*.gd')):
+# settings_overlay: metinler yardımcılara düz verilir, çeviriyi onlar yapar.
+HELPERS = re.compile(r'\b(?:_row|_label|_button|_section)\((?:[^"\n]*?,\s*)?' + STR)
+for m in HELPERS.finditer(open('scripts/settings_overlay.gd', encoding='utf-8').read()):
+    add(m.group(1), 'scripts/settings_overlay.gd')
+
+for f in sorted(glob.glob('scripts/*.gd') + glob.glob('ui/**/*.gd', recursive=True)):
     f = f.replace('\\', '/')
     text = open(f, encoding='utf-8').read()
     for m in LT.finditer(text):

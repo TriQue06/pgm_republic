@@ -20,32 +20,20 @@ static func row(effects: Dictionary) -> HFlowContainer:
 		flow.add_child(chip(UiIcons.rect("tri", 16.0, Ideology.color(pole), 3.4), signed(float(effects["lean"]), 0), 0.0))
 	var drop := float(effects.get("consistency", 0.0))
 	if absf(drop) >= 0.5:
-		flow.add_child(chip(UiIcons.rect("shield", 16.0, UiTheme.INK), signed(drop, 0), drop))
+		flow.add_child(chip(UiIcons.rect("shield", 16.0, UiTheme.TEXT), signed(drop, 0), drop))
 	return flow
 
 static func chip(icon: Control, text: String, tone: float) -> PanelContainer:
-	var panel := PanelContainer.new()
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := UiSkin.flat(UiTheme.ROW, 9)
+	var line := UiKit.hbox(4)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(icon)
+	line.add_child(UiKit.label(text, UiTheme.FS_SMALL, UiTheme.TEXT if tone == 0.0 else UiSkin.readable(UiTheme.OK if tone > 0.0 else UiTheme.BAD), true))
+	var style := UiSkin.bordered(UiTheme.ROW, UiTheme.LINE)
 	style.content_margin_left = 6
 	style.content_margin_right = 7
 	style.content_margin_top = 2
 	style.content_margin_bottom = 2
-	panel.add_theme_stylebox_override("panel", style)
-	var row_box := HBoxContainer.new()
-	row_box.add_theme_constant_override("separation", 4)
-	row_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(row_box)
-	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row_box.add_child(icon)
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_override("font", UiTheme.mono(true))
-	label.add_theme_font_size_override("font_size", 12)
-	label.add_theme_color_override("font_color", UiTheme.GREEN_DARK if tone > 0.0 else (UiTheme.CRISIS if tone < 0.0 else UiTheme.TEXT))
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row_box.add_child(label)
-	return panel
+	return UiKit.panel(style, line)
 
 static func signed(value: float, digits: int) -> String:
 	var shown := snappedf(absf(value), pow(10.0, -digits))

@@ -1,9 +1,8 @@
 class_name TargetHelper
 extends RefCounted
-## HEDEF YARDIMCISI (0.0.334): oyuncunun hedeflediği seçmen grupları. Yalnız bu
-## istemcide tutulur (oyun kuralını değiştirmez, ağa gitmez). Hedef gruplar
-## grup yasası düğmelerinde ve miting gruplarında (0.0.353: haritada işaret yok) sıra
-## yılanıyla (TurnSnake; beyaz ve grubun renginde) işaretlenir.
+## HEDEF YARDIMCISI: oyuncunun hedeflediği seçmen grupları. Yalnız bu
+## istemcide tutulur (oyun kuralını değiştirmez, ağa gitmez). Arayüz bu
+## grupları hedef simgesiyle işaretler.
 
 ## Haritada ve mitingde "grup ağırlıklı il" eşiği (karşıt çift içinde yüzde).
 const THRESHOLD := 50
@@ -49,39 +48,3 @@ static func clear() -> void:
 ## İlde hedef grup ağırlıklı mı (karşıt çiftinde %50'nin üstünde)?
 static func strong_in(profile: Dictionary, group: String) -> bool:
 	return has(group) and VoterGroups.percent(profile, group) > THRESHOLD
-
-## Konsept A: hedef grubun düğmesinin sağ üst köşesinde altın hedef rozeti
-## (eskiden çevresinde dönen kesik çizgili "yılan" vardı).
-static func attach_snake(control: Control, group: String) -> Control:
-	var mark := TargetMark.new()
-	mark.name = "TargetSnake"
-	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mark.tint = VoterGroups.color(group) if group != "" else UiTheme.GOLD
-	mark.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	mark.offset_left = -TargetMark.SIDE + 6.0
-	mark.offset_right = 6.0
-	mark.offset_top = -6.0
-	mark.offset_bottom = TargetMark.SIDE - 6.0
-	mark.z_index = 2
-	control.add_child(mark)
-	return mark
-
-class TargetMark extends Control:
-	const SIDE := 22.0
-	var tint := Color.WHITE
-
-	func _draw() -> void:
-		var c := size * 0.5
-		var r := minf(size.x, size.y) * 0.5
-		draw_circle(c, r, Color.WHITE, true, -1.0, true)
-		draw_circle(c, r - 2.5, UiTheme.GOLD, true, -1.0, true)
-		UiIcons.draw(self, "target", Rect2(c - Vector2(7, 7), Vector2(14, 14)), UiTheme.INK)
-
-## Düğmede yılan olsun / olmasın.
-static func set_snake(control: Control, on: bool, group: String) -> void:
-	var old := control.get_node_or_null("TargetSnake")
-	if on and old == null:
-		attach_snake(control, group)
-	elif not on and old != null:
-		control.remove_child(old)
-		old.queue_free()

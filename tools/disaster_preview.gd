@@ -2,7 +2,7 @@ extends SceneTree
 ## AFET ÖNİZLEMESİ: kriz ekranı (karar, bekleme, sonuç), haritadaki afet bölgesi
 ## ve tur içindeki YARDIM paneli (iki afetle).
 ##   PREVIEW_SIZE=1920x1080 godot --path . --script res://tools/disaster_preview.gd
-## DISASTER_VIEW=government (varsayılan) / opposition; PREVIEW_LANG=en; PREVIEW_DARK=1.
+## DISASTER_VIEW=government (varsayılan) / opposition; PREVIEW_LANG=en.
 
 var fails := 0
 
@@ -24,8 +24,6 @@ func _initialize() -> void:
 	if OS.get_environment("PREVIEW_LANG") != "":
 		root.get_node("GameSettings").language = OS.get_environment("PREVIEW_LANG")
 		TranslationServer.set_locale(OS.get_environment("PREVIEW_LANG"))
-	if OS.get_environment("PREVIEW_DARK") != "":
-		load("res://scripts/ui_theme.gd").set_dark(true)
 	var forced := OS.get_environment("PREVIEW_SIZE")
 	if forced != "":
 		var parts := forced.split("x")
@@ -36,7 +34,7 @@ func _initialize() -> void:
 	var view := OS.get_environment("DISASTER_VIEW")
 	if view == "":
 		view = "government"
-	var tag := "disaster_%s%s%s" % [view, "_en" if OS.get_environment("PREVIEW_LANG") == "en" else "", "_dark" if OS.get_environment("PREVIEW_DARK") != "" else ""]
+	var tag := "disaster_%s%s" % [view, "_en" if OS.get_environment("PREVIEW_LANG") == "en" else ""]
 	var mm = root.get_node("MultiplayerManager")
 	var pm = root.get_node("PartyManager")
 	var cm = root.get_node("CardManager")
@@ -67,14 +65,14 @@ func _initialize() -> void:
 	root.add_child(scene)
 	Input.warp_mouse(Vector2(2, 2))
 	await create_timer(0.8).timeout
-	scene._event_fx.skip_all()
+	scene.news.fx.skip_all()
 	var region: Array = cm.start_disaster("deprem")
 	cm._open_disaster_scene(cm._disaster_due)
 	cm._push_state({"type": "round"})
 	await create_timer(0.8).timeout
-	scene._event_fx.skip_all()
+	scene.news.fx.skip_all()
 	await create_timer(0.4).timeout
-	var crisis = scene._disaster_view
+	var crisis = scene.flow._disaster
 	check("kriz ekranı açıldı", crisis != null and crisis.visible)
 	check("ekrana sığıyor", _inside(crisis._board) and _inside(crisis._form._confirm), str(crisis._board.get_global_rect()))
 	check("içerik panodan taşmıyor", crisis._board.get_global_rect().encloses(crisis._form._confirm.get_global_rect()))
@@ -96,7 +94,7 @@ func _initialize() -> void:
 	await create_timer(0.6).timeout
 	check("ekran kapandı", not is_instance_valid(crisis) and not cm.is_turn_blocked())
 	cm.cabinet = {}
-	check("harita afet bölgesini işaretliyor", scene.map_holder._disaster_ids == region, str(region))
+	check("harita afet bölgesini işaretliyor", scene.stage.map._disaster_ids == region, str(region))
 	# İkinci afet: YARDIM panelinde sekmeler.
 	cm.disaster_scenes = false
 	cm.start_disaster("yangin")
@@ -104,15 +102,17 @@ func _initialize() -> void:
 	cm._push_state({"type": "timer"})
 	await create_timer(0.3).timeout
 	_shot(tag + "_4_map")
-	scene._on_aid_button_pressed()
+	scene.ctx.open(&"aid")
 	await create_timer(0.3).timeout
-	check("yardım paneli açıldı ve sığıyor", scene._aid_panel.visible and _inside(scene._aid_panel), str(scene._aid_panel.get_global_rect()))
-	check("iki afet iki sekme", scene._aid_panel._tabs.get_child_count() == 2)
+	check("yardım paneli açıldı ve sığıyor", scene.panel.current == &"aid" and _inside(scene.panel), str(scene.panel.get_global_rect()))
+	var tabs: Array = scene.panel.view.get_child(0).get_children()
+	check("iki afet iki sekme", tabs.size() == 2, str(tabs.size()))
 	_shot(tag + "_5_panel")
 	var before: float = cm.funds_of(me)
-	scene._aid_panel.form._state_slider.value = 0.0
-	scene._aid_panel.form._party_slider.value = 10.0
-	scene._aid_panel.form._confirm.pressed.emit()
+	var form = scene.panel.view._form
+	form._state_slider.value = 0.0
+	form._party_slider.value = 10.0
+	form._confirm.pressed.emit()
 	await create_timer(0.3).timeout
 	check("tur içinde yardım uygulandı", is_equal_approx(cm.funds_of(me), before - 10.0))
 	print("=== AFET ÖNİZLEMESİ: %s ===" % ("HEPSİ GEÇTİ" if fails == 0 else "%d HATA" % fails))

@@ -66,7 +66,7 @@ func _initialize() -> void:
 	var scene: Node = (load("res://scenes/GameScreen.tscn") as PackedScene).instantiate()
 	root.add_child(scene)
 	await _frames(30)
-	var fx = scene._event_fx
+	var fx = scene.news.fx
 	check("oyun ekranında EventFx var", fx != null)
 
 	# 1) KASET: gerçek kart oynanır (host mantığı uygular, gazete sunar).

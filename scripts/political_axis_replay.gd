@@ -20,9 +20,9 @@ const MAX_SECONDS := 16.0
 const TRAIL_STEPS := 8.0
 const TRAIL_SAMPLES := 6
 const PAWN := 34.0
-const C_TEAL := Color("1f6e70")
-const C_MUTED := Color("7a7166")
-const C_INK := Color("2d2a26")
+const C_TEAL := UiTheme.ACCENT
+const C_MUTED := UiTheme.TEXT_MUTED
+const C_INK := UiTheme.TEXT
 
 var _parties: Array = []        # [{pid, name, color, data, path: [[round, Vector2]], values: [Vector2 her adımda], start}]
 var _rounds: Array = []
@@ -41,7 +41,7 @@ func _ready() -> void:
 	z_index = 160
 	if not embedded:
 		var shade := ColorRect.new()
-		shade.color = Color(UiTheme.FELT_DARK, 0.94)
+		shade.color = Color(UiTheme.BG, 0.94)
 		shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(shade)
@@ -57,12 +57,11 @@ func _ready() -> void:
 	# Pano (tek başına; tıklama alttaki kapatma yüzeyine geçer).
 	var board := PanelContainer.new()
 	board.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := BoardBox.new()
-	style.fill = Color("f7eed8")
-	style.fill_bottom = Color("efe2c0")
-	style.set_radius(20)
-	style.rings = [[4.0, 2.0, C_TEAL]]
-	style.lips = [[10.0, Color("b79a68")]]
+	var style := StyleBoxFlat.new()
+	style.bg_color = UiTheme.PANEL
+	style.set_corner_radius_all(UiTheme.RADIUS)
+	style.border_color = C_TEAL
+	style.set_border_width_all(maxi(1, int(2.0)))
 	style.shadow_color = Color(0, 0, 0, 0.45)
 	style.shadow_offset = Vector2(0, 22)
 	style.shadow_size = 16
@@ -221,7 +220,7 @@ func trail_points(p: Dictionary) -> Array:
 static func _text(text: String, display: bool, size_px: int, color: Color) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_override("font", UiTheme.mono(true) if display else UiTheme.mono_regular())
+	label.add_theme_font_override("font", UiTheme.font(true) if display else UiTheme.font())
 	label.add_theme_font_size_override("font_size", size_px)
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE

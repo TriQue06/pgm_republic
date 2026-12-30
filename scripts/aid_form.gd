@@ -8,6 +8,11 @@ extends VBoxContainer
 signal confirmed(party_m: float, state_m: float)
 signal cancelled
 
+## Panelde vazgeç düğmesi yoktur (kriz ekranında "yardım etme").
+var show_cancel := true:
+	set(value):
+		show_cancel = value
+		_cancel.visible = value
 var peer_id := -1
 var disaster_id := -1
 var _state_row: Control
@@ -24,7 +29,7 @@ var _cancel: Button
 
 func _init() -> void:
 	add_theme_constant_override("separation", 8)
-	var state := _source(L.t("DEVLET HAZİNESİNDEN"), "bank", UiTheme.GOLD_DIM)
+	var state := _source(L.t("DEVLET HAZİNESİNDEN"), "bank", UiTheme.WARN)
 	_state_row = state[0]
 	_state_value = state[1]
 	_state_slider = state[2]
@@ -33,17 +38,17 @@ func _init() -> void:
 	_party_value = party[1]
 	_party_slider = party[2]
 	_party_hint = party[3]
-	_effect = UiTheme.mono_label("", 14, UiTheme.GREEN_DARK, true)
+	_effect = UiKit.note("", UiTheme.OK)
 	add_child(_effect)
-	_note = PopupKit.label("", 12, UiTheme.RED)
-	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_note = UiKit.note("", UiTheme.WARN)
 	add_child(_note)
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 8)
 	add_child(buttons)
 	_confirm = Button.new()
 	_confirm.focus_mode = Control.FOCUS_NONE
-	_confirm.custom_minimum_size = Vector2(0, 42)
+	_confirm.theme_type_variation = UiSkin.PRIMARY
+	_confirm.custom_minimum_size = Vector2(0, UiTheme.CONTROL_H)
 	_confirm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_confirm.pressed.connect(func():
 		AudioManager.play("click")
@@ -52,8 +57,7 @@ func _init() -> void:
 	_cancel = Button.new()
 	_cancel.text = L.t("Vazgeç")
 	_cancel.focus_mode = Control.FOCUS_NONE
-	_cancel.custom_minimum_size = Vector2(130, 42)
-	UiSkin.skin_color_button(_cancel, UiTheme.SLOT)
+	_cancel.custom_minimum_size = Vector2(110, UiTheme.CONTROL_H)
 	_cancel.pressed.connect(func():
 		AudioManager.play("click")
 		cancelled.emit())
@@ -70,20 +74,27 @@ func _source(title: String, icon: String, color: Color) -> Array:
 	var mark := UiIcons.rect(icon, 16.0, color)
 	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(mark)
-	head.add_child(UiTheme.mono_label(title, 12, UiTheme.TEXT, true))
-	var hint := UiTheme.body_label("", 12, UiTheme.TEXT_MUTED)
-	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	hint.clip_text = true
-	head.add_child(hint)
-	var value := UiTheme.mono_label("", 17, UiTheme.TEXT, true)
+	head.add_child(UiKit.label(title, 12, UiTheme.TEXT, true))
+	var hint := UiKit.note("", UiTheme.TEXT_DIM, UiTheme.FS_TINY)
+	head.add_child(UiKit.spacer())
+	var value := UiKit.label("", 17, UiTheme.TEXT, true)
 	head.add_child(value)
 	var slider := VectorSlider.new()
 	slider.step = Disaster.AID_STEP
 	slider.min_value = 0.0
 	slider.value_changed.connect(func(_v: float): _refresh_texts())
 	row.add_child(slider)
+	row.add_child(hint)
 	return [row, value, slider, hint]
+
+## Seçili tutarlar [kasa, hazine]: form yeniden kurulurken korunur.
+func values() -> Array:
+	return [_party_slider.value, _state_slider.value]
+
+func set_values(amounts: Array) -> void:
+	_party_slider.set_value_no_signal(float(amounts[0]))
+	_state_slider.set_value_no_signal(float(amounts[1]))
+	_refresh_texts()
 
 func set_cancel_text(text: String) -> void:
 	_cancel.text = text
@@ -143,4 +154,3 @@ func _refresh_texts() -> void:
 	_note.visible = reason != ""
 	_confirm.disabled = reason != ""
 	_confirm.text = L.t("YAPILAMIYOR") if reason != "" else L.t("YARDIM GÖTÜR · %s") % Economy.money_full(party + state)
-	UiSkin.skin_color_button(_confirm, UiTheme.GREEN if reason == "" else UiTheme.OFF)

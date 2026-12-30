@@ -14,9 +14,9 @@ extends Control
 signal closed
 
 const GF := preload("res://scripts/government_formation.gd")
-const CREAM := Color("FFF6E0")
-const MUTED2 := Color("9A9082")
-const FELT_INK := Color("0B3A28")
+const CREAM := UiTheme.TEXT
+const MUTED2 := UiTheme.TEXT_DIM
+const FELT_INK := UiTheme.BG
 const ROW_H := 54.0
 
 ## Teklif hazırlanan parti (-1 yok) ve seçilen makamlar.
@@ -39,7 +39,7 @@ func _init() -> void:
 	z_index = 110
 
 func _ready() -> void:
-	add_child(TableSurface.felt())
+	add_child(UiKit.backdrop())
 	_build()
 	refresh()
 
@@ -84,12 +84,12 @@ func _build_top() -> Control:
 	texts.add_theme_constant_override("separation", -4)
 	texts.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(texts)
-	var title := UiTheme.mono_label(L.t("Başkanlık Protokolü"), 32, CREAM, true)
+	var title := UiKit.label(L.t("Başkanlık Protokolü"), 32, CREAM, true)
 	title.add_theme_color_override("font_shadow_color", FELT_INK)
 	title.add_theme_constant_override("shadow_offset_x", 0)
 	title.add_theme_constant_override("shadow_offset_y", 3)
 	texts.add_child(title)
-	_subtitle = _small("", Color("D8EFE2"), 13)
+	_subtitle = _small("", UiTheme.TEXT_MUTED, 13)
 	texts.add_child(_subtitle)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -100,7 +100,7 @@ func _build_top() -> Control:
 	_vote_button.custom_minimum_size = Vector2(250, 40)
 	_vote_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_vote_button.add_theme_font_size_override("font_size", 15)
-	UiSkin.skin_color_button(_vote_button, UiTheme.GOLD)
+	UiSkin.skin_color_button(_vote_button, UiTheme.WARN)
 	_vote_button.pressed.connect(func(): closed.emit())
 	_vote_button.visible = false
 	row.add_child(_vote_button)
@@ -110,11 +110,11 @@ func _build_top() -> Control:
 	close.custom_minimum_size = Vector2(110, 40)
 	close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	close.add_theme_font_size_override("font_size", 16)
-	UiSkin.skin_color_button(close, UiTheme.TEAL)
+	UiSkin.skin_color_button(close, UiTheme.ACCENT)
 	close.pressed.connect(func(): closed.emit())
 	row.add_child(close)
 	var menu_gap := Control.new()
-	menu_gap.custom_minimum_size.x = 120
+	menu_gap.custom_minimum_size.x = 34
 	row.add_child(menu_gap)
 	return row
 
@@ -227,7 +227,7 @@ func _refresh_cabinet() -> void:
 		leave.size_flags_horizontal = Control.SIZE_SHRINK_END
 		leave.add_theme_font_size_override("font_size", 15)
 		leave.disabled = not CardManager.can_leave_protocol(multiplayer.get_unique_id())
-		UiSkin.skin_color_button(leave, UiTheme.RED_DARK)
+		UiSkin.skin_color_button(leave, UiTheme.BAD)
 		leave.pressed.connect(func(): CardManager.protocol_action("leave"))
 		_cabinet_box.add_child(leave)
 		_cabinet_box.add_child(_note(L.t("Çekilirsen makamların protokol sahibine döner. Protokol sonraki seçim içindir: çekilmek görevdeki hükümetten ayrılmak değildir.")))
@@ -259,7 +259,7 @@ func _bloc_line(owner: int) -> Control:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(spacer)
-	var mine := _small(L.t("kazanırsa %s: +%d / tur") % [CardManager._party_name(owner), points], UiTheme.GOLD_DIM, 13)
+	var mine := _small(L.t("kazanırsa %s: +%d / tur") % [CardManager._party_name(owner), points], UiTheme.WARN, 13)
 	mine.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(mine)
 	return row
@@ -301,36 +301,35 @@ func _post_card(post_id: String, holder: int, state: String, clickable: bool, mi
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	button.custom_minimum_size = Vector2(1, 104)
-	var face := BoardBox.new()
-	face.set_radius(12)
+	var face := StyleBoxFlat.new()
+	face.set_corner_radius_all(UiTheme.RADIUS)
 	match state:
 		"head":
-			face.fill = Color("FFF4D6")
-			face.rings = [[0.0, 3.0, UiTheme.GOLD]]
-			face.lips = [[4.0, UiTheme.GOLD_DIM]]
+			face.bg_color = Color(UiTheme.ACCENT, 0.3)
+			face.border_color = UiTheme.WARN
+			face.set_border_width_all(maxi(1, int(3.0)))
 		"draft":
-			face.fill = color.lerp(UiTheme.PANEL_DARK, 0.75)
-			face.rings = [[0.0, 3.0, UiTheme.GOLD]]
-			face.lips = [[4.0, UiTheme.GOLD_DIM]]
+			face.bg_color = color.lerp(UiTheme.ROW, 0.75)
+			face.border_color = UiTheme.WARN
+			face.set_border_width_all(maxi(1, int(3.0)))
 		"offer":
-			face.fill = UiTheme.PANEL_DARK.lerp(UiTheme.SLOT, 0.5)
-			face.rings = [[0.0, 2.0, color.lerp(UiTheme.SLOT, 0.4)]]
-			face.lips = [[4.0, UiTheme.CARD_LIP]]
+			face.bg_color = UiTheme.ROW.lerp(UiTheme.SLOT, 0.5)
+			face.border_color = color.lerp(UiTheme.SLOT, 0.4)
+			face.set_border_width_all(maxi(1, int(2.0)))
 		"member":
-			face.fill = color.lerp(UiTheme.PANEL_DARK, 0.82)
-			face.rings = [[0.0, 2.0, color]]
-			face.lips = [[4.0, color.darkened(0.35)]]
+			face.bg_color = color.lerp(UiTheme.ROW, 0.82)
+			face.border_color = color
+			face.set_border_width_all(maxi(1, int(2.0)))
 		_:
-			face.fill = UiTheme.PANEL_DARK
-			face.rings = [[0.0, 2.0, UiTheme.PANEL_LIGHT]]
-			face.lips = [[4.0, UiTheme.CARD_LIP]]
+			face.bg_color = UiTheme.ROW
+			face.border_color = UiTheme.ROW
+			face.set_border_width_all(maxi(1, int(2.0)))
 	for s in ["normal", "focus", "disabled"]:
 		button.add_theme_stylebox_override(s, face)
-	var hover := face.copy()
-	hover.fill = face.fill.lightened(0.25 if clickable else 0.0)
+	var hover := face.duplicate() as StyleBoxFlat
+	hover.bg_color = face.bg_color.lightened(0.08 if clickable else 0.0)
 	button.add_theme_stylebox_override("hover", hover)
-	var pressed := face.copy()
-	pressed.offset_y = 2 if clickable else 0
+	var pressed := face.duplicate() as StyleBoxFlat
 	button.add_theme_stylebox_override("pressed", pressed)
 	button.add_theme_stylebox_override("hover_pressed", pressed)
 	if clickable:
@@ -350,11 +349,11 @@ func _post_card(post_id: String, holder: int, state: String, clickable: bool, mi
 	top.add_theme_constant_override("separation", 4)
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(top)
-	top.add_child(_icon(post_id, 20, UiTheme.GOLD_DIM if state == "head" else UiTheme.TEAL, 2.2))
+	top.add_child(_icon(post_id, 20, UiTheme.WARN if state == "head" else UiTheme.ACCENT, 2.2))
 	if state == "member":
 		top.add_child(_icon("lock", 14, UiTheme.TEXT_MUTED, 2.4))
 	var title_text: String = L.t("Başkan") if state == "head" else L.t(String(GF.SHORT_TITLES.get(post_id, GovernmentPresets.post_title(post_id))))
-	var title := UiTheme.mono_label(title_text, 12, UiTheme.TEXT, true)
+	var title := UiKit.label(title_text, 12, UiTheme.TEXT, true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.clip_text = true
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -369,7 +368,7 @@ func _post_card(post_id: String, holder: int, state: String, clickable: bool, mi
 	var captions := {"head": "+%d" % GovernmentPresets.PRESIDENT_POINTS, "own": L.t("elinde"), "member": L.t("ortakta"),
 		"offer": L.t("teklifte"), "draft": L.t("teklife ekli")}
 	var caption := String(captions[state]) if mine or state != "own" else L.t("sahibinde")
-	var tag := _small(caption, UiTheme.GOLD_DIM if state in ["head", "draft"] else UiTheme.TEXT_MUTED, 11)
+	var tag := _small(caption, UiTheme.WARN if state in ["head", "draft"] else UiTheme.TEXT_MUTED, 11)
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(tag)
@@ -378,10 +377,11 @@ func _post_card(post_id: String, holder: int, state: String, clickable: bool, mi
 ## Teklif çubuğu: hedef parti, seçilen makamlar, puanı ve gönder / vazgeç.
 func _draft_bar() -> Control:
 	var panel := PanelContainer.new()
-	var style := BoardBox.new()
-	style.fill = UiTheme.PANEL_DARK
-	style.set_radius(12)
-	style.rings = [[0.0, 2.0, UiTheme.GOLD if _target != -1 else UiTheme.PANEL_LIGHT]]
+	var style := StyleBoxFlat.new()
+	style.bg_color = UiTheme.ROW
+	style.set_corner_radius_all(UiTheme.RADIUS)
+	style.border_color = UiTheme.WARN if _target != -1 else UiTheme.ROW
+	style.set_border_width_all(maxi(1, int(2.0)))
 	style.content_margin_left = 12
 	style.content_margin_right = 10
 	style.content_margin_top = 8
@@ -404,7 +404,7 @@ func _draft_bar() -> Control:
 	texts.add_theme_constant_override("separation", -2)
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(texts)
-	var name_label := UiTheme.mono_label(CardManager._party_name(_target), 15, UiTheme.TEXT, true)
+	var name_label := UiKit.label(CardManager._party_name(_target), 15, UiTheme.TEXT, true)
 	name_label.clip_text = true
 	name_label.custom_minimum_size.x = 1
 	texts.add_child(name_label)
@@ -416,7 +416,7 @@ func _draft_bar() -> Control:
 	cancel.text = L.t("Vazgeç")
 	cancel.focus_mode = Control.FOCUS_NONE
 	cancel.custom_minimum_size = Vector2(90, 38)
-	UiSkin.skin_color_button(cancel, UiTheme.PANEL_LIGHT.darkened(0.25))
+	UiSkin.skin_color_button(cancel, UiTheme.ROW.darkened(0.25))
 	cancel.pressed.connect(func():
 		_target = -1
 		_draft.clear()
@@ -428,7 +428,7 @@ func _draft_bar() -> Control:
 	send.custom_minimum_size = Vector2(150, 38)
 	send.add_theme_font_size_override("font_size", 16)
 	send.disabled = CardManager.protocol_offer_block_reason(multiplayer.get_unique_id(), _target, _draft) != ""
-	UiSkin.skin_color_button(send, UiTheme.GREEN_DARK)
+	UiSkin.skin_color_button(send, UiTheme.OK)
 	send.pressed.connect(_on_send_pressed)
 	row.add_child(send)
 	return panel
@@ -460,27 +460,26 @@ func _party_row(pid: int) -> Control:
 	row.focus_mode = Control.FOCUS_NONE
 	row.custom_minimum_size = Vector2(0, ROW_H)
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var face := BoardBox.new()
-	face.set_radius(12)
+	var face := StyleBoxFlat.new()
+	face.set_corner_radius_all(UiTheme.RADIUS)
 	if pid == _target:
-		face.fill = color.lerp(UiTheme.PANEL_DARK, 0.78)
-		face.rings = [[0.0, 3.0, UiTheme.GOLD]]
-		face.lips = [[4.0, UiTheme.GOLD_DIM]]
+		face.bg_color = color.lerp(UiTheme.ROW, 0.78)
+		face.border_color = UiTheme.WARN
+		face.set_border_width_all(maxi(1, int(3.0)))
 	elif my_member:
-		face.fill = color.lerp(UiTheme.PANEL_DARK, 0.82)
-		face.rings = [[0.0, 3.0, color]]
-		face.lips = [[4.0, color.darkened(0.35)]]
+		face.bg_color = color.lerp(UiTheme.ROW, 0.82)
+		face.border_color = color
+		face.set_border_width_all(maxi(1, int(3.0)))
 	else:
-		face.fill = UiTheme.PANEL_DARK
-		face.rings = [[0.0, 2.0, UiTheme.PANEL_LIGHT]]
-		face.lips = [[4.0, UiTheme.CARD_LIP]]
+		face.bg_color = UiTheme.ROW
+		face.border_color = UiTheme.ROW
+		face.set_border_width_all(maxi(1, int(2.0)))
 	for s in ["normal", "focus", "disabled"]:
 		row.add_theme_stylebox_override(s, face)
-	var hover := face.copy()
-	hover.fill = face.fill.lightened(0.3 if selectable else 0.0)
+	var hover := face.duplicate() as StyleBoxFlat
+	hover.bg_color = face.bg_color.lightened(0.08 if selectable else 0.0)
 	row.add_theme_stylebox_override("hover", hover)
-	var pressed := face.copy()
-	pressed.offset_y = 2 if selectable else 0
+	var pressed := face.duplicate() as StyleBoxFlat
 	row.add_theme_stylebox_override("pressed", pressed)
 	row.add_theme_stylebox_override("hover_pressed", pressed)
 	if selectable:
@@ -505,7 +504,7 @@ func _party_row(pid: int) -> Control:
 	middle.alignment = BoxContainer.ALIGNMENT_CENTER
 	middle.add_theme_constant_override("separation", -2)
 	inner.add_child(middle)
-	var name_label := UiTheme.mono_label(String(party.get("name", "?")), 15, UiTheme.TEXT, true)
+	var name_label := UiKit.label(String(party.get("name", "?")), 15, UiTheme.TEXT, true)
 	name_label.clip_text = true
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.custom_minimum_size.x = 1
@@ -520,7 +519,7 @@ func _party_row(pid: int) -> Control:
 	else:
 		var closeness := CardManager.party_closeness(me, pid)
 		sub = L.t("yakınlık %s") % VoterGroups.percent_text(closeness * 100.0)
-		sub_color = UiTheme.GREEN_DARK if closeness >= 0.66 else (UiTheme.GOLD_DIM if closeness >= 0.4 else UiTheme.CRISIS)
+		sub_color = UiTheme.OK if closeness >= 0.66 else (UiTheme.WARN if closeness >= 0.4 else UiTheme.BAD)
 	var sub_label := _small(sub, sub_color, 11)
 	sub_label.clip_text = true
 	sub_label.custom_minimum_size.x = 1
@@ -537,7 +536,7 @@ func _party_row(pid: int) -> Control:
 	power.add_theme_constant_override("separation", -4)
 	power.custom_minimum_size.x = 50
 	inner.add_child(power)
-	var value := UiTheme.mono_label(_power_text(_power(pid)), 17, UiTheme.TEXT, true)
+	var value := UiKit.label(_power_text(_power(pid)), 17, UiTheme.TEXT, true)
 	var unit := _small(L.t("güç"), UiTheme.TEXT_MUTED, 10)
 	for label in [value, unit]:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -553,20 +552,20 @@ func _party_row(pid: int) -> Control:
 		cancel.focus_mode = Control.FOCUS_NONE
 		cancel.custom_minimum_size = Vector2(88, 30)
 		cancel.add_theme_font_size_override("font_size", 13)
-		UiSkin.skin_color_button(cancel, UiTheme.GOLD_DIM)
+		UiSkin.skin_color_button(cancel, UiTheme.WARN)
 		cancel.pressed.connect(func(): CardManager.protocol_action("cancel", pid))
 		state_box.mouse_filter = Control.MOUSE_FILTER_PASS
 		state_box.add_child(cancel)
 	else:
 		var tag: Label
 		if my_member:
-			tag = _tag(L.t("Bşk. Yrd."), UiTheme.GREEN_DARK, Color.WHITE)
+			tag = _tag(L.t("Bşk. Yrd."), UiTheme.OK, Color.WHITE)
 		elif pid == CardManager.protocol_owner_of(me):
-			tag = _tag(L.t("Adayın"), UiTheme.TEAL, Color.WHITE)
+			tag = _tag(L.t("Adayın"), UiTheme.ACCENT, Color.WHITE)
 		elif pid == _target:
-			tag = _tag(L.t("Seçili"), UiTheme.GOLD, UiTheme.TEXT_ON_GOLD)
+			tag = _tag(L.t("Seçili"), UiTheme.WARN, UiTheme.BG)
 		elif selectable:
-			tag = _tag(L.t("Teklif et"), UiTheme.PANEL_LIGHT, UiTheme.TEXT_MUTED)
+			tag = _tag(L.t("Teklif et"), UiTheme.ROW, UiTheme.TEXT_MUTED)
 		else:
 			tag = _tag(L.t("Kapalı"), UiTheme.SLOT, UiTheme.TEXT_DIM)
 		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -589,11 +588,11 @@ func _refresh_offers() -> void:
 func _offer_card(owner: int, posts: Array) -> Control:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(300, 0)
-	var style := BoardBox.new()
-	style.fill = Color("FBF6EA")
-	style.set_radius(8)
-	style.rings = [[0.0, 2.0, _party_color(owner)]]
-	style.lips = [[3.0, UiTheme.CARD_LIP]]
+	var style := StyleBoxFlat.new()
+	style.bg_color = UiTheme.PANEL
+	style.set_corner_radius_all(UiTheme.RADIUS)
+	style.border_color = _party_color(owner)
+	style.set_border_width_all(maxi(1, int(2.0)))
 	style.content_margin_left = 12
 	style.content_margin_right = 12
 	style.content_margin_top = 8
@@ -611,7 +610,7 @@ func _offer_card(owner: int, posts: Array) -> Control:
 	texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(texts)
 	texts.add_child(_small(L.t("TEKLİF"), UiTheme.TEXT_MUTED, 10))
-	var name_label := UiTheme.mono_label(CardManager._party_name(owner), 15, UiTheme.TEXT, true)
+	var name_label := UiKit.label(CardManager._party_name(owner), 15, UiTheme.TEXT, true)
 	name_label.clip_text = true
 	name_label.custom_minimum_size.x = 1
 	texts.add_child(name_label)
@@ -628,7 +627,7 @@ func _offer_card(owner: int, posts: Array) -> Control:
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 8)
 	box.add_child(foot)
-	var points := UiTheme.mono_label(L.t("+%d / tur") % (GovernmentPresets.DEPUTY_PM_POINTS + posts.size()), 18, UiTheme.GOLD_DIM, true)
+	var points := UiKit.label(L.t("+%d / tur") % (GovernmentPresets.DEPUTY_PM_POINTS + posts.size()), 18, UiTheme.WARN, true)
 	points.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	points.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	foot.add_child(points)
@@ -638,7 +637,7 @@ func _offer_card(owner: int, posts: Array) -> Control:
 	decline.focus_mode = Control.FOCUS_NONE
 	decline.custom_minimum_size = Vector2(84, 34)
 	decline.disabled = CardManager.candidate_block_reason(multiplayer.get_unique_id()) != ""
-	UiSkin.skin_color_button(decline, UiTheme.RED_DARK)
+	UiSkin.skin_color_button(decline, UiTheme.BAD)
 	decline.pressed.connect(func(): CardManager.protocol_action("decline", owner))
 	foot.add_child(decline)
 	var accept := Button.new()
@@ -646,11 +645,11 @@ func _offer_card(owner: int, posts: Array) -> Control:
 	accept.focus_mode = Control.FOCUS_NONE
 	accept.custom_minimum_size = Vector2(96, 34)
 	accept.disabled = reason != ""
-	UiSkin.skin_color_button(accept, UiTheme.GREEN_DARK)
+	UiSkin.skin_color_button(accept, UiTheme.OK)
 	accept.pressed.connect(func(): CardManager.protocol_action("accept", owner))
 	foot.add_child(accept)
 	if reason != "":
-		var why := _small(reason, UiTheme.CRISIS, 11)
+		var why := _small(reason, UiTheme.BAD, 11)
 		why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		why.custom_minimum_size = Vector2(276, 0)
 		box.add_child(why)
@@ -708,7 +707,7 @@ func _groups_of(pid: int) -> Dictionary:
 	return _group_cache[pid]
 
 func _party_color(pid: int) -> Color:
-	return PartyManager.data_of(pid).get("bg_color", UiTheme.PANEL_LIGHT)
+	return PartyManager.data_of(pid).get("bg_color", UiTheme.ROW)
 
 func _board(pad_y: float, pad_x: float) -> PanelContainer:
 	var panel := PanelContainer.new()
@@ -717,21 +716,14 @@ func _board(pad_y: float, pad_x: float) -> PanelContainer:
 	style.content_margin_right = pad_x
 	style.content_margin_top = pad_y
 	style.content_margin_bottom = pad_y
-	style.dot_radius = 0.0
 	panel.add_theme_stylebox_override("panel", style)
 	return panel
 
 func _section(title: String, note: String = "") -> Control:
 	var row := HBoxContainer.new()
-	var label := UiTheme.mono_label(title, 18, UiTheme.HEAD, true)
-	var dot := BoardBox.new()
-	dot.draw_fill = false
-	dot.dot_radius = 6
-	dot.dot_pos = Vector2(6, 12)
-	dot.dot_color = UiTheme.GOLD
-	dot.dot_lip = 2
-	dot.dot_lip_color = UiTheme.GOLD_DIM
-	dot.content_margin_left = 20
+	var label := UiKit.label(title, 18, UiTheme.TEXT, true)
+	var dot := StyleBoxFlat.new()
+	dot.draw_center = false
 	label.add_theme_stylebox_override("normal", dot)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.clip_text = true
@@ -752,17 +744,16 @@ func _note(text: String) -> Label:
 func _small(text: String, color: Color, size: int) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_override("font", UiTheme.body_black())
+	label.add_theme_font_override("font", UiTheme.font(true))
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_color", color)
 	return label
 
 func _tag(text: String, bg: Color, fg: Color) -> Label:
-	var label := UiTheme.mono_label(text, 13, fg, true)
-	var style := BoardBox.new()
-	style.fill = bg
-	style.set_radius(8)
-	style.lips = [[2.0, bg.darkened(0.3)]]
+	var label := UiKit.label(text, 13, fg, true)
+	var style := StyleBoxFlat.new()
+	style.bg_color = bg
+	style.set_corner_radius_all(UiTheme.RADIUS)
 	style.content_margin_left = 8
 	style.content_margin_right = 8
 	style.content_margin_top = 4
