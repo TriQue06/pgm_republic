@@ -101,9 +101,7 @@ func test_production() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	var lean_ok := true
-	var clash := false
-	var singles := 0
-	var doubles := 0
+	var one_each := true
 	var hits := {}
 	var budget_ok := true
 	var titles := {}
@@ -113,29 +111,16 @@ func test_production() -> void:
 		lean_ok = lean_ok and options.size() == 3 and Ideology.IDS.all(func(id): return leans.count(id) == 1)
 		for law in options:
 			var up: Array = LA.targets(law)
-			singles += int(up.size() == 1)
-			doubles += int(up.size() == 2)
-			clash = clash or (up.size() == 2 and VoterGroups.opposite(up[0]) == up[1])
-			var sum := 0.0
-			for group in up:
-				hits["%s:%s" % [LA.lean(law), group]] = true
-				sum += float(law["support"][group])
-				budget_ok = budget_ok and near(float(law["support"][VoterGroups.opposite(group)]), -float(law["support"][group]))
-			budget_ok = budget_ok and near(sum, LA.power(law), 0.002)
+			one_each = one_each and up.size() == 1 and LA.hurt(law) == [VoterGroups.opposite(up[0])]
+			hits["%s:%s" % [LA.lean(law), up[0]]] = true
+			budget_ok = budget_ok and near(float(law["support"][up[0]]), LA.power(law)) and near(float(law["support"][LA.hurt(law)[0]]), -LA.power(law))
 			titles[LA.title(law)] = law["kind"]
 	check("her teklifte bir sosyal, bir muhafazakâr, bir liberal demokrat yasa", lean_ok)
-	check("tek ve çift hedefli yasalar çıkar", singles > 500 and doubles > 500, "%d / %d" % [singles, doubles])
-	check("karşıt iki grup birlikte hedef olmaz", not clash)
+	check("her yasa tek grubu sevindirir, yalnız karşıtını kızdırır", one_each)
 	check("her ideoloji sekiz grubu da hedefler", hits.size() == 24, str(hits.size()))
-	check("iki hedef aynı bütçeyi paylaşır, karşıtlar aynı ölçüde kaybeder", budget_ok)
+	check("hedefin kazancı ve karşıtının kaybı yasanın büyüklüğü kadar", budget_ok)
 	check("ad ile anlamsal kimlik birebir", titles.size() == titles.values().reduce(func(a, k): a[k] = true; return a, {}).size() and titles.size() > 90, str(titles.size()))
-	check("çelişkili hedef kurulamaz", LA.build("guarantee", "work", ["isci", "isveren"], 1).is_empty() and not LA.valid_targets(["genc", "genc"]))
-	var pairs := 0
-	for a in VoterGroups.GROUP_IDS:
-		for b in VoterGroups.GROUP_IDS:
-			if a < b and LA.valid_targets([a, b]):
-				pairs += int(Ideology.IDS.all(func(id): return not LA.combos(id, [a, b]).is_empty()))
-	check("karşıt olmayan 24 ikilinin hepsi her ideolojide mümkün", pairs == 24, str(pairs))
+	check("geçersiz hedef kurulamaz", LA.build("guarantee", "work", "yok", 1).is_empty())
 
 func test_flow() -> void:
 	print("=== 2) AKIŞ ===")
@@ -182,7 +167,7 @@ func test_flow() -> void:
 func test_stances() -> void:
 	print("=== 3) TUTUM ETKİLERİ (REDDEDİLEN YASA) ===")
 	new_game()
-	var law: Dictionary = LA.build("guarantee", "work", ["isci"], 1)
+	var law: Dictionary = LA.build("guarantee", "work", "isci", 1)
 	for pid in [1, 2, 3]:
 		cm.society.set_party(pid, Vector2.ZERO)
 	seed_voters()
@@ -228,7 +213,7 @@ func test_stances() -> void:
 
 func test_passed() -> void:
 	print("=== 4) KABUL EDİLEN YASA ===")
-	var law: Dictionary = LA.build("guarantee", "work", ["isci", "ilerici"], 1)
+	var law: Dictionary = LA.build("guarantee", "work", "isci", 1)
 	var gains := {}
 	for passed in [false, true]:
 		new_game()
@@ -247,7 +232,8 @@ func test_passed() -> void:
 	offer(law)
 	vote({2: 1, 3: 1})
 	check("memnuniyet ülkede BİR KEZ değişir (üç destekçi)", near(cm.satisfaction_of("isci") - 50.0, expected["isci"], 0.01) and near(cm.satisfaction_of("isveren") - 50.0, expected["isveren"], 0.01)
-		and expected["isci"] > expected["ilerici"] and expected["ilerici"] > 0.0)
+		and expected["isci"] > 0.0 and expected["isveren"] < 0.0)
+	check("diğer altı grubun memnuniyeti değişmez", expected.size() == 2 and VoterGroups.GROUP_IDS.all(func(g): return expected.has(g) or near(cm.satisfaction_of(g), 50.0)))
 	check("hedef seçmen yasanın yönüne kayar, diğerleri durur", cm.voter_ideology("isci").dot(Ideology.POLES[Ideology.SOCIAL]) > 0.0 and cm.voter_ideology("genc") == Vector2.ZERO)
 	check("ekonomi, enflasyon ve işsizlik değişmez", cm.economy == economy and cm.country.indicators == numbers)
 	var record: Dictionary = cm.country.active_laws()[0]
@@ -267,7 +253,7 @@ func test_passed() -> void:
 func test_repeal() -> void:
 	print("=== 5) GERİ ALMA ===")
 	new_game()
-	var law: Dictionary = LA.build("guarantee", "work", ["isci"], 1)
+	var law: Dictionary = LA.build("guarantee", "work", "isci", 1)
 	meet()
 	offer(law)
 	vote({2: 1, 3: 1})
@@ -301,7 +287,7 @@ func test_repeal() -> void:
 	vote({1: 1, 2: 0})
 	check("kabul edilen geri alma: orijinal kalkar, sicilde durur", cm.country.active_laws().is_empty() and cm.country.law_by_id(int(old["id"]))["status"] == "repealed" and cm.country.record_list("laws").size() == 3)
 	check("ters etki yeni karar olarak işler", cm.satisfaction_of("isci") < mood and cm.satisfaction_of("isci") > 45.0)
-	check("kaldırılan yasa yeniden teklif edilebilir", LA.combos(Ideology.SOCIAL, ["isci"], cm.country.active_laws().map(func(l): return l["kind"])).has(["guarantee", "work"]))
+	check("kaldırılan yasa yeniden teklif edilebilir", LA.combos(Ideology.SOCIAL, "isci", cm.country.active_laws().map(func(l): return l["kind"])).has(["guarantee", "work"]))
 
 func test_vitality() -> void:
 	print("=== 6) CANLILIK ===")
@@ -310,7 +296,7 @@ func test_vitality() -> void:
 	meet()
 	cm._apply_bill_choice(1, cm.CHOICE_PASS)
 	check("teklif hakkını kullanmayan −3", near(cm.vitality_of(1), 47.0) and cm.society.vitality_log[1][0] == [6, "skip", -3.0])
-	offer(LA.build("free", "tech", ["genc"], 1))
+	offer(LA.build("free", "tech", "genc", 1))
 	vote({1: 1, 3: -1})
 	check("teklif +2 (reddedilse de), kabul ve ret 0", near(cm.vitality_of(2), 52.0) and near(cm.vitality_of(3), 50.0) and near(cm.vitality_of(1), 47.0))
 	for i in 60:
@@ -359,7 +345,7 @@ func test_consistency() -> void:
 	new_game()
 	cm.society.set_party(1, Ideology.at(Ideology.SOCIAL, 0.5))
 	cm.record_axis_positions()
-	var broad: Dictionary = LA.build("free", "tech", ["genc"], 2)
+	var broad: Dictionary = LA.build("free", "tech", "genc", 2)
 	var small: Dictionary = rules.bill_preview(1, broad, 1, false)
 	for i in 12:
 		var way: Vector2 = LA.stance_ideology(broad, LB.PROPOSER)
@@ -374,7 +360,7 @@ func test_permanence() -> void:
 	print("=== 8) KALICILIK ===")
 	new_game()
 	meet()
-	offer(LA.build("order", "school", ["dindar"], 1))
+	offer(LA.build("order", "school", "dindar", 1))
 	vote({2: 1, 3: -1})
 	finish()
 	cm._close_legislature()
@@ -390,17 +376,17 @@ func test_safety() -> void:
 	print("=== 9) AYRILMA, SÜRE, GEÇERSİZ OY ===")
 	new_game()
 	meet()
-	offer(LA.build("order", "school", ["dindar"], 1))
+	offer(LA.build("order", "school", "dindar", 1))
 	gm.tick(GameRules.VOTE_TIMEOUT + 0.1)
 	check("oy süresi doldu: oy vermeyen çekimser", cm.legislature_stage() == "result" and cm.legislature["result"]["votes"] == {1: 1, 2: 0, 3: 0} and near(cm.vitality_of(2), 49.0))
 	finish()
-	offer(LA.build("free", "tech", ["genc"], 1))
+	offer(LA.build("free", "tech", "genc", 1))
 	cm.remove_player(2)
 	cm.tick(0.1)
 	check("teklif sahibi ayrıldı: teklif düşer, sıra ilerler", cm.legislature_stage() == "draft" and cm.legislature_party() == 3 and gm.phase != gm.Phase.VOTING)
 	new_game()
 	meet()
-	offer(LA.build("order", "school", ["dindar"], 1))
+	offer(LA.build("order", "school", "dindar", 1))
 	cm._rekey_party(1, 55, -1)
 	check("oylama sırasında kimlik değişimi: teklif ve oy taşınır", gm.proposal_peer_id == 55 and gm.votes.has(55) and cm.legislature_party() == 55)
 	new_game()
@@ -414,10 +400,10 @@ func test_save() -> void:
 	print("=== 10) KAYIT ===")
 	new_game()
 	meet()
-	offer(LA.build("order", "school", ["dindar", "milliyetci"], 2))
+	offer(LA.build("order", "school", "dindar", 2))
 	vote({2: 1, 3: -1})
 	finish()
-	offer(LA.build("free", "tech", ["genc"], 0))
+	offer(LA.build("free", "tech", "genc", 0))
 	var packed: Dictionary = bytes_to_var(var_to_bytes(cm._pack_state(true)))
 	var want := str([cm.legislature, cm.country.pack(), cm.society.vitality, cm.society.vitality_log])
 	cm.legislature = {}
@@ -440,8 +426,8 @@ func test_bots() -> void:
 	bb.skill_variance = false
 	for pid in [1, 2, 3]:
 		mm.players[pid]["bot"] = true
-	var social: Dictionary = LA.build("guarantee", "work", ["isci"], 2)
-	check("sosyal eğilimli bot kendi yönündeki yasayı seçer", bb.pick_law(1, [LA.build("order", "faith", ["dindar"], 1), LA.build("fund", "school", ["genc"], 1), LA.build("market", "trade", ["isveren"], 1)]) >= 0)
+	var social: Dictionary = LA.build("guarantee", "work", "isci", 2)
+	check("sosyal eğilimli bot kendi yönündeki yasayı seçer", bb.pick_law(1, [LA.build("order", "faith", "dindar", 1), LA.build("fund", "school", "genc", 1), LA.build("market", "trade", "isveren", 1)]) >= 0)
 	var votes := {}
 	var gov_split := false
 	var rng := RandomNumberGenerator.new()

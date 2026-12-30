@@ -1,14 +1,13 @@
 class_name LawActions
 extends RefCounted
-## YASA ÜRETİMİ (0.0.411). Bir yasa = İDEOLOJİ × düzenleme TÜRÜ × KONU × bir ya
-## da iki hedef GRUP × BÜYÜKLÜK. Ad, açıklama ve etkiler bu parçalardan gelir.
+## YASA ÜRETİMİ (0.0.411). Bir yasa = İDEOLOJİ × düzenleme TÜRÜ × KONU × hedef
+## GRUP × BÜYÜKLÜK. Ad, açıklama ve etkiler bu parçalardan gelir.
 ## Saf fonksiyonlar: durum tutmaz, rastgelelik dışarıdan verilir (yalnız host üretir).
 ##
 ## KURALLAR:
 ##   - her teklifte bir Sosyal, bir Muhafazakâr, bir Liberal Demokrat seçenek,
 ##   - her ideoloji sekiz grubun herhangi birini hedefleyebilir (hedef önce çekilir),
-##   - karşıt iki grup birlikte hedef olamaz; hedeflerin karşıtları zarar görür,
-##   - iki hedefli yasa aynı bütçeyi paylaştırır.
+##   - her yasa TEK grubu sevindirir, yalnız onun karşıtını kızdırır (0.0.413).
 ## ANLAMSAL KİMLİK "tür:konu"dur (tür ideolojiyi de belirler): hedefi ya da
 ## büyüklüğü değişen yasa AYNI yasadır. Geri alma yasasınınki "repeal:<kimlik>".
 
@@ -85,7 +84,7 @@ static func power(law: Dictionary) -> float:
 static func lean(law: Dictionary) -> String:
 	return Ideology.dominant(Ideology.clamp_point(law.get("ideology", Vector2.ZERO)), 0.02)
 
-## grup -> bütçe payı (hedefler +, karşıtları −). Bütün etkiler buradan ölçeklenir.
+## grup -> pay (hedef +, karşıtı −). Bütün etkiler buradan ölçeklenir.
 static func weights(law: Dictionary) -> Dictionary:
 	return law.get("support", {})
 
@@ -96,33 +95,25 @@ static func hurt(law: Dictionary) -> Array:
 	return weights(law).keys().filter(func(g): return float(weights(law)[g]) < 0.0)
 
 # --- Üretim -----------------------------------------------------------------------------------
-## İdeolojinin bu hedeflere uyan [tür, konu] birleşimleri (used: yürürlüktekiler).
-static func combos(pole: String, groups: Array, used: Array = []) -> Array:
+## İdeolojinin bu hedefe uyan [tür, konu] birleşimleri (used: yürürlüktekiler).
+static func combos(pole: String, group: String, used: Array = []) -> Array:
 	var out: Array = []
 	for kind in KINDS:
-		if KINDS[kind]["lean"] != pole or groups.any(func(g): return (KINDS[kind]["avoid"] as Array).has(g)):
+		if KINDS[kind]["lean"] != pole or (KINDS[kind]["avoid"] as Array).has(group):
 			continue
 		for topic in TOPICS:
 			var info: Dictionary = TOPICS[topic]
-			if not (info["skip"] as Array).has(kind) and groups.all(func(g): return (info["groups"] as Array).has(g)) \
+			if not (info["skip"] as Array).has(kind) and (info["groups"] as Array).has(group) \
 					and not used.has(key_of(kind, topic)):
 				out.append([kind, topic])
 	return out
 
-static func valid_targets(groups: Array) -> bool:
-	return groups.size() in [1, 2] and groups.all(func(g): return VoterGroups.is_group(String(g))) \
-		and (groups.size() == 1 or (groups[0] != groups[1] and VoterGroups.opposite(groups[0]) != groups[1]))
-
 ## Parçalardan yasa: aynı girdiler her zaman aynı yasayı verir.
-static func build(kind: String, topic: String, groups: Array, size: int) -> Dictionary:
-	if parts(key_of(kind, topic)).is_empty() or not valid_targets(groups):
+static func build(kind: String, topic: String, group: String, size: int) -> Dictionary:
+	if parts(key_of(kind, topic)).is_empty() or not VoterGroups.is_group(group):
 		return {}
 	var budget := float(LawBalance.SIZES[size]["effect"])
-	var support := {}
-	for i in groups.size():
-		var share := snappedf(budget * (1.0 if groups.size() == 1 else float(LawBalance.SPLIT[i])), 0.001)
-		support[groups[i]] = share
-		support[VoterGroups.opposite(groups[i])] = -share
+	var support := {group: budget, VoterGroups.opposite(group): -budget}
 	return {"kind": key_of(kind, topic), "size": size, "repeals": 0,
 		"ideology": Ideology.POLES[KINDS[kind]["lean"]] * budget, "support": support, "effects": _effects(support)}
 
@@ -158,16 +149,11 @@ static func options_for(active: Array, rng: RandomNumberGenerator) -> Array:
 	return out
 
 static func _new_law(pole: String, used: Array, rng: RandomNumberGenerator) -> Dictionary:
-	for main in CabinetActions._shuffled(VoterGroups.GROUP_IDS, rng):
-		var groups: Array = [main]
-		if rng.randf() < LawBalance.SECOND_CHANCE:
-			var mates := VoterGroups.GROUP_IDS.filter(func(g): return valid_targets([main, g]) and not combos(pole, [main, g], used).is_empty())
-			if not mates.is_empty():
-				groups.append(mates[rng.randi_range(0, mates.size() - 1)])
-		var fit := combos(pole, groups, used)
+	for group in CabinetActions._shuffled(VoterGroups.GROUP_IDS, rng):
+		var fit := combos(pole, group, used)
 		if not fit.is_empty():
 			var pick: Array = fit[rng.randi_range(0, fit.size() - 1)]
-			return build(pick[0], pick[1], groups, rng.randi_range(0, LawBalance.SIZES.size() - 1))
+			return build(pick[0], pick[1], group, rng.randi_range(0, LawBalance.SIZES.size() - 1))
 	return {}
 
 ## Yasa geçerse ülkeye bir kez işleyen memnuniyet etkileri.

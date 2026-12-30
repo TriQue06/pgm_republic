@@ -35,7 +35,7 @@
 ## Kabine (0.0.410)
 
 - Her turun başında, ilk oyuncudan önce toplanır (hükümet yoksa atlanır). Akış `CardManager` "KABİNE TOPLANTISI" bölümünde, üretim `scripts/cabinet_actions.gd` (saf fonksiyonlar), bütün katsayılar `scripts/cabinet_balance.gd`, ekran `ui/game/cabinet_meeting.gd`, icraat listesi `ui/game/views/actions_view.gd`.
-- İcraat = bakanlık konusu × tür × hedef grup × büyüklük. Yeni konu: `AREAS`'a satır; yeni tür: `CabinetBalance.KINDS` + `KIND_TEXT`. `smoke_test_cabinet` bütün birleşimleri dener. Anlamsal kimlik `bakanlık:konu:tür`; dönemde bir kez kabul edilir.
+- İcraat = bakanlık konusu × tür × hedef grup × büyüklük. Yeni konu: `AREAS`'a satır; yeni tür: `CabinetBalance.KINDS` + `KIND_TEXT`. `smoke_test_cabinet` bütün birleşimleri dener. Her icraat ve yasa tam bir grubu sevindirir, tam bir grubu kızdırır (0.0.413; yasada hedefin karşıtı, icraatta türün `rival`'ı). Anlamsal kimlik `bakanlık:konu:tür`; dönemde bir kez kabul edilir.
 - Etkin icraatın ulusal etkisi `country.advance`'te, partilere siyasi etkisi `CardManager._action_round`'da kayıttan okunur; başka yere kopyalamayın. Seçimde `country.end_term()` etkiyi bitirir, kayıt kalır.
 - Hükümetin ideolojisi `society.government`: kuruluşta ortakların görev ağırlıklı ortası, kabulde icraatın yönüne kayar, her tur ortakları çeker.
 - Sicil ağda ayrı anahtarla (`country_records`) gider.
@@ -43,7 +43,7 @@
 ## Yasama (0.0.411)
 
 - Yasama turunda sıra: afet, kabine, yasama toplantısı, hamleler. Kampanyada ve meclis yokken toplantı yoktur. Akış `CardManager` "YASAMA" bölümünde (`legislature`: draft / vote / result), üretim `scripts/law_actions.gd` (saf fonksiyonlar), bütün katsayılar `scripts/law_balance.gd`, ekran `ui/game/legislature_meeting.gd`, ortak parçalar `law_parts.gd`, liste `ui/game/views/laws_view.gd`.
-- Yasa = ideoloji (tür belirler) × konu × 1-2 hedef grup × büyüklük. Yeni konu `TOPICS`, yeni tür `KINDS`; her ideoloji sekiz grubu ve karşıt olmayan bütün ikilileri kapsamalıdır (`smoke_test_legislature` dener). Kimlik `tür:konu`, geri alma `repeal:tür:konu`.
+- Yasa = ideoloji (tür belirler) × konu × hedef grup × büyüklük. Yeni konu `TOPICS`, yeni tür `KINDS`; her ideoloji sekiz grubu kapsamalıdır (`smoke_test_legislature` dener). Kimlik `tür:konu`, geri alma `repeal:tür:konu`.
 - Oylama `GovernmentManager.submit_bill` (`proposal_law` "bill:" ile başlar, `is_bill()`); vergi, anayasa, erken seçim ve gensoru ayrı hamle olarak kalır. Sonuç yalnız `apply_bill_result`'ta ve bir kez uygulanır: tutum etkisi her zaman, ek destek, memnuniyet, seçmen ideolojisi ve yürürlük yalnız yasa geçerse.
 - Yasa etkisi kabul anında işler, sonraki turlarda tekrar etmez; seçim ve hükümet değişikliği yasayı kaldırmaz. Yürürlük sicildeki `status`'tan okunur (`country.active_laws()`).
 - Oyuncunun gördüğü ve botun hesapladığı etki aynı yerden gelir: `MoveRules.bill_preview`. Partilerin gerçek seçmen değişimi yayınlanmaz.

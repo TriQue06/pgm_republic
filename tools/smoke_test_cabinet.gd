@@ -119,18 +119,17 @@ func _initialize() -> void:
 				if not combos.any(func(x): return x["area"] == area and x["kind"] == kind):
 					broken.append("ölü tür %s:%s:%s" % [ministry, area, kind])
 		for combo in combos:
-			for main in combo["mains"]:
-				for second in [""] + CA.targets(ministry, combo["area"], combo["kind"]):
-					for size in 3:
-						var a: Dictionary = CA.build(ministry, combo["area"], combo["kind"], main, second, size)
-						var mood_of: Dictionary = CA.satisfaction(a)
-						var ups: Array = mood_of.keys().filter(func(g): return mood_of[g] > 0.0)
-						if a.is_empty() or ups.is_empty() or ups.size() == mood_of.size() \
-								or ups.any(func(g): return ups.has(VoterGroups.opposite(g))) \
-								or float(a["cost"]) < 5.0 or float(a["cost"]) > 120.0 or CA.lean(a) != CB.KINDS[combo["kind"]]["lean"]:
-							broken.append("%s %s/%s/%d %s" % [a.get("kind", "?"), main, second, size, CA.lean(a) if not a.is_empty() else ""])
-						titles[CA.title(a)] = a["kind"]
-	check("bütün birleşimler tutarlı: kazanan ve kaybeden var, yön türle aynı", broken.is_empty(), "%d sorun %s" % [broken.size(), str(broken.slice(0, 6))])
+			for target in combo["targets"]:
+				for size in 3:
+					var a: Dictionary = CA.build(ministry, combo["area"], combo["kind"], target, size)
+					var mood_of: Dictionary = CA.satisfaction(a)
+					var ups: Array = mood_of.keys().filter(func(g): return mood_of[g] > 0.0)
+					var downs: Array = mood_of.keys().filter(func(g): return mood_of[g] < 0.0)
+					if ups.size() != 1 or downs.size() != 1 or a["support"].keys().size() != 2 or not mood_of.has(target) \
+							or float(a["cost"]) < 5.0 or float(a["cost"]) > 120.0 or CA.lean(a) != CB.KINDS[combo["kind"]]["lean"]:
+						broken.append("%s %s/%d %s" % [a.get("kind", "?"), target, size, CA.lean(a)])
+					titles[CA.title(a)] = a["kind"]
+	check("bütün birleşimler tutarlı: bir kazanan, bir kaybeden, yön türle aynı", broken.is_empty(), "%d sorun %s" % [broken.size(), str(broken.slice(0, 6))])
 	check("bakanlık başına en az 20 farklı icraat", smallest >= 20, str(smallest))
 	check("ad ile anlamsal kimlik bire bir", titles.size() == titles.values().reduce(func(acc, k): acc[k] = true; return acc, {}).size())
 	var rng := RandomNumberGenerator.new()
@@ -263,7 +262,7 @@ func _initialize() -> void:
 	propose(["ministry_education"])
 	# Etkisi bilinen icraat: işçiye destek, işveren zararda.
 	edu = desk_of("ministry_education")
-	cm.cabinet_desk(edu)["options"][0] = CA.build("ministry_education", "meals", "public", "isci", "", 1)
+	cm.cabinet_desk(edu)["options"][0] = CA.build("ministry_education", "meals", "public", "isci", 1)
 	cm._apply_action_judgement(1, edu, true)
 	cm.cabinet = {}
 	cm.society_rounds = true

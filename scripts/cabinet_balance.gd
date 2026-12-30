@@ -27,9 +27,6 @@ const SIZES := [
 	{"title": "Büyük", "cost": 1.6, "effect": 1.4},
 ]
 const COST_ROUND := 5.0
-## Bir icraatın gruplardaki basamak toplamı bu aralıkta kalmalıdır.
-const NET_MIN := -2
-const NET_MAX := 3
 
 # --- Siyasi pay -------------------------------------------------------------------------
 ## Parti ağırlığı = bakanlık sayısı × (icraatı öneren: OWNER_WEIGHT, diğerleri: 1).
@@ -44,20 +41,21 @@ const GOVERNMENT_STEP := 0.05
 const GOVERNMENT_PULL := 0.03
 
 # --- İcraat türleri --------------------------------------------------------------------------
-## cost: orta büyüklükte milyon ¤. main / second: hedef grupların basamağı,
-## bonus: türün her zaman etkilediği gruplar, hurt: zarar gören grup ("" = ana
-## hedefin karşıtı) ve basamağı. weight: üretimde seçilme ağırlığı.
+## cost: orta büyüklükte milyon ¤. gain / loss: kazanan ve kaybeden grubun
+## basamağı; her icraat TEK grubu sevindirir, TEK grubu kızdırır (0.0.413).
+## rival: hedefin karşısındaki grup ("" ya da hedefin kendisiyse hedefin karşıtı).
+## cut: hedef kazanan değil kaybedendir (tasarruf). weight: üretimde seçilme ağırlığı.
 const KINDS := {
-	"support": {"lean": Ideology.SOCIAL, "cost": 50.0, "main": 2, "second": 1, "bonus": {}, "hurt": "", "loss": -1, "inflation": 1, "unemployment": 0, "weight": 1.0},
-	"public": {"lean": Ideology.SOCIAL, "cost": 70.0, "main": 2, "second": 1, "bonus": {}, "hurt": "isveren", "loss": -1, "inflation": 1, "unemployment": -2, "weight": 1.0},
-	"solidarity": {"lean": Ideology.SOCIAL, "cost": 25.0, "main": 1, "second": 1, "bonus": {}, "hurt": "", "loss": -1, "inflation": 0, "unemployment": 0, "weight": 1.0},
-	"incentive": {"lean": Ideology.LIBERAL, "cost": 40.0, "main": 1, "second": 0, "bonus": {"isveren": 1}, "hurt": "isci", "loss": -1, "inflation": 0, "unemployment": -1, "weight": 1.0},
-	"free": {"lean": Ideology.LIBERAL, "cost": 15.0, "main": 2, "second": 0, "bonus": {}, "hurt": "milliyetci", "loss": -2, "inflation": -1, "unemployment": 1, "weight": 1.0},
-	"savings": {"lean": Ideology.LIBERAL, "cost": 5.0, "main": -2, "second": -1, "bonus": {"isveren": 2}, "hurt": "", "loss": 0, "inflation": -2, "unemployment": 1, "weight": 0.7},
-	"localism": {"lean": Ideology.LIBERAL, "cost": 20.0, "main": 1, "second": 0, "bonus": {"ozerkci": 1}, "hurt": "milliyetci", "loss": -2, "inflation": 0, "unemployment": 0, "weight": 0.8},
-	"inspection": {"lean": Ideology.CONSERVATIVE, "cost": 20.0, "main": 2, "second": 0, "bonus": {}, "hurt": "isveren", "loss": -2, "inflation": -1, "unemployment": 1, "weight": 1.0},
-	"protect": {"lean": Ideology.CONSERVATIVE, "cost": 45.0, "main": 2, "second": 1, "bonus": {}, "hurt": "ilerici", "loss": -1, "inflation": 0, "unemployment": 0, "weight": 1.0},
-	"mobilize": {"lean": Ideology.CONSERVATIVE, "cost": 50.0, "main": 1, "second": 0, "bonus": {"milliyetci": 1}, "hurt": "ozerkci", "loss": -1, "inflation": 0, "unemployment": -1, "weight": 1.0},
+	"support": {"lean": Ideology.SOCIAL, "cost": 50.0, "gain": 2, "loss": -1, "rival": "", "inflation": 1, "unemployment": 0, "weight": 1.0},
+	"public": {"lean": Ideology.SOCIAL, "cost": 70.0, "gain": 2, "loss": -1, "rival": "isveren", "inflation": 1, "unemployment": -2, "weight": 1.0},
+	"solidarity": {"lean": Ideology.SOCIAL, "cost": 25.0, "gain": 1, "loss": -1, "rival": "", "inflation": 0, "unemployment": 0, "weight": 1.0},
+	"incentive": {"lean": Ideology.LIBERAL, "cost": 40.0, "gain": 2, "loss": -1, "rival": "isci", "inflation": 0, "unemployment": -1, "weight": 1.0},
+	"free": {"lean": Ideology.LIBERAL, "cost": 15.0, "gain": 2, "loss": -2, "rival": "milliyetci", "inflation": -1, "unemployment": 1, "weight": 1.0},
+	"savings": {"lean": Ideology.LIBERAL, "cost": 5.0, "gain": 1, "loss": -2, "rival": "isveren", "cut": true, "inflation": -2, "unemployment": 1, "weight": 0.7},
+	"localism": {"lean": Ideology.LIBERAL, "cost": 20.0, "gain": 2, "loss": -2, "rival": "milliyetci", "inflation": 0, "unemployment": 0, "weight": 0.8},
+	"inspection": {"lean": Ideology.CONSERVATIVE, "cost": 20.0, "gain": 2, "loss": -2, "rival": "isveren", "inflation": -1, "unemployment": 1, "weight": 1.0},
+	"protect": {"lean": Ideology.CONSERVATIVE, "cost": 45.0, "gain": 2, "loss": -1, "rival": "ilerici", "inflation": 0, "unemployment": 0, "weight": 1.0},
+	"mobilize": {"lean": Ideology.CONSERVATIVE, "cost": 50.0, "gain": 2, "loss": -1, "rival": "ozerkci", "inflation": 0, "unemployment": -1, "weight": 1.0},
 }
 
 # --- Bot kararları ------------------------------------------------------------------------------

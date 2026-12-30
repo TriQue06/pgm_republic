@@ -40,7 +40,7 @@ func _initialize() -> void:
 	gm.government = {"pm": me}
 	gm.main_gov_peer_id = me
 	gm._set_phase(gm.Phase.GOVERNING)
-	var law: Dictionary = LA.build("free", "tech", ["genc", "isveren"], 2)
+	var law: Dictionary = LA.build("free", "tech", "genc", 2)
 	cm.country.enact(law, bots[0], 1, {me: 1, bots[0]: 1}, [340, 160, 0], true)
 	var scene: Node = (load("res://scenes/GameScreen.tscn") as PackedScene).instantiate()
 	root.add_child(scene)
@@ -61,7 +61,7 @@ func _initialize() -> void:
 	await _shot("leg_result")
 	cm._legislature_next()
 	await _shot("leg_wait")
-	cm.legislature["options"][0] = LA.build("guarantee", "work", ["isci", "ilerici"], 1)
+	cm.legislature["options"][0] = LA.build("guarantee", "work", "isci", 1)
 	cm._apply_bill_choice(bots[0], 0)
 	gm._apply_vote(bots[1], -1)
 	await _shot("leg_vote")

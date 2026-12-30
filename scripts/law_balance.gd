@@ -11,17 +11,14 @@ const DRAFT_SECONDS := 45.0
 const RESULT_SECONDS := 4.0
 ## Bir ideolojinin seçeneğinin geri alma yasası olma olasılığı (uygun yasa varsa).
 const REPEAL_CHANCE := 0.25
-## İkinci hedef grubun çıkma olasılığı.
-const SECOND_CHANCE := 0.5
 
 # --- Büyüklük ----------------------------------------------------------------------
-## Yasanın toplam etki bütçesi. İki hedefli yasa bu bütçeyi paylaştırır.
+## Yasanın etki katsayısı: hedef grup bu kadar kazanır, karşıtı bu kadar kaybeder.
 const SIZES := [
 	{"title": "Dar", "effect": 0.75},
 	{"title": "Orta", "effect": 1.0},
 	{"title": "Geniş", "effect": 1.25},
 ]
-const SPLIT := [0.6, 0.4]
 
 # --- Tutum katsayıları (yasa reddedilse de işler) -------------------------------------
 const PROPOSER := 1.5

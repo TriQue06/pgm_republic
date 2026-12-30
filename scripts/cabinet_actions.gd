@@ -1,16 +1,15 @@
 class_name CabinetActions
 extends RefCounted
 ## İCRAAT ÜRETİMİ (0.0.410). Bir icraat = bakanlığın KONUSU × icraat TÜRÜ ×
-## hedef GRUPLAR × BÜYÜKLÜK. Maliyet, etkiler ve ideolojik yön bu dördünden
+## hedef GRUP × BÜYÜKLÜK. Maliyet, etkiler ve ideolojik yön bu dördünden
 ## hesaplanır; adı ve açıklaması da aynı parçalardan gelir. Saf fonksiyonlar:
 ## durum tutmaz, rastgelelik dışarıdan verilir (yalnız host üretir).
 ##
-## KURALLAR (combos + _levels):
+## KURALLAR (combos + levels):
 ##   - konu yalnız kendine uyan türlerle birleşir (AREAS "kinds"),
 ##   - hedef grup konuyla ilgilidir ve çıkarı türün yönelimiyle örtüşür
 ##     (tasarrufta tersi: kaybeden, liberal yönde çıkarı olmayan gruptur),
-##   - karşıt iki grup birlikte kazanamaz; her icraatın kazananı ve kaybedeni vardır,
-##   - toplam basamak CabinetBalance.NET_MIN..NET_MAX içindedir.
+##   - her icraat TEK grubu sevindirir, TEK grubu kızdırır (0.0.413).
 ## Bir üçlüde yönelimler, konular ve büyüklükler farklıdır (options_for).
 ##
 ## ANLAMSAL KİMLİK "bakanlık:konu:tür"dür: hedefi, büyüklüğü ya da bedeli
@@ -169,55 +168,32 @@ static func _fits(group: String, pole: String) -> bool:
 ## Konu ve türe uyan hedef gruplar.
 static func targets(ministry: String, area: String, kind: String) -> Array:
 	var info: Dictionary = CabinetBalance.KINDS[kind]
-	var cut := int(info["main"]) < 0
+	var cut := bool(info.get("cut", false))
 	return (AREAS[ministry][area]["groups"] as Array).filter(func(g): return _fits(g, info["lean"]) != cut)
 
-## grup -> basamak; kurallara uymayan birleşim {}.
-static func levels(kind: String, main: String, second: String = "") -> Dictionary:
+## grup -> basamak: bir kazanan, bir kaybeden.
+static func levels(kind: String, target: String) -> Dictionary:
 	var info: Dictionary = CabinetBalance.KINDS[kind]
-	var out := {main: int(info["main"])}
-	if second != "" and second != main and second != VoterGroups.opposite(main) and int(info["second"]) != 0:
-		out[second] = int(info["second"])
-	for group in info["bonus"]:
-		out[group] = int(out.get(group, 0)) + int(info["bonus"][group])
-	if int(info["loss"]) < 0:
-		var hurt := String(info["hurt"])
-		if hurt == "" or out.has(hurt):
-			hurt = VoterGroups.opposite(main)
-		if out.has(hurt):
-			return {}
-		out[hurt] = int(info["loss"])
-	return out if _valid_levels(out) else {}
+	var rival := String(info["rival"])
+	if rival == "" or rival == target:
+		rival = VoterGroups.opposite(target)
+	var cut := bool(info.get("cut", false))
+	return {(rival if cut else target): int(info["gain"]), (target if cut else rival): int(info["loss"])}
 
-static func _valid_levels(out: Dictionary) -> bool:
-	var up := 0
-	var down := 0
-	for group in out:
-		var value := int(out[group])
-		up += maxi(0, value)
-		down += maxi(0, -value)
-		if value > 0 and int(out.get(VoterGroups.opposite(group), 0)) > 0:
-			return false
-	return up > 0 and down > 0 and up - down >= CabinetBalance.NET_MIN and up - down <= CabinetBalance.NET_MAX
-
-## Bakanlığın bütün geçerli birleşimleri: [{"area", "kind", "mains"}].
+## Bakanlığın bütün geçerli birleşimleri: [{"area", "kind", "targets"}].
 static func combos(ministry: String) -> Array:
 	var out: Array = []
 	for area in AREAS.get(ministry, {}):
 		for kind in AREAS[ministry][area]["kinds"]:
-			var mains := targets(ministry, area, kind).filter(func(g): return not levels(kind, g).is_empty())
-			if not mains.is_empty():
-				out.append({"area": area, "kind": kind, "mains": mains})
+			var picks := targets(ministry, area, kind)
+			if not picks.is_empty():
+				out.append({"area": area, "kind": kind, "targets": picks})
 	return out
 
 ## Parçalardan icraat: aynı girdiler her zaman aynı icraatı verir.
-static func build(ministry: String, area: String, kind: String, main: String, second: String, size: int) -> Dictionary:
+static func build(ministry: String, area: String, kind: String, target: String, size: int) -> Dictionary:
 	var info: Dictionary = CabinetBalance.KINDS[kind]
-	var step := levels(kind, main, second)
-	if step.is_empty():
-		step = levels(kind, main)
-	if step.is_empty():
-		return {}
+	var step := levels(kind, target)
 	var scale: Dictionary = CabinetBalance.SIZES[size]
 	var power := float(scale["effect"])
 	var effects: Array = []
@@ -257,18 +233,16 @@ static func options_for(ministry: String, used: Array, treasury: float, rng: Ran
 			break
 		pool.erase(pick)
 		areas.append(pick["area"])
-		var mains: Array = pick["mains"]
-		var main := String(mains[rng.randi_range(0, mains.size() - 1)])
-		var others := targets(ministry, pick["area"], pick["kind"]).filter(func(g): return not levels(pick["kind"], main, g).is_empty() and g != main)
-		var second := String(others[rng.randi_range(0, others.size() - 1)]) if not others.is_empty() else ""
-		out.append([pick, main, second, int(sizes[slot])])
-	var actions := out.map(func(o): return build(ministry, o[0]["area"], o[0]["kind"], o[1], o[2], o[3]))
+		var picks: Array = pick["targets"]
+		var target := String(picks[rng.randi_range(0, picks.size() - 1)])
+		out.append([pick, target, int(sizes[slot])])
+	var actions := out.map(func(o): return build(ministry, o[0]["area"], o[0]["kind"], o[1], o[2]))
 	if not actions.is_empty() and actions.all(func(a): return float(a["cost"]) > treasury):
 		var cheap := 0
 		for i in actions.size():
 			if float(CabinetBalance.KINDS[out[i][0]["kind"]]["cost"]) < float(CabinetBalance.KINDS[out[cheap][0]["kind"]]["cost"]):
 				cheap = i
-		actions[cheap] = build(ministry, out[cheap][0]["area"], out[cheap][0]["kind"], out[cheap][1], out[cheap][2], 0)
+		actions[cheap] = build(ministry, out[cheap][0]["area"], out[cheap][0]["kind"], out[cheap][1], 0)
 	return actions
 
 static func _shuffled(list: Array, rng: RandomNumberGenerator) -> Array:
