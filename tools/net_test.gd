@@ -124,6 +124,37 @@ func run_host() -> void:
 	if not await wait_until(func(): return _drive_government(1), "hükümet kuruldu"):
 		return
 
+	# KABİNE: client bakan, host başbakan. Client'ın seçimi RPC ile gelir, geçersizi elenir.
+	gm.government = {"pm": 1, "ministry_health": 1, "ministry_labor": client_id}
+	gm.main_gov_peer_id = 1
+	gm._push_state()
+	cm.start_approval()
+	cm.economy["treasury"] = 500.0
+	cm.cabinet = {}
+	cm._open_cabinet()
+	if cm.cabinet_desks().size() != 2 or cm.cabinet_stage() != "draft":
+		fail("kabine açılmadı")
+		return
+	cm.choose_action(0, cm.CHOICE_PASS)
+	if not await wait_until(func(): return cm.cabinet_stage() == "decide", "client bakanlığının icraatını seçti"):
+		return
+	if cm.cabinet_desk(0)["choice"] != cm.CHOICE_PASS or cm.cabinet_desk(1)["choice"] != 2:
+		fail("client başkasının bakanlığını ya da sınır dışı seçeneği değiştirdi: " + str(cm.cabinet_desks().map(func(d): return d["choice"])))
+		return
+	await create_timer(0.5).timeout  # client'ın yetkisiz kabul denemesi bu arada gelir
+	if cm.cabinet_desk(1)["decision"] != "" or cm.state_treasury() != 500.0:
+		fail("başbakan olmayan client icraat kabul etti")
+		return
+	cm.judge_action(1, true)
+	if cm.country.active_actions().size() != 1 or cm.state_treasury() >= 500.0:
+		fail("icraat kabul edilmedi")
+		return
+	var deed: Dictionary = cm.country.active_actions()[0]
+	log_line("icraat %s bedel %.0f hazine %.0f" % [deed["kind"], deed["cost"], cm.state_treasury()])
+	if not await wait_until(func(): return cm.cabinet_stage() == "", "toplantı kendiliğinden bitti"):
+		return
+	await create_timer(1.0).timeout  # client son durumu görsün
+
 	# Kayıp mesaj simülasyonu: durumu değiştirip YAYINLAMADAN sürümü artır.
 	cm.round_number = 99
 	cm.state_version += 1
@@ -164,6 +195,24 @@ func run_client() -> void:
 			"seçim sonucu (bütün iller, büyük paket) alındı"):
 		return
 	if not await wait_until(func(): return _drive_government(me), "hükümet kuruldu (client)"):
+		return
+	if not await wait_until(func(): return cm.cabinet_stage() == "draft" and cm.cabinet_desks().size() == 2, "kabine toplantısı senkronlandı"):
+		return
+	cm.choose_action(0, 0)    # host'un bakanlığı: reddedilmeli
+	cm.choose_action(1, 7)    # sınır dışı
+	cm.choose_action(1, -9)
+	cm.choose_action(1, 2)
+	if not await wait_until(func(): return cm.cabinet_stage() == "decide", "başbakan aşaması"):
+		return
+	var offer: Dictionary = cm.desk_action(cm.cabinet_desk(1))
+	cm.judge_action(1, true)  # başbakan değil: reddedilmeli
+	if not await wait_until(func(): return cm.country.active_actions().size() == 1, "kabul edilen icraat senkronlandı"):
+		return
+	var deed: Dictionary = cm.country.active_actions()[0]
+	if deed["kind"] != offer["kind"] or deed["party"] != me or absf(cm.state_treasury() - (500.0 - float(deed["cost"]))) > 0.01 or cm.society.government == Vector2.ZERO:
+		fail("client'taki icraat, hazine ya da hükümet konumu host'la uyuşmuyor")
+		return
+	if not await wait_until(func(): return cm.cabinet_stage() == "", "toplantı client'ta da kapandı"):
 		return
 	if not await wait_until(func(): return cm.round_number == 99, "heartbeat sürüm farkını yakaladı -> tam senkron"):
 		return

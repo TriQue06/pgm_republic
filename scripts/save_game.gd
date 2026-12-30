@@ -93,7 +93,7 @@ static func _collect() -> Dictionary:
 			"secret_news": cm._secret_news,
 			"turmoil": cm.turmoil, "final_election_pending": cm.final_election_pending,
 			"round_end_pending": cm._round_end_pending, "income_deferred": cm._income_deferred,
-			"round_stage": cm.round_stage, "parliament_queue": cm.parliament_queue,
+			"round_stage": cm.round_stage, "cabinet_due": cm._cabinet_due_round, "parliament_queue": cm.parliament_queue,
 			"action_history": cm.action_history, "last_agenda_pair": cm._last_agenda_pair,
 			"rng_state": cm._rng.state, "rng_seed": cm._rng.seed,
 			"crisis_rng_state": cm._crisis_rng.state, "crisis_rng_seed": cm._crisis_rng.seed,
@@ -238,6 +238,7 @@ static func apply(data: Dictionary) -> void:
 	CardManager._round_end_pending = bool(host.get("round_end_pending", false))
 	# 0.0.403 öncesi kayıtta bu alanlar yok: bekleyen tur sonunda gelir de bekliyordur.
 	CardManager._income_deferred = bool(host.get("income_deferred", CardManager._round_end_pending))
+	CardManager._cabinet_due_round = int(host.get("cabinet_due", -1))
 	CardManager.round_stage = String(host.get("round_stage", CardManager.STAGE_MOVES))
 	CardManager.parliament_queue = host.get("parliament_queue", [])
 	CardManager.action_history = host.get("action_history", [])

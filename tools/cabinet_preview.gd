@@ -1,7 +1,7 @@
 extends SceneTree
-## KABİNE: BAKAN DOSYALARI ekran görüntüleri (akış 0.0.379): hazırlık (ortak
-## gönderir, başbakan çıkarır), başbakanın kararı, sonuç; muhalefetin bekleme
-## ekranı; başkanlıkta hükümet paneli (başkan + yardımcılar).
+## KABİNE TOPLANTISI ekran görüntüleri (0.0.410): bakanlık seçimi, başbakanın
+## kararı, sonuç, icraat sayfası; muhalefetin bekleme ekranı; başkanlıkta
+## hükümet paneli.
 ##   PREVIEW_SIZE=1280x720 godot --path . --script res://tools/cabinet_preview.gd
 ## CABINET_VIEW=head (varsayılan) / member / opposition / president.
 
@@ -80,54 +80,39 @@ func _initialize() -> void:
 		quit(0)
 		return
 	cm.economy["treasury"] = 300.0
-	# Önceki toplantının tutanağı (muhalefet bunu görür).
-	cm.last_cabinet = {"round": cm.round_number - 1, "files": [
-		{"ministry": "ministry_health", "file": 0, "party": main, "step": "sent", "decision": "approve"},
-		{"ministry": "ministry_education", "file": 3, "party": second, "step": "sent", "decision": "approve"},
-		{"ministry": "ministry_finance", "file": 1, "party": main, "step": "sent", "decision": "reject"}]}
-	cm.cabinet_deck = {}
-	# Ortak(lar) elle karar versin diye bot değil say.
 	for pid in [main, second, third]:
 		if pid != -1 and pid != me:
 			mm.players[pid]["bot"] = false
 	cm._open_cabinet()
 	await create_timer(0.8).timeout
-	var files: Array = cm.cabinet_files()
-	match view:
-		"head":
-			_shot("cabinet_draft_head")
-			for i in files.size():
-				if int(files[i]["party"]) == me:
-					cm._apply_cabinet_decision(me, i, "send" if i == 0 else "drop")
-				else:
-					cm._apply_cabinet_decision(int(files[i]["party"]), i, "send")
-			await create_timer(0.6).timeout
-			_shot("cabinet_decide_head")
-			var first := true
-			for i in files.size():
-				if cm.can_judge_cabinet_file(me, i):
-					cm.judge_cabinet_file(i, first)
-					first = false
-		"member":
-			_shot("cabinet_draft_member")
-			for i in files.size():
-				if int(files[i]["party"]) == me:
-					cm.draft_cabinet_file(i, true)
-				elif int(files[i]["party"]) != me:
-					cm._apply_cabinet_decision(int(files[i]["party"]), i, "send" if int(files[i]["party"]) != main or i == 0 else "drop")
-			await create_timer(0.6).timeout
-			_shot("cabinet_decide_member")
-			for i in files.size():
-				if cm.can_judge_cabinet_file(main, i):
-					cm._apply_cabinet_decision(main, i, "approve" if i % 2 == 0 else "reject")
-		"opposition":
-			_shot("cabinet_wait_opposition")
-			for i in files.size():
-				cm._apply_cabinet_decision(int(files[i]["party"]), i, "send")
-			for i in files.size():
-				if cm.can_judge_cabinet_file(main, i):
-					cm._apply_cabinet_decision(main, i, "approve")
-	await create_timer(1.0).timeout
+	_shot("cabinet_draft_" + view)
+	for i in cm.cabinet_desks().size():
+		var desk: Dictionary = cm.cabinet_desk(i)
+		if int(desk["party"]) != me or view != "head" or i > 0:
+			cm._apply_action_choice(int(desk["party"]), i, cm.CHOICE_PASS if i == 3 else i % 3)
+	await create_timer(0.4).timeout
+	if view == "head":
+		_shot("cabinet_picked_head")
+		cm._apply_action_choice(me, 0, 1)
+		await create_timer(0.4).timeout
+	var judged := 0
+	for i in cm.cabinet_desks().size():
+		if cm.can_judge_action(main, i):
+			cm._apply_action_judgement(main, i, judged % 2 == 0)
+			judged += 1
+			if judged == 2:
+				await create_timer(0.4).timeout
+				_shot("cabinet_decide_" + view)
+	for i in cm.cabinet_desks().size():
+		cm._apply_action_judgement(main, i, false)
+	await create_timer(0.6).timeout
 	_shot("cabinet_reveal_" + view)
+	cm._close_cabinet()
+	var old: Dictionary = cm.country.active_actions()[-1]
+	old["status"] = "ended"
+	for page in [&"actions", &"government", &"country"]:
+		scene.ctx.open(page)
+		await create_timer(0.6).timeout
+		_shot("cabinet_page_" + String(page))
 	print("=== CABINET PREVIEW: %s ===" % OS.get_user_data_dir())
 	quit(0)

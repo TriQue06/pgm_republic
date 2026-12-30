@@ -9,6 +9,9 @@ const GROUPS := 8
 
 ## parti -> ulusal konum.
 var parties: Dictionary = {}
+## HÜKÜMETİN konumu (0.0.410): kuruluşta ortakların bakanlık ağırlıklı ortası,
+## sonra kabul edilen icraatlarla kayar. Hükümet yokken anlamsızdır.
+var government := Vector2.ZERO
 ## (il * 8 + grup) * 2 -> x, y.
 var voters := PackedFloat32Array()
 ## Son tur sonunda çıkan protestolar: [{"group", "province", "round"}].
@@ -19,6 +22,7 @@ var revision := 0
 ## Yeni oyun: bütün gruplar ideolojik olarak nötr.
 func reset(provinces: int) -> void:
 	parties = {}
+	government = Vector2.ZERO
 	voters = PackedFloat32Array()
 	voters.resize(provinces * GROUPS * 2)
 	protests = []
@@ -42,6 +46,25 @@ func set_party(pid: int, p: Vector2) -> void:
 func shift_party(pid: int, direction: Vector2, step: float) -> void:
 	if step > 0.0 and not direction.is_zero_approx():
 		set_party(pid, VoterModel.party_shift(party(pid), direction, step))
+
+## Ortakların konumunun ağırlıklı ortası (counts: parti -> bakanlık sayısı).
+func center_of(counts: Dictionary) -> Vector2:
+	var sum := Vector2.ZERO
+	var total := 0.0
+	for pid in counts:
+		sum += party(int(pid)) * float(counts[pid])
+		total += float(counts[pid])
+	return Ideology.clamp_point(sum / total) if total > 0.0 else Vector2.ZERO
+
+## Kabul edilen icraat hükümeti kendi yönüne iter (partilerle aynı direnç).
+func shift_government(way: Vector2) -> void:
+	government = VoterModel.party_shift(government, way, CabinetBalance.GOVERNMENT_STEP * way.length())
+
+## Hükümet bir turda ortaklarını kendine çeker (kendisi yerinde durur).
+func pull_partners(pids: Array) -> void:
+	for pid in pids:
+		if parties.has(pid):
+			set_party(pid, Ideology.approach(party(pid), government, CabinetBalance.GOVERNMENT_PULL, VoterBalance.PARTY_RESIST))
 
 func cell(pi: int, gi: int) -> Vector2:
 	var i := (pi * GROUPS + gi) * 2
@@ -80,12 +103,13 @@ func rekey(old_id: int, new_id: int) -> void:
 		revision += 1
 
 func pack() -> Dictionary:
-	return {"parties": parties.duplicate(), "voters": voters, "protests": protests.duplicate(true)}
+	return {"parties": parties.duplicate(), "government": government, "voters": voters, "protests": protests.duplicate(true)}
 
 func unpack(data: Dictionary) -> void:
 	parties = {}
 	for pid in data.get("parties", {}):
 		parties[int(pid)] = Ideology.clamp_point(data["parties"][pid])
+	government = Ideology.clamp_point(data.get("government", Vector2.ZERO))
 	voters = PackedFloat32Array(data.get("voters", []))
 	protests = (data.get("protests", []) as Array).duplicate(true)
 	revision += 1

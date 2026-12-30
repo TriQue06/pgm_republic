@@ -4,7 +4,7 @@ extends SceneTree
 ##   godot --headless --path . --script res://tools/smoke_test_ui.gd
 
 const SIZES := [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(1680, 1050), Vector2i(2560, 1080), Vector2i(1024, 768)]
-const VIEWS := ["parties", "parliament", "government", "country", "society", "market", "log", "aid"]
+const VIEWS := ["parties", "parliament", "government", "country", "actions", "society", "market", "log", "aid"]
 
 var fails := 0
 var ui
@@ -37,6 +37,7 @@ func _initialize() -> void:
 	await _test_vote()
 	await _test_aid()
 	await _test_leave()
+	await _test_cabinet()
 	await _test_presidency()
 	await _test_layout()
 	print("=== UI TEST: %s ===" % ("PASS" if fails == 0 else "%d HATA" % fails))
@@ -314,6 +315,10 @@ func _test_leave() -> void:
 	_my_turn(6)
 	await ui.frames(4)
 	check("TURU BİTİR", await _press("action_id", "pass") and cm.current_turn_peer_id() != me)
+	# Tur sonunda rastgele afet manşeti çıkabilir; sonraki tıklamaları örtmesin.
+	await ui.frames(4)
+	screen.news.fx.skip_all()
+	await create_timer(0.6).timeout
 
 func _test_presidency() -> void:
 	print("--- Başkanlık ---")
@@ -329,6 +334,40 @@ func _test_presidency() -> void:
 
 func _inside(control: Control, area: Rect2) -> bool:
 	return area.grow(1.0).encloses(control.get_global_rect())
+
+## Kabine: seç, pas geç, kabul / ret gerçek tıklamayla; her çözünürlükte sığar.
+func _test_cabinet() -> void:
+	print("--- Kabine ---")
+	_my_turn(6)
+	cm.president = -1
+	gm.government = {"pm": me, "ministry_finance": me, "ministry_interior": me, "ministry_health": me}
+	gm.main_gov_peer_id = me
+	gm._set_phase(gm.Phase.GOVERNING)
+	cm.cabinet_meetings = true
+	cm._open_cabinet()
+	await ui.frames(6)
+	check("toplantı ekranı açılır", ui.all_meta("action_id").filter(func(b): return b.get_meta("action_id") == "cabinet_pick").size() == 3)
+	for size in SIZES:
+		root.size = size
+		await ui.frames(6)
+		var area := Rect2(Vector2.ZERO, root.get_visible_rect().size)
+		var out: Array = ui.buttons().filter(func(b): return String(b.get_meta("action_id", "")).begins_with("cabinet_") and not _inside(b, area))
+		check("kabine %dx%d ekrana sığar" % [size.x, size.y], out.is_empty())
+	root.size = SIZES[0]
+	await ui.frames(6)
+	check("icraat seçilir", await _press("action_id", "cabinet_pick") and cm.cabinet_desk(0)["choice"] == 0)
+	check("sıradaki bakanlığa geçer, ikinci seçim", await _press("action_id", "cabinet_pick") and cm.cabinet_desk(1)["choice"] == 0)
+	check("pas geçilir, başbakan aşaması gelir", await _press("action_id", "cabinet_pass") and cm.cabinet_stage() == "decide")
+	var money: float = cm.state_treasury()
+	check("kabul: bedel düşer", await _press("action_id", "cabinet_accept") and cm.state_treasury() < money and cm.country.active_actions().size() == 1)
+	check("ret: toplantı sonuçlanır", await _press("action_id", "cabinet_reject") and cm.cabinet_stage() == "reveal")
+	cm.skip_cabinet_reveal()
+	await create_timer(0.5).timeout
+	check("ekran kapanır", cm.cabinet_stage() == "" and ui.by_meta("action_id", "cabinet_pick", false) == null)
+	screen.ctx.open(&"government")
+	await ui.frames(4)
+	check("hükümetten icraat sayfası", await _press("action_id", "open_actions") and String(screen.panel.current) == "actions")
+	cm.cabinet_meetings = false
 
 func _test_layout() -> void:
 	print("--- Çözünürlükler ---")

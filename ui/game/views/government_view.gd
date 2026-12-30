@@ -22,10 +22,26 @@ func build() -> void:
 		row.add_child(GameParts.delta(CardManager.approval_delta(), 1))
 		add_child(row)
 		add_child(UiKit.meter([[CardManager.approval_value() / 100.0, UiTheme.ACCENT]], 5.0, 0.5))
+	if GovernmentManager.has_government() and not proposal:
+		section(L.t("Hükümetin ideolojisi"))
+		add_child(ActionsView.triangle(ctx.party(), 150.0))
+	if not proposal:
+		add_child(actions_button(ctx))
 	_treasury()
 	_rules()
 	if not proposal:
 		_leave()
+
+## Etkin icraat sayısı; dokununca icraat sayfası.
+static func actions_button(context: GameContext) -> Button:
+	var row := UiKit.hbox(8)
+	row.add_child(UiKit.icon("gov", 18, UiTheme.TEXT_MUTED))
+	row.add_child(UiKit.fill_label(L.t("İcraatlar"), UiTheme.FS_BODY, UiTheme.TEXT, true))
+	row.add_child(UiKit.label(str(CardManager.country.active_actions().size()), UiTheme.FS_BODY, UiTheme.TEXT, true))
+	row.add_child(UiKit.icon("chevR", 16, UiTheme.TEXT_MUTED))
+	var button := UiKit.row_button(row, func(): context.open(&"actions"), 38)
+	button.set_meta("action_id", "open_actions")
+	return button
 
 func _cabinet(government: Dictionary) -> void:
 	var ids: Array = []

@@ -29,6 +29,7 @@ func build() -> void:
 	_tile(grid, "tax", "coin", L.t("Vergi"), Economy.tax_title(country.tax_level()), _steps(country.tax_level() + 1, Economy.TAX_LEVELS.size()))
 	if CardManager.has_approval():
 		_approval()
+	add_child(GovernmentView.actions_button(ctx))
 	section(L.t("Memnuniyet"))
 	var values := {}
 	var deltas := {}

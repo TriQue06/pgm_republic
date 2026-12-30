@@ -214,18 +214,13 @@ var disaster: Dictionary = {}
 ## değerleri, "pending": [{"text", "amount"}]}. Onayın kendisi SAKLANMAZ, grup
 ## memnuniyetlerinden hesaplanır (approval_value). Hükümet kurulunca başlar.
 var approval: Dictionary = {}
-## KABİNE (0.0.379, bkz. CabinetFiles): sıra başbakana gelince hükümet
-## partilerinin bakanlıkları dosya hazırlar; ortaklar hangilerini başbakana
-## göndereceğini seçer, başbakan kendi dosyalarını çıkarır, sonra gelenleri
-## onaylar ya da reddeder; tur o sırada durur. Herkese gider:
-## {"round", "stage": "draft" / "decide" / "reveal", "left", "files": [{"ministry",
-## "file", "party", "step": draft / sent / kept, "decision": "" / approve /
-## reject / timeout}], "parties", "head"}.
+## KABİNE TOPLANTISI (0.0.410, bkz. CabinetActions, CabinetBalance): her turun
+## başında, ilk oyuncudan önce; tur o sırada durur. Herkese gider:
+## {"round", "stage": "draft" (bakanlar seçer) / "decide" (başbakan karar verir) /
+## "reveal", "left", "head", "desks": [{"ministry", "party", "options": [icraat],
+## "choice": CHOICE_NONE / CHOICE_PASS / seçenek, "decision": "" / approve /
+## reject / timeout}]}. Kabul edilen icraat country.records["actions"]'a geçer.
 var cabinet: Dictionary = {}
-## Son toplantının dosyaları (tutanak): {"round", "files"}.
-var last_cabinet: Dictionary = {}
-## Her bakanlığın son dosyası ve son dosya getirdiği tur: {"last", "used"}.
-var cabinet_deck: Dictionary = {}
 ## YATIRIM İSTEKLERİ: province_id -> {"amount": milyon ¤, "done": bool}. Tur
 ## sonunda karşılanmayanlar cezalandırılır, sonra yeni tur için yenileri seçilir.
 var invest_requests: Dictionary = {}
@@ -1341,344 +1336,276 @@ func has_proposed_law_this_round(peer_id: int, kind: String = "") -> bool:
 			return int(constitution_rounds.get(pid, 0)) == round_number
 	return int(law_rounds.get(pid, 0)) == round_number or int(tax_rounds.get(pid, 0)) == round_number 		or int(constitution_rounds.get(pid, 0)) == round_number
 
-# --- KABİNE: BAKAN DOSYALARI (0.0.379, bkz. CabinetFiles) -------------------------
+# --- KABİNE TOPLANTISI (0.0.410, bkz. CabinetActions, CabinetBalance) ----------------
 
-## Dosya hazırlama süresi; dolunca gönderilmemiş dosyalar masada kalır.
-const CABINET_DRAFT_TIMEOUT := 25.0
-## Başbakanın karar süresi; dolunca karar verilmemiş dosyalar reddedilir.
-const CABINET_DECIDE_TIMEOUT := 25.0
-## Eski ad (testler / araçlar): iki aşamanın uzunu.
-const CABINET_TIMEOUT := 25.0
-## Toplantı bitince sonuç bu kadar ekranda kalır (tur durur).
-const CABINET_REVEAL_SECONDS := 5.0
+const CHOICE_NONE := -1
+const CHOICE_PASS := -2
 
-## "" / "draft" (bakanlar dosya seçer) / "decide" (başbakan karar verir) / "reveal".
+## "" / "draft" (bakanlar icraat seçer) / "decide" (başbakan karar verir) / "reveal".
 func cabinet_stage() -> String:
 	return String(cabinet.get("stage", ""))
 
-func cabinet_files() -> Array:
-	return cabinet.get("files", [])
+## Toplantı masası: hükümetteki her bakanlık için bir kayıt.
+func cabinet_desks() -> Array:
+	return cabinet.get("desks", [])
 
-## Toplantıdaki hükümet partileri (sıralı).
+func cabinet_desk(index: int) -> Dictionary:
+	var desks := cabinet_desks()
+	return desks[index] if index >= 0 and index < desks.size() else {}
+
+## Toplantıdaki partiler (başbakanınki önce).
 func cabinet_parties() -> Array:
-	var ids: Array = (cabinet.get("parties", []) as Array).duplicate()
-	ids.sort()
+	var ids: Array = [cabinet_head()]
+	for desk in cabinet_desks():
+		if not ids.has(int(desk["party"])):
+			ids.append(int(desk["party"]))
 	return ids
 
-## Toplantıyı yöneten (dosyaları onaylayan) parti: başbakan / başkan.
+## Önerileri karara bağlayan parti: başbakan / başkan.
 func cabinet_head() -> int:
 	return int(cabinet.get("head", -1))
 
 func cabinet_seconds_left() -> float:
 	return maxf(0.0, float(cabinet.get("left", 0.0)))
 
-## Hükümetteki koltuk (makam) sayısı.
-func cabinet_seats_of(peer_id: int) -> int:
-	var pid := party_of(peer_id)
-	var n := 0
-	for post_id in GovernmentManager.government.keys():
-		if int(GovernmentManager.government[post_id]) == pid:
-			n += 1
-	return n
+## Bakanlığın önerdiği icraat (seçilmedi / pas: {}).
+static func desk_action(desk: Dictionary) -> Dictionary:
+	var choice := int(desk.get("choice", CHOICE_NONE))
+	return desk["options"][choice] if choice >= 0 else {}
 
-## Son toplantıda onaylanan dosyalar (muhalefet ekranı, tutanak).
-func last_cabinet_approved() -> Array:
-	var out: Array = []
-	for file in last_cabinet.get("files", []):
-		if String(file.get("decision", "")) == "approve":
-			out.append(file)
+## Siyasi paylardaki bakanlık sayısı: başbakanlık dahil, başbakan yardımcılığı
+## hariç (0.0.410; eski kayıttaki makamlar da sayılır). parti -> sayı.
+func ministry_counts() -> Dictionary:
+	var out := {}
+	for pid in GovernmentManager.government_party_ids():
+		out[int(pid)] = 0
+	for post_id in GovernmentManager.government:
+		var pid := int(GovernmentManager.government[post_id])
+		if out.has(pid) and not GovernmentPresets.is_deputy(String(post_id)):
+			out[pid] += 1
 	return out
 
-## Hazırlık aşaması: bakanlığı tutan partinin genel başkanı dosyayı gönderebilir
-## ya da masada bırakabilir. Başbakanın kendi dosyası gönderilince ÇIKAR
-## (doğrudan onaylanır), bu yüzden hazine yetmeli.
-func can_draft_cabinet_file(peer_id: int, index: int) -> bool:
-	var files := cabinet_files()
-	if cabinet_stage() != "draft" or index < 0 or index >= files.size() or peer_id != party_of(peer_id):
-		return false
-	var file: Dictionary = files[index]
-	return String(file.get("step", "")) == "draft" and int(file.get("party", -1)) == party_of(peer_id)
+## Bu partinin önereceği icraatın siyasi payları (parti -> 0..1).
+func action_shares(owner: int) -> Dictionary:
+	return CabinetActions.shares(ministry_counts(), owner)
 
-func can_send_cabinet_file(peer_id: int, index: int) -> bool:
-	if not can_draft_cabinet_file(peer_id, index):
-		return false
-	var file: Dictionary = cabinet_files()[index]
-	if int(file["party"]) != cabinet_head():
-		return true
-	return CabinetFiles.cost_of(String(file["ministry"]), int(file["file"])) <= state_treasury() + 0.001
+## Bu tur dahil, etkin icraatların işleyeceği tur sayısı.
+func action_rounds_left() -> int:
+	if early_election_pending:
+		return 1
+	var next := next_election_round()
+	return maxi(1, next - round_number + 1) if next != -1 else 1
 
-## Karar aşaması: başbakan gelen dosyayı onaylar ya da reddeder.
-func can_judge_cabinet_file(peer_id: int, index: int) -> bool:
-	var files := cabinet_files()
-	if cabinet_stage() != "decide" or index < 0 or index >= files.size() or peer_id != party_of(peer_id):
-		return false
-	var file: Dictionary = files[index]
-	return party_of(peer_id) == cabinet_head() and String(file.get("step", "")) == "sent" and String(file.get("decision", "")) == ""
+func government_ideology() -> Vector2:
+	return society.government
 
-func can_approve_cabinet_file(peer_id: int, index: int) -> bool:
-	if not can_judge_cabinet_file(peer_id, index):
-		return false
-	var file: Dictionary = cabinet_files()[index]
-	return CabinetFiles.cost_of(String(file["ministry"]), int(file["file"])) <= state_treasury() + 0.001
+## Bakanlığın sahibi (genel başkan) seçim yapabilir mi? Aşama bitene kadar değiştirebilir.
+func can_choose_action(peer_id: int, index: int) -> bool:
+	var desk := cabinet_desk(index)
+	return cabinet_stage() == "draft" and not desk.is_empty() and peer_id == party_of(peer_id) and int(desk["party"]) == peer_id
 
-## send: true -> GÖNDER (başbakanın kendi dosyası: ÇIKAR), false -> masada bırak.
-func draft_cabinet_file(index: int, send: bool) -> void:
-	_cabinet_request(index, "send" if send else "drop")
+func can_judge_action(peer_id: int, index: int) -> bool:
+	var desk := cabinet_desk(index)
+	return cabinet_stage() == "decide" and not desk.is_empty() and peer_id == party_of(peer_id) and peer_id == cabinet_head() \
+		and int(desk["choice"]) >= 0 and String(desk["decision"]) == ""
 
-## approve: true -> ONAYLA, false -> REDDET (yalnız başbakan).
-func judge_cabinet_file(index: int, approve: bool) -> void:
-	_cabinet_request(index, "approve" if approve else "reject")
+func can_accept_action(peer_id: int, index: int) -> bool:
+	return can_judge_action(peer_id, index) and float(desk_action(cabinet_desk(index))["cost"]) <= state_treasury() + 0.001 \
+		and not country.used_actions().has(desk_action(cabinet_desk(index))["kind"])
 
-func _cabinet_request(index: int, kind: String) -> void:
+## choice: seçenek sırası ya da CHOICE_PASS.
+func choose_action(index: int, choice: int) -> void:
 	if _is_authority():
-		_apply_cabinet_decision(multiplayer.get_unique_id(), index, kind)
+		_apply_action_choice(multiplayer.get_unique_id(), index, choice)
 	else:
-		_request_cabinet_decision.rpc_id(1, index, kind)
+		_request_action_choice.rpc_id(1, index, choice)
+
+func judge_action(index: int, accept: bool) -> void:
+	if _is_authority():
+		_apply_action_judgement(multiplayer.get_unique_id(), index, accept)
+	else:
+		_request_action_judgement.rpc_id(1, index, accept)
 
 ## Tek insan oyuncu varsa sonuç ekranını erken kapatabilir.
 func skip_cabinet_reveal() -> void:
-	if _is_authority() and cabinet_stage() == "reveal" and MultiplayerManager.players.size() - MultiplayerManager.bot_ids().size() <= 1:
+	if _is_authority() and cabinet_stage() == "reveal" and _human_count() <= 1:
 		_close_cabinet()
 
-## 0.0.362: toplantı tur başında değil, SIRA BAŞBAKANIN PARTİSİNE GELİNCE
-## açılır (başbakan nadiren 2. ya da 3. sıradaki partiden olabilir). Seçimsiz
-## her yeni turda borç yazılır; o turda başbakanın sırası gelmezse düşer.
+func _human_count() -> int:
+	return MultiplayerManager.players.size() - MultiplayerManager.bot_ids().size()
+
+## Toplantı borcu: her yeni turun başında yazılır (seçimden sonra hükümet
+## kurulunca ödenir); turun başında hükümet yoksa ve kurulmuyorsa düşer.
 var _cabinet_due_round := -1
 
 func _maybe_open_cabinet() -> void:
-	if not _is_authority() or _cabinet_due_round != round_number or cabinet_stage() != "" or disaster_stage() != "":
-		return
-	if GovernmentManager.main_gov_peer_id == -1 or party_of(current_turn_peer_id()) != GovernmentManager.main_gov_peer_id:
+	if not _is_authority() or _cabinet_due_round != round_number or is_turn_blocked() or final_election_pending:
 		return
 	_cabinet_due_round = -1
 	_open_cabinet()
 
-## Partinin bu toplantıda dosya hazırlayacağı bakanlıkları: en uzun süredir
-## dosya getirmeyenler önce (ROTATION sırasıyla), en çok DRAFTS_PER_PARTY.
-func _cabinet_ministries_of(pid: int, used: Dictionary) -> Array:
-	var own: Array = []
-	for ministry in CabinetFiles.ROTATION:
-		if int(GovernmentManager.government.get(ministry, -1)) == pid:
-			own.append(ministry)
-	own.sort_custom(func(a, b):
-		var ua := int(used.get(a, -1))
-		var ub := int(used.get(b, -1))
-		if ua != ub:
-			return ua < ub
-		return CabinetFiles.ROTATION.find(a) < CabinetFiles.ROTATION.find(b))
-	return own.slice(0, CabinetFiles.DRAFTS_PER_PARTY)
-
-## Host, sıra başbakana gelince: hükümet görevdeyse her hükümet partisinin
-## bakanlıkları dosya hazırlar (DRAFT aşaması).
+## Host: her bakanlık için üç icraat seçeneği üretir.
 func _open_cabinet() -> void:
 	cabinet = {}
 	if not _is_authority() or not cabinet_meetings or game_finished or not GovernmentManager.has_government() \
 			or GovernmentManager.phase != GovernmentManager.Phase.GOVERNING:
 		return
-	var parties: Array = []
-	for pid in GovernmentManager.government_party_ids():
-		if PartyManager.parties.has(int(pid)):
-			parties.append(int(pid))
 	var head := GovernmentManager.main_gov_peer_id
-	if parties.is_empty() or not parties.has(head):
-		return
-	var last: Dictionary = cabinet_deck.get("last", {})
-	var used: Dictionary = cabinet_deck.get("used", {})
-	var files: Array = []
-	# Başbakanın dosyaları önce, sonra ortaklar.
-	var order: Array = [head]
-	for pid in parties:
-		if int(pid) != head:
-			order.append(int(pid))
-	for pid in order:
-		for ministry in _cabinet_ministries_of(int(pid), used):
-			var count := (CabinetFiles.FILES.get(ministry, []) as Array).size()
-			if count <= 0:
-				continue
-			var pick := _rng.randi_range(0, count - 1)
-			if count > 1 and pick == int(last.get(ministry, -1)):
-				pick = (pick + 1 + _rng.randi_range(0, count - 2)) % count
-			last[ministry] = pick
-			used[ministry] = round_number
-			files.append({"ministry": ministry, "file": pick, "party": int(pid), "step": "draft", "decision": ""})
-	cabinet_deck = {"last": last, "used": used}
-	if files.is_empty():
-		return
-	cabinet = {"round": round_number, "stage": "draft", "left": CABINET_DRAFT_TIMEOUT, "files": files, "parties": parties,
-		"head": head}
-	_cabinet_bot_drafts()
-	if not _cabinet_advance():
-		_push_state({"type": "cabinet"})
-
-## Botların (ve bot yönetimindeki oyuncuların) gönderme kararları.
-func _cabinet_bot_drafts() -> void:
-	var files := cabinet_files()
-	var head := cabinet_head()
-	for pid in cabinet_parties():
-		if not MultiplayerManager.is_ai_controlled(int(pid)):
+	var used := country.used_actions()
+	var desks: Array = []
+	for ministry in CabinetActions.ministries():
+		var pid := int(GovernmentManager.government.get(ministry, -1))
+		if not PartyManager.parties.has(pid):
 			continue
-		var own: Array = []
-		for i in files.size():
-			if int(files[i]["party"]) == int(pid) and String(files[i]["step"]) == "draft":
-				own.append(i)
-		for i in BotBrain.cabinet_order(int(pid), files, own):
-			var file: Dictionary = files[i]
-			var send := BotBrain.cabinet_send(int(pid), String(file["ministry"]), int(file["file"]), int(pid) == head, state_treasury())
-			_apply_cabinet_decision(int(pid), int(i), "send" if send else "drop", false)
-
-## Bot başbakanın gelen dosyalara kararı (değeri yüksek olan önce, hazine yettikçe).
-func _cabinet_bot_judge() -> void:
-	var head := cabinet_head()
-	if not MultiplayerManager.is_ai_controlled(head):
+		var options := CabinetActions.options_for(ministry, used, state_treasury(), _rng)
+		if not options.is_empty():
+			desks.append({"ministry": ministry, "party": pid, "options": options, "choice": CHOICE_NONE, "decision": ""})
+	if desks.is_empty() or not PartyManager.parties.has(head):
 		return
-	var files := cabinet_files()
-	var pending: Array = []
-	for i in files.size():
-		if String(files[i]["step"]) == "sent" and String(files[i]["decision"]) == "":
-			pending.append(i)
-	for i in BotBrain.cabinet_order(head, files, pending):
-		var file: Dictionary = files[i]
-		var ok := BotBrain.cabinet_approve(head, String(file["ministry"]), int(file["file"]), state_treasury())
-		_apply_cabinet_decision(head, int(i), "approve" if ok else "reject", false)
+	# Başbakanın bakanlıkları önce.
+	desks = desks.filter(func(d): return d["party"] == head) + desks.filter(func(d): return d["party"] != head)
+	cabinet = {"round": round_number, "stage": "draft", "left": CabinetBalance.DRAFT_SECONDS, "desks": desks, "head": head}
+	_cabinet_bots()
+	_cabinet_advance()
+	_push_state({"type": "cabinet"})
 
-## kind: "send" / "drop" (hazırlık) ya da "approve" / "reject" (karar).
-func _apply_cabinet_decision(peer_id: int, index: int, kind: String, push: bool = true) -> void:
-	var files := cabinet_files()
-	match kind:
-		"send":
-			if not can_send_cabinet_file(peer_id, index):
-				return
-			var file: Dictionary = files[index]
-			file["step"] = "sent"
-			# Başbakanın kendi dosyası: çıkarır, doğrudan onaylanır.
-			if int(file["party"]) == cabinet_head():
-				economy["treasury"] = state_treasury() - CabinetFiles.cost_of(String(file["ministry"]), int(file["file"]))
-				file["decision"] = "approve"
-		"drop":
-			if not can_draft_cabinet_file(peer_id, index):
-				return
-			files[index]["step"] = "kept"
-		"approve":
-			if not can_approve_cabinet_file(peer_id, index):
-				return
-			var file: Dictionary = files[index]
-			economy["treasury"] = state_treasury() - CabinetFiles.cost_of(String(file["ministry"]), int(file["file"]))
-			file["decision"] = "approve"
-		"reject":
-			if not can_judge_cabinet_file(peer_id, index):
-				return
-			files[index]["decision"] = "reject"
-		_:
-			return
-	record_action("cabinet", peer_id, {"index": index, "decision": kind})
-	if push and not _cabinet_advance():
-		_push_state({"type": "cabinet"})
+## Botların (ve bot yönetimindeki oyuncuların) bekleyen kararları. Dönüş: karar verildi mi?
+func _cabinet_bots() -> bool:
+	var acted := false
+	var desks := cabinet_desks()
+	if cabinet_stage() == "draft":
+		for desk in desks:
+			var pid := int(desk["party"])
+			if int(desk["choice"]) != CHOICE_NONE:
+				continue
+			if MultiplayerManager.is_passive_away(pid):
+				desk["choice"] = CHOICE_PASS
+				acted = true
+			elif MultiplayerManager.is_ai_controlled(pid):
+				desk["choice"] = BotBrain.pick_action(pid, desk["options"], state_treasury())
+				acted = true
+	elif cabinet_stage() == "decide" and MultiplayerManager.is_passive_away(cabinet_head()):
+		for index in desks.size():
+			if can_judge_action(cabinet_head(), index):
+				_judge(index, false)
+				acted = true
+	elif cabinet_stage() == "decide" and MultiplayerManager.is_ai_controlled(cabinet_head()):
+		for index in BotBrain.judge_order(cabinet_head(), desks):
+			if can_judge_action(cabinet_head(), index):
+				_judge(index, can_accept_action(cabinet_head(), index)
+					and BotBrain.accept_action(cabinet_head(), int(desks[index]["party"]), desk_action(desks[index]), state_treasury()))
+				acted = true
+	return acted
 
-## Aşama geçişi: bütün dosyalar gönderildi / bırakıldıysa karar aşaması (gelen
-## dosya yoksa doğrudan sonuç); bütün gelenler karara bağlandıysa sonuç.
-## Toplantı sonuçlandıysa true.
-func _cabinet_advance() -> bool:
-	var stage := cabinet_stage()
-	if stage == "draft":
-		for file in cabinet_files():
-			if String(file.get("step", "")) == "draft":
-				return false
+func _apply_action_choice(peer_id: int, index: int, choice: int) -> void:
+	if not can_choose_action(peer_id, index):
+		return
+	var desk := cabinet_desk(index)
+	if choice != CHOICE_PASS and (choice < 0 or choice >= (desk["options"] as Array).size()):
+		return
+	desk["choice"] = choice
+	_cabinet_advance()
+	_push_state({"type": "cabinet"})
+
+func _apply_action_judgement(peer_id: int, index: int, accept: bool) -> void:
+	if not can_judge_action(peer_id, index) or (accept and not can_accept_action(peer_id, index)):
+		return
+	_judge(index, accept)
+	_cabinet_advance()
+	_push_state({"type": "cabinet"})
+
+## Tek karar: kabul bedeli hazineden bir kez düşer, icraat ülke siciline geçer ve
+## hükümetin ideolojisini iter. Tur etkileri _action_round ve country.advance'te.
+func _judge(index: int, accept: bool) -> void:
+	var desk := cabinet_desk(index)
+	desk["decision"] = "approve" if accept else "reject"
+	if accept:
+		var action: Dictionary = desk_action(desk).duplicate(true)
+		action.merge({"party": int(desk["party"]), "round": round_number, "term": elections_held, "shares": action_shares(int(desk["party"]))}, true)
+		country.apply({"param": CountryState.TREASURY, "amount": -float(action["cost"])})
+		country.add_record(CountryState.ACTIONS, action)
+		society.shift_government(action["ideology"])
+	record_action("cabinet", cabinet_head(), {"kind": desk_action(desk)["kind"], "party": int(desk["party"]), "decision": desk["decision"]})
+
+## Aşama geçişi: her bakanlık seçti ya da pas geçti -> karar; bütün öneriler
+## karara bağlandı -> sonuç. Hiç öneri yoksa toplantı kapanır.
+func _cabinet_advance() -> void:
+	if cabinet_stage() == "draft" and not cabinet_desks().any(func(d): return int(d["choice"]) == CHOICE_NONE):
 		cabinet["stage"] = "decide"
-		cabinet["left"] = CABINET_DECIDE_TIMEOUT
-		_cabinet_bot_judge()
-		stage = "decide"
-	if stage == "decide":
-		for file in cabinet_files():
-			if String(file.get("step", "")) == "sent" and String(file.get("decision", "")) == "":
-				return false
-		_resolve_cabinet()
-		return true
-	return false
+		cabinet["left"] = CabinetBalance.DECIDE_SECONDS
+		_cabinet_bots()
+	if cabinet_stage() == "decide" and not cabinet_desks().any(func(d): return int(d["choice"]) >= 0 and String(d["decision"]) == ""):
+		_finish_cabinet()
 
 func _tick_cabinet(delta: float) -> void:
-	var stage := cabinet_stage()
-	if stage == "":
+	if cabinet_stage() == "":
+		_maybe_open_cabinet()
+		return
+	# Hükümet düştü ya da başı değişti (oyuncu ayrıldı): toplantı dağılır.
+	if not GovernmentManager.has_government() or GovernmentManager.main_gov_peer_id != cabinet_head():
+		_close_cabinet()
 		return
 	var before := ceili(cabinet_seconds_left())
 	cabinet["left"] = cabinet_seconds_left() - delta
-	if cabinet_seconds_left() <= 0.0:
-		match stage:
-			"draft":
-				# Süre doldu: gönderilmemiş dosyalar masada kalır.
-				for file in cabinet_files():
-					if String(file.get("step", "")) == "draft":
-						file["step"] = "kept"
-				if not _cabinet_advance():
-					_push_state({"type": "cabinet"})
-			"decide":
-				# Süre doldu: karar verilmemiş dosyalar reddedilmiş sayılır.
-				for file in cabinet_files():
-					if String(file.get("step", "")) == "sent" and String(file.get("decision", "")) == "":
-						file["decision"] = "timeout"
-				_resolve_cabinet()
-			_:
-				_close_cabinet()
-	elif stage in ["draft", "decide"] and ceili(cabinet_seconds_left()) != before and before % 5 == 0:
+	var late := cabinet_seconds_left() <= 0.0
+	if cabinet_stage() == "reveal":
+		if late:
+			_close_cabinet()
+		return
+	var changed := _cabinet_bots()
+	for desk in cabinet_desks():
+		if cabinet_stage() == "draft" and int(desk["choice"]) == CHOICE_NONE \
+				and (late or int(GovernmentManager.government.get(desk["ministry"], -1)) != int(desk["party"])):
+			desk["choice"] = CHOICE_PASS
+			changed = true
+		elif cabinet_stage() == "decide" and int(desk["choice"]) >= 0 and String(desk["decision"]) == "" \
+				and (late or not PartyManager.parties.has(int(desk["party"]))):
+			desk["decision"] = "timeout"
+			changed = true
+	if changed:
+		_cabinet_advance()
+	if changed or (ceili(cabinet_seconds_left()) != before and before % 5 == 0):
 		_push_state({"type": "cabinet"})
 
-## Kararların etkisi (artı ya da eksi): dosyayı gönderen partiye en büyük
-## (SENDER), başbakana orta (HEAD), koalisyonun geri kalanına küçük (COALITION)
-## oranda. Onay dosyanın grup etkisini, ret kazandıracağı grupların kaybını yazar.
-func _resolve_cabinet() -> void:
-	var parties := cabinet_parties()
-	var head := cabinet_head()
-	var signed: PackedStringArray = []
-	var rejected: PackedStringArray = []
-	for file in cabinet_files():
-		if String(file.get("step", "")) != "sent":
-			continue
-		var ministry := String(file["ministry"])
-		var index := int(file["file"])
-		var title := L.t(String(CabinetFiles.file_data(ministry, index).get("title", "")))
-		var approved := String(file["decision"]) == "approve"
-		if approved:
-			signed.append(title)
-		else:
-			rejected.append(title)
-		var effects: Dictionary = CabinetFiles.sign_effects(ministry, index) if approved else CabinetFiles.reject_effects(ministry, index)
-		for pid in parties:
-			var mult := CabinetFiles.share_for(int(pid), int(file["party"]), head)
-			var scaled := {}
-			for group in effects.keys():
-				scaled[group] = float(effects[group]) * mult
-			_cabinet_apply(int(pid), scaled)
-			apply_ideology_move(int(pid), "cabinet", PoliticalMoves.effects_direction(effects), mult, "", scaled.keys())
-		if approved:
-			for group in effects.keys():
-				add_social(String(group), "cabinet_good" if float(effects[group]) > 0.0 else "cabinet_bad")
-	_national_cache_frame = -1
-	cabinet["stage"] = "reveal"
-	var watchers := MultiplayerManager.players.size() - MultiplayerManager.bot_ids().size()
-	cabinet["left"] = CABINET_REVEAL_SECONDS
-	last_cabinet = {"round": round_number, "files": cabinet_files().duplicate(true), "head": head}
-	var text := L.t("Kabine toplandı.")
-	if not signed.is_empty():
-		text += " " + L.t("Onaylanan: %s.") % ", ".join(signed)
-	if not rejected.is_empty():
-		text += " " + L.t("Reddedilen: %s.") % ", ".join(rejected)
-	if signed.is_empty() and rejected.is_empty():
-		text += " " + L.t("Dosya çıkmadı.")
+func _finish_cabinet() -> void:
+	var accepted := 0
+	var rejected := 0
+	for desk in cabinet_desks():
+		if int(desk["choice"]) >= 0:
+			accepted += 1 if desk["decision"] == "approve" else 0
+			rejected += 0 if desk["decision"] == "approve" else 1
+	var none := accepted + rejected == 0
+	var text := L.t("Kabine toplandı: icraat çıkmadı.") if none else L.t("Kabine toplandı: %d kabul, %d ret.") % [accepted, rejected]
 	_pending_log.append({"text": text, "peer_id": -1, "province": "", "kind": "government"})
-	_push_state({"type": "cabinet"})
-	if watchers <= 0:
+	if _human_count() <= 0 or none:
 		_close_cabinet()
-
-func _cabinet_apply(pid: int, effects: Dictionary) -> void:
-	for group in effects.keys():
-		_vb_national_group(pid, String(group), _own_effect(pid, float(effects[group])))
-
-func _cabinet_party_name(pid: int) -> String:
-	return String(PartyManager.data_of(pid).get("name", "?"))
+		return
+	cabinet["stage"] = "reveal"
+	cabinet["left"] = CabinetBalance.REVEAL_SECONDS
 
 func _close_cabinet() -> void:
 	cabinet = {}
 	_push_state({"type": "cabinet"})
 	on_block_state_changed(false)
+
+## TUR SONU (turda bir kez): etkin icraatların partilere siyasi etkisi ve
+## hükümetin ortaklarını kendine çekmesi. Ulusal etkiler country.advance'te
+## işler; onay ayrıca değiştirilmez.
+func _action_round() -> void:
+	var gains := {}
+	for action in country.active_actions():
+		for pid in action["shares"]:
+			var own: Dictionary = gains.get_or_add(int(pid), {})
+			for group in action["support"]:
+				own[group] = float(own.get(group, 0.0)) + float(action["support"][group]) * float(action["shares"][pid])
+	for pid in gains:
+		if PartyManager.parties.has(pid):
+			for group in gains[pid]:
+				# Karşıt grubun kaybı icraatın kendi etkisinde yazılıdır; sadakat yükseltmez.
+				_vb_national_group(pid, group, _own_effect(pid, float(gains[pid][group])), [0.0, 0.0], false)
+	if GovernmentManager.has_government():
+		society.pull_partners(GovernmentManager.government_party_ids())
+	_national_cache_frame = -1
 
 # --- HÜKÜMET ONAYI ----------------------------------------------------------------
 
@@ -1717,6 +1644,9 @@ func start_approval() -> void:
 	_pending_log.append({"text": L.t("Hükümet onayı %%%s ile başladı.") % L.dec(value, 0), "peer_id": -1, "province": "", "kind": "government"})
 	invest_requests = {}
 	_ensure_invest_requests()
+	# Hükümetin başlangıç ideolojisi: ortakların bakanlık ağırlıklı ortası.
+	_vb_ensure()
+	society.government = society.center_of(ministry_counts())
 
 # --- YATIRIM İSTEKLERİ ------------------------------------------------------------
 
@@ -2176,7 +2106,6 @@ func _tick_disaster(delta: float) -> void:
 func _close_disaster_scene() -> void:
 	disaster.erase("scene")
 	_push_state({"type": "disaster"})
-	_maybe_open_cabinet()
 	on_block_state_changed(false)
 
 ## Tur başı (host): TUR OLAYI zarı (bkz. _crisis_due). Kriz, _schedule_agenda'da açılır.
@@ -2997,8 +2926,6 @@ func init_game() -> void:
 	approval = {}
 	invest_requests = {}
 	cabinet = {}
-	last_cabinet = {}
-	cabinet_deck = {}
 	_cabinet_due_round = -1
 	for peer_id in MultiplayerManager.players.keys():
 		inventories[peer_id] = []
@@ -5173,8 +5100,6 @@ func _grant_turn_income() -> void:
 	if not inventories.has(peer_id):
 		inventories[peer_id] = []
 	_grant_turn_pack(peer_id)
-	if _cabinet_due_round == round_number:
-		_maybe_open_cabinet.call_deferred()
 
 ## Sıra geliri: temel gelir, teşkilat ve oy gelirleri.
 func turn_income(peer_id: int) -> float:
@@ -5412,6 +5337,7 @@ func _finish_round() -> void:
 	var finished_round := round_number
 	_apply_tax_tick()
 	round_number += 1
+	_cabinet_due_round = round_number
 
 	# Tur sonu: ham karışıklık 0'a kırpılır (turmoil_of) ve söner.
 	for peer_id in turmoil.keys():
@@ -5431,6 +5357,7 @@ func _finish_round() -> void:
 	# HÜKÜMET ONAYI tur sonunda (afet sonucu ve yatırım istekleri dahil)
 	# güncellenir; seçim yeni değeri görür. Sonra yeni turun istekleri seçilir.
 	_settle_invest_requests()
+	_action_round()
 	if society_rounds:
 		_society_round()
 	_settle_approval()
@@ -5495,7 +5422,6 @@ func _finish_round() -> void:
 	else:
 		_decay_opinion()
 		GovernmentManager.award_round_scores()
-		_cabinet_due_round = round_number
 		_begin_round_turn()
 		if _disaster_due != -1:
 			_open_disaster_scene(_disaster_due)
@@ -5549,6 +5475,7 @@ func _hold_election(finished_round: int, early: bool) -> void:
 		election_groups[pid] = PartyManager.groups_of(pid).duplicate()
 	last_election_round = finished_round
 	elections_held += 1
+	country.end_term()  # icraatların etkisi seçim turu dahil işledi
 	# Anketler seçimle sıfırlanır: yeni anket yaptırılana kadar boş.
 	polls = {}
 	last_election_was_early = early
@@ -5686,6 +5613,10 @@ func on_block_state_changed(after_vote: bool = false) -> void:
 	if final_election_pending and finalists.is_empty() and not nominations_reopened:
 		_finish_final_election()
 		return
+	if not _round_end_pending:
+		_maybe_open_cabinet()
+		if cabinet_stage() != "":
+			return
 	# Oylama bitince sıra süresi BAŞTAN başlamaz: oylama sırasında durmuştu,
 	# kaldığı yerden sürer (bitmek üzereyse kısa bir pay tanınır).
 	if after_vote:
@@ -5982,6 +5913,11 @@ func _rekey_party(old_id: int, new_id: int, new_member: int) -> void:
 		voter_base.erase(old_id)
 	society.rekey(old_id, new_id)
 	country.rekey(old_id, new_id)
+	if cabinet_head() == old_id:
+		cabinet["head"] = new_id
+	for desk in cabinet_desks():
+		if int(desk["party"]) == old_id:
+			desk["party"] = new_id
 	for table in [populism, turmoil, law_rounds, axis_history,
 			miting_fatigue, election_groups,
 			national_list, last_seats, election_seats, last_vote_shares, previous_vote_shares]:
@@ -6015,6 +5951,11 @@ func _rekey_party(old_id: int, new_id: int, new_member: int) -> void:
 # --- Senkronizasyon ---------------------------------------------------------
 
 func _pack_state(include_results: bool) -> Dictionary:
+	# Sicil ayrı anahtardadır: hazine her değiştiğinde bütün geçmiş ağa gitmesin.
+	var land := country.pack()
+	var ledger := {"records": land["records"], "next_record_id": land["next_record_id"]}
+	land.erase("records")
+	land.erase("next_record_id")
 	var state := {
 		"final_election_pending": final_election_pending, "nominations_reopened": nominations_reopened,
 		"presidential_night": presidential_night,
@@ -6060,13 +6001,12 @@ func _pack_state(include_results: bool) -> Dictionary:
 		"province_profiles": province_profiles,
 		"miting_fatigue": miting_fatigue,
 		"election_groups": election_groups,
-		"country": country.pack(),
+		"country": land,
+		"country_records": ledger,
 		"disaster": disaster,
 		"approval": approval,
 		"invest_requests": invest_requests,
 		"cabinet": cabinet,
-		"last_cabinet": last_cabinet,
-		"cabinet_deck": cabinet_deck,
 		"funds": funds,
 		"game_finished": game_finished,
 		"final_ranking": final_ranking,
@@ -6142,15 +6082,15 @@ func _apply_state(state: Dictionary) -> void:
 	organizations = state.get("organizations", {})
 	miting_fatigue = state.get("miting_fatigue", {})
 	election_groups = state.get("election_groups", {})
-	country.unpack(state["country"] if state.has("country") else CountryState.from_legacy(state))
+	country.unpack((state["country"] as Dictionary).merged(state.get("country_records", {})) if state.has("country") else CountryState.from_legacy(state))
 	disaster = _normalize_disaster(state.get("disaster", {}))
 	approval = state.get("approval", {}).duplicate()
 	for old_key in ["value", "delta", "base"]:  # 0.0.409 öncesi: saklanan onay
 		approval.erase(old_key)
 	invest_requests = state.get("invest_requests", {})
 	cabinet = state.get("cabinet", {})
-	last_cabinet = state.get("last_cabinet", {})
-	cabinet_deck = state.get("cabinet_deck", {})
+	if not cabinet.has("desks"):  # 0.0.410 öncesi: dosya akışı
+		cabinet = {}
 	# PARTİ KASASI (milyon ¤). 0.0.166 öncesi durumda alan "mana" adındaydı;
 	# para ölçeği eski değerlerle birebir kurulduğu için (bkz. GameRules) değer
 	# aynen taşınır. İkisi de yoksa boş başlar (herkes 0).
@@ -6509,10 +6449,16 @@ func _request_miting(province_id: String, state: float = 0.0, focus: Array = [],
 	_apply_miting_move(multiplayer.get_remote_sender_id(), province_id, state, focus, tier, smear_target)
 
 @rpc("any_peer", "reliable")
-func _request_cabinet_decision(index: int, kind: String) -> void:
+func _request_action_choice(index: int, choice: int) -> void:
 	if not MultiplayerManager.is_host:
 		return
-	_apply_cabinet_decision(multiplayer.get_remote_sender_id(), index, kind)
+	_apply_action_choice(multiplayer.get_remote_sender_id(), index, choice)
+
+@rpc("any_peer", "reliable")
+func _request_action_judgement(index: int, accept: bool) -> void:
+	if not MultiplayerManager.is_host:
+		return
+	_apply_action_judgement(multiplayer.get_remote_sender_id(), index, accept)
 
 @rpc("any_peer", "reliable")
 func _request_pass() -> void:

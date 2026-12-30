@@ -96,7 +96,7 @@ const APPROVAL_NATIONAL_MAX := 1.5
 ## kalıcı duran etkinin bir dönemdeki toplamı kadar).
 const APPROVAL_EVENT_NATIONAL := 0.2
 
-# --- Kabine (0.0.373): dosya etkileri CabinetFiles sabitlerinde. ---------------
+# --- Kabine icraatlarının katsayıları CabinetBalance'ta. ------------------------
 ## Afet kapandı: hükümet gereken yardımın tamamını sağladı (sağlayamamanın
 ## bedeli Disaster.MISS_NATIONAL / MISS_LOCAL).
 const APPROVAL_DISASTER_MORE := 4.0

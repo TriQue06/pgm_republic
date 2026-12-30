@@ -26,12 +26,19 @@ const INDICATORS := {
 const LAWS := "laws"
 const PROMISES := "promises"
 const ACTIONS := "actions"
+## İcraatın durumu: etkileri sürer / kabul edildiği seçim dönemi bitti.
+const ACTIVE := "active"
+const ENDED := "ended"
 ## SİCİL KAYITLARI: alanlar ve varsayılanları. "effects" apply() biçimindedir.
-## Şimdilik yalnız veri yapısıdır; oyun bu listelere kayıt yazmaz.
+## Yasalar ve vaatler şimdilik yalnız veri yapısıdır.
+## İCRAAT (0.0.410, bkz. CabinetActions): "kind" anlamsal kimlik ("bakanlık:konu:tür"),
+## "term" seçim dönemi, "effects" tur başına ülke etkileri, "support" grup ->
+## koalisyonun tur başına toplam desteği, "shares" kabul anındaki siyasi paylar.
 const RECORDS := {
 	LAWS: {"id": 0, "kind": "", "party": -1, "round": 0, "effects": []},
 	PROMISES: {"id": 0, "kind": "", "party": -1, "round": 0, "due": 0, "status": "open", "effects": []},
-	ACTIONS: {"id": 0, "kind": "", "party": -1, "round": 0, "effects": []},
+	ACTIONS: {"id": 0, "kind": "", "party": -1, "round": 0, "term": 0, "size": 1, "cost": 0.0, "ideology": Vector2.ZERO,
+		"effects": [], "support": {}, "shares": {}, "status": ACTIVE},
 }
 
 ## gösterge -> yüzde.
@@ -132,17 +139,43 @@ func _change(param: String, group: String, amount: float) -> void:
 ## Grubun tur sonunda beklenen değişimi.
 func satisfaction_trend(group: String, crisis_group: String) -> float:
 	var own := effects.filter(func(e): return e["param"] == SATISFACTION)
-	return VoterModel.satisfaction_change(group, own, group == crisis_group, satisfaction_of(group))
+	return VoterModel.satisfaction_change(group, own, group == crisis_group, satisfaction_of(group), action_rate(SATISFACTION, group))
 
-## TUR SONU: süren etkiler işler ve bir tur kısalır.
+## TUR SONU (turda bir kez): etkin icraatlar ve süren etkiler işler.
 func advance(crisis_group: String) -> void:
 	for group in VoterGroups.GROUP_IDS:
 		_change(SATISFACTION, group, satisfaction_trend(group, crisis_group))
+	for id in INDICATORS:
+		_change(id, "", action_rate(id))
 	for effect in effects:
 		if effect["param"] != SATISFACTION:
 			_change(effect["param"], "", float(effect["amount"]))
 		effect["rounds"] = int(effect["rounds"]) - 1
 	effects = effects.filter(func(e): return int(e["rounds"]) > 0)
+	revision += 1
+
+# --- Hükümet icraatları -------------------------------------------------------------------
+func active_actions() -> Array:
+	return record_list(ACTIONS).filter(func(a): return a["status"] == ACTIVE)
+
+## Etkin icraatların anlamsal kimlikleri (dönem içinde yeniden kabul edilemez).
+func used_actions() -> Array:
+	return active_actions().map(func(a): return a["kind"])
+
+## Etkin icraatların bir parametreye tur başına toplam etkisi.
+func action_rate(param: String, group: String = "") -> float:
+	var sum := 0.0
+	for action in record_list(ACTIONS):
+		if action["status"] == ACTIVE:
+			for effect in action["effects"]:
+				if effect["param"] == param and String(effect.get("group", "")) == group:
+					sum += float(effect["amount"])
+	return sum
+
+## Seçim yapıldı: icraatların tur etkisi biter, yaptıkları değişim kalır.
+func end_term() -> void:
+	for action in active_actions():
+		action["status"] = ENDED
 	revision += 1
 
 # --- Sicil: yasalar, vaatler, icraatlar -----------------------------------------------
@@ -157,6 +190,7 @@ func add_record(list: String, data: Dictionary) -> Dictionary:
 	record["id"] = next_record_id
 	next_record_id += 1
 	records[list].append(record)
+	revision += 1
 	return record
 
 func remove_record(list: String, id: int) -> void:
@@ -167,7 +201,7 @@ static func _normal_record(list: String, data: Dictionary) -> Dictionary:
 	var out: Dictionary = (RECORDS[list] as Dictionary).duplicate(true)
 	for key in out:
 		if data.has(key) and typeof(data[key]) == typeof(out[key]):
-			out[key] = data[key].duplicate(true) if data[key] is Array else data[key]
+			out[key] = data[key].duplicate(true) if data[key] is Array or data[key] is Dictionary else data[key]
 	out["effects"] = _valid_effects(out["effects"])
 	return out
 
@@ -180,6 +214,10 @@ func rekey(old_id: int, new_id: int) -> void:
 		for record in records[list]:
 			if int(record["party"]) == old_id:
 				record["party"] = new_id
+			var shares: Dictionary = record.get("shares", {})
+			if shares.has(old_id):
+				shares[new_id] = shares[old_id]
+				shares.erase(old_id)
 
 func pack() -> Dictionary:
 	return {"indicators": indicators.duplicate(), "economy": economy.duplicate(true), "satisfaction": satisfaction.duplicate(),

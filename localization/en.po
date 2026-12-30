@@ -7931,3 +7931,330 @@ msgstr "Inflation"
 
 msgid "İşsizlik"
 msgstr "Unemployment"
+
+msgid "desteği"
+msgstr "support"
+
+msgid "kamu yatırımı"
+msgstr "public investment"
+
+msgid "dayanışma ağı"
+msgstr "solidarity network"
+
+msgid "teşviki"
+msgstr "incentives"
+
+msgid "serbestleşmesi"
+msgstr "deregulation"
+
+msgid "tasarrufu"
+msgstr "cutbacks"
+
+msgid "yetki devri"
+msgstr "devolution"
+
+msgid "denetimi"
+msgstr "inspections"
+
+msgid "koruma programı"
+msgstr "protection program"
+
+msgid "seferberliği"
+msgstr "mobilization"
+
+msgid "Devlet doğrudan ödeme yapar."
+msgstr "The state pays people directly."
+
+msgid "Devlet yeni tesis ve kadro kurar."
+msgstr "The state builds facilities and hires staff."
+
+msgid "Belediyeler ve gönüllüler birlikte çalışır."
+msgstr "Councils and volunteers work together."
+
+msgid "Özel sektöre prim ve vergi kolaylığı."
+msgstr "Bonuses and tax breaks for business."
+
+msgid "Kurallar ve izinler azalır."
+msgstr "Fewer rules and permits."
+
+msgid "Bütçe kısılır, hizmet azalır."
+msgstr "The budget is cut and services shrink."
+
+msgid "Karar yerel yönetimlere geçer."
+msgstr "Local councils take the decisions."
+
+msgid "Kurallar sıkılaşır, cezalar artar."
+msgstr "Stricter rules and higher fines."
+
+msgid "Yerleşik düzen ve aileler korunur."
+msgstr "Families and tradition are protected."
+
+msgid "Bütün kurumlar tek hedefe çalışır."
+msgstr "Every institution works toward one goal."
+
+msgid "Mahalle güvenliği"
+msgstr "Neighborhood safety"
+
+msgid "Sınır güvenliği"
+msgstr "Border security"
+
+msgid "Belediye hizmetleri"
+msgstr "Council services"
+
+msgid "Toplantı ve gösteri"
+msgstr "Public assembly"
+
+msgid "Göç yönetimi"
+msgstr "Migration"
+
+msgid "İtfaiye ve arama kurtarma"
+msgstr "Fire and rescue"
+
+msgid "Dış ticaret"
+msgstr "Foreign trade"
+
+msgid "Yurt dışındaki vatandaşlar"
+msgstr "Citizens abroad"
+
+msgid "Öğrenci değişimi"
+msgstr "Student exchange"
+
+msgid "Kültürel tanıtım"
+msgstr "Cultural promotion"
+
+msgid "Vize işlemleri"
+msgstr "Visa"
+
+msgid "Dış yardım"
+msgstr "Foreign aid"
+
+msgid "Esnaf"
+msgstr "Small business"
+
+msgid "Dar gelirli"
+msgstr "Low-income"
+
+msgid "Ucuz kredi"
+msgstr "Affordable credit"
+
+msgid "Gümrük"
+msgstr "Customs"
+
+msgid "Konut"
+msgstr "Housing"
+
+msgid "Teknoloji girişimi"
+msgstr "Tech startup"
+
+msgid "Mahkeme"
+msgstr "Court"
+
+msgid "İnsan hakları"
+msgstr "Human rights"
+
+msgid "Cezaevi"
+msgstr "Prison"
+
+msgid "Aile hukuku"
+msgstr "Family law"
+
+msgid "Ücretsiz avukatlık"
+msgstr "Legal aid"
+
+msgid "Tüketici hakları"
+msgstr "Consumer rights"
+
+msgid "Okul yemeği"
+msgstr "School meal"
+
+msgid "Öğrenci yurdu"
+msgstr "Student housing"
+
+msgid "Meslek lisesi"
+msgstr "Vocational school"
+
+msgid "Değerler eğitimi"
+msgstr "Values education"
+
+msgid "Bilim eğitimi"
+msgstr "Science education"
+
+msgid "Öğretmen"
+msgstr "Teacher"
+
+msgid "Hastane"
+msgstr "Hospital"
+
+msgid "İlaç"
+msgstr "Medicine"
+
+msgid "Aile hekimliği"
+msgstr "Family doctor"
+
+msgid "Ruh sağlığı"
+msgstr "Mental health"
+
+msgid "Yaşlı bakımı"
+msgstr "Elderly care"
+
+msgid "Sağlıklı gıda"
+msgstr "Healthy food"
+
+msgid "Yerli savunma sanayii"
+msgstr "Defense industry"
+
+msgid "Askerlik hizmeti"
+msgstr "Military service"
+
+msgid "Gazi ve şehit aileleri"
+msgstr "Veterans and families"
+
+msgid "Askeri üs"
+msgstr "Military base"
+
+msgid "Siber güvenlik"
+msgstr "Cybersecurity"
+
+msgid "Barış gücü"
+msgstr "Peacekeeping"
+
+msgid "Çiftçi"
+msgstr "Farmer"
+
+msgid "Köy kooperatifi"
+msgstr "Village co-op"
+
+msgid "Sulama"
+msgstr "Irrigation"
+
+msgid "Organik tarım"
+msgstr "Organic farming"
+
+msgid "Orman"
+msgstr "Forest"
+
+msgid "Gıda fiyatı"
+msgstr "Food price"
+
+msgid "Asgari ücret"
+msgstr "Minimum wage"
+
+msgid "Genç istihdamı"
+msgstr "Youth employment"
+
+msgid "Emeklilik"
+msgstr "Pension"
+
+msgid "İş güvenliği"
+msgstr "Workplace safety"
+
+msgid "Esnek çalışma"
+msgstr "Flexible work"
+
+msgid "Sendika"
+msgstr "Union"
+
+msgid "Küçük"
+msgstr "Small"
+
+msgid "Orta"
+msgstr "Medium"
+
+msgid "Büyük"
+msgstr "Large"
+
+msgid "Kabine toplandı: icraat çıkmadı."
+msgstr "The cabinet met: no actions passed."
+
+msgid "Kabine toplandı: %d kabul, %d ret."
+msgstr "The cabinet met: %d accepted, %d rejected."
+
+msgid "memnuniyet, her tur"
+msgstr "satisfaction, every round"
+
+msgid "her tur"
+msgstr "every round"
+
+msgid "Partinin desteği"
+msgstr "Your party's support"
+
+msgid "siyasi pay %s"
+msgstr "political share %s"
+
+msgid "%d tur"
+msgstr "%d rounds"
+
+msgid "Seçime kadar her tur işler"
+msgstr "Applies every round until the election"
+
+msgid "Kabine toplantıda"
+msgstr "The cabinet is meeting"
+
+msgid "Kabine Toplantısı"
+msgstr "Cabinet Meeting"
+
+msgid "Bakanlar"
+msgstr "Ministers"
+
+msgid "Sonuç"
+msgstr "Result"
+
+msgid "Bakanlar icraat seçiyor"
+msgstr "Ministers are choosing actions"
+
+msgid "Kalanları pas geç"
+msgstr "Pass the rest"
+
+msgid "Ortaklar bekleniyor. Seçimini değiştirebilirsin."
+msgstr "Waiting for partners. You can change your choice."
+
+msgid "Pas geçildi"
+msgstr "Passed"
+
+msgid "Pas geç"
+msgstr "Pass"
+
+msgid "Her tur"
+msgstr "Every round"
+
+msgid "memnuniyet"
+msgstr "satisfaction"
+
+msgid "Hazine yetmiyor"
+msgstr "Not enough in the treasury"
+
+msgid "Seçildi"
+msgstr "Chosen"
+
+msgid "Seç"
+msgstr "Choose"
+
+msgid "Kabul edildi"
+msgstr "Accepted"
+
+msgid "Süre doldu"
+msgstr "Time ran out"
+
+msgid "Reddedildi"
+msgstr "Rejected"
+
+msgid "Kabul"
+msgstr "Accept"
+
+msgid "Ret"
+msgstr "Reject"
+
+msgid "İcraatlar"
+msgstr "Actions"
+
+msgid "Hükümetin ideolojisi"
+msgstr "Government ideology"
+
+msgid "Etkin"
+msgstr "Active"
+
+msgid "Etkin icraat yok"
+msgstr "No active actions"
+
+msgid "Geçmiş icraat yok"
+msgstr "No past actions"

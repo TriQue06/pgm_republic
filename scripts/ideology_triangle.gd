@@ -43,6 +43,9 @@ func add_party(party: Dictionary, at: Vector2, side: float, own: bool = false) -
 func add_group(group: String, at: Vector2, side: float) -> void:
 	_add(VoterGroupIcon.make(group, side), at, side)
 
+func add_icon(icon_name: String, at: Vector2, side: float) -> void:
+	_add(UiIcons.rect(icon_name, side, UiTheme.TEXT, 2.4), at, side)
+
 func _add(node: Control, at: Vector2, side: float) -> void:
 	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(node)

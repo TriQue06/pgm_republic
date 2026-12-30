@@ -29,8 +29,16 @@
 - Ülke parametrelerinin tek sahibi `CardManager.country` (`scripts/country_state.gd`): göstergeler (enflasyon, işsizlik), bütçe (`cm.economy` buraya yönlenir), grup memnuniyetleri, süren etkiler, sicil (`laws`, `promises`, `actions`). Değerleri başka yerde saklamayın.
 - Yeni gösterge: `INDICATORS`'a satır ekleyin; kayıt, ağ, sınır ve etki kendiliğinden çalışır. Yasa / karar etkisi: `CardManager.apply_country_effect({"param", "amount", "rounds", "group"})`; `rounds` 0 ise hemen, değilse her tur sonunda işler.
 - Hükümet onayı saklanmaz: `approval_value()` grup memnuniyetlerinin nüfus ağırlıklı ortalamasıdır. `cm.approval` yalnız geçmişi ve bekleyen oy olaylarını tutar.
-- Göstergeler arası etki formülü yoktur ve sicil listelerine oyun henüz yazmaz.
+- Göstergeler arası etki formülü yoktur. Sicilde yalnız icraatlar yazılır (kabine); yasa ve vaat listeleri boştur.
 - Vergi dört kademedir (`Economy.TAX_VERY_LOW` … `TAX_HIGH`); sayı yerine sabitleri kullanın. 0.0.409 öncesi kayıtları `CountryState.from_legacy` taşır.
+
+## Kabine (0.0.410)
+
+- Her turun başında, ilk oyuncudan önce toplanır (hükümet yoksa atlanır). Akış `CardManager` "KABİNE TOPLANTISI" bölümünde, üretim `scripts/cabinet_actions.gd` (saf fonksiyonlar), bütün katsayılar `scripts/cabinet_balance.gd`, ekran `ui/game/cabinet_meeting.gd`, icraat listesi `ui/game/views/actions_view.gd`.
+- İcraat = bakanlık konusu × tür × hedef grup × büyüklük. Yeni konu: `AREAS`'a satır; yeni tür: `CabinetBalance.KINDS` + `KIND_TEXT`. `smoke_test_cabinet` bütün birleşimleri dener. Anlamsal kimlik `bakanlık:konu:tür`; dönemde bir kez kabul edilir.
+- Etkin icraatın ulusal etkisi `country.advance`'te, partilere siyasi etkisi `CardManager._action_round`'da kayıttan okunur; başka yere kopyalamayın. Seçimde `country.end_term()` etkiyi bitirir, kayıt kalır.
+- Hükümetin ideolojisi `society.government`: kuruluşta ortakların görev ağırlıklı ortası, kabulde icraatın yönüne kayar, her tur ortakları çeker.
+- Sicil ağda ayrı anahtarla (`country_records`) gider.
 
 ## Seçmen ve ideoloji (0.0.406)
 

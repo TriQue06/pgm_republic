@@ -96,7 +96,7 @@ func _on_disaster() -> void:
 func _on_cabinet() -> void:
 	if not is_inside_tree():
 		return
-	if _open(_cabinet):
+	if _open(_cabinet) and not _cabinet._closing:
 		_cabinet.sync()
 	elif CardManager.cabinet_stage() != "":
 		_cabinet = CabinetMeeting.new()

@@ -27,7 +27,6 @@ const MOVES := {
 	"law_vote": {"party": 0.012, "voters": 0.0},
 	"tax": {"party": 0.05, "voters": 0.01},
 	"tax_vote": {"party": 0.012, "voters": 0.0},
-	"cabinet": {"party": 0.012, "voters": 0.01},
 	"smear": {"party": 0.0, "voters": 0.03},
 }
 ## Bağlılığı 1 olan parti kendi yönünde merkezdekinden bu kadar + 1 kat yavaş kayar.
@@ -91,8 +90,6 @@ const SOCIAL := {
 	"tax_high": [1.5, 3],
 	"tax_low": [1.5, 3],
 	"tax_against": [-2.0, 3],
-	"cabinet_good": [2.0, 1],
-	"cabinet_bad": [-1.5, 1],
 }
 ## Bir ORTA yatırımın, ülkedeki bütün üyeleri o ilde yaşayan bir gruba etkisi.
 const INVEST_SATISFACTION := 14.0

@@ -1082,44 +1082,71 @@ static func _censure_worth_it(bot: int) -> bool:
 			yes += GovernmentManager.seats_of(peer_id)
 	return yes > no
 
-# --- Kabine: bakan dosyaları (0.0.373) ----------------------------------------------
+# --- Kabine icraatları (0.0.410, katsayılar CabinetBalance'ta) ------------------------
 
-## Bot imza sonrası hazinede en az bu kadar bırakır (yatırım istekleri, afet).
-const CABINET_TREASURY_RESERVE := 40.0
+## Grubun partiye değeri: kendi seçmeni ve ideolojik yakınlık.
+static func _group_value(pid: int, group: String) -> float:
+	return (0.5 + clampf(float(PartyManager.groups_of(pid).get(group, 0.0)) / 20.0, 0.0, 2.5)) \
+		* (0.6 + 0.8 * VoterModel.affinity(CardManager.ideology_of(pid), CardManager.voter_ideology(group)))
 
-## Dosyayı imzalamanın reddetmeye göre kazancı (partinin grup yakınlığıyla).
-static func cabinet_gain(pid: int, ministry: String, index: int) -> float:
-	return CabinetFiles.value_for(pid, CabinetFiles.sign_effects(ministry, index)) \
-		- CabinetFiles.value_for(pid, CabinetFiles.reject_effects(ministry, index))
+## İcraatın partiye değeri: siyasi pay, toplumun ihtiyacı, ideolojik uyum,
+## ekonomi ve hazineye yükü. owner: icraatı öneren parti.
+static func action_score(pid: int, owner: int, action: Dictionary, treasury: float) -> float:
+	var share := float(CardManager.action_shares(owner).get(pid, 0.0))
+	var counts := CardManager.national_group_counts()
+	var people := 0.0
+	for group in counts:
+		people += float(counts[group])
+	var score := 0.0
+	for group in action["support"]:
+		score += float(action["support"][group]) * share * _group_value(pid, group) * CabinetBalance.BOT_SUPPORT
+	var mood := CabinetActions.satisfaction(action)
+	for group in mood:
+		# Memnuniyetsiz grubun her puanı daha değerli (onay ve protesto).
+		var need := 1.5 - CardManager.satisfaction_of(group) / 100.0
+		score += float(mood[group]) * float(counts.get(group, 0.0)) / maxf(1.0, people) * need * CabinetBalance.BOT_SATISFACTION
+	for id in CountryState.INDICATORS:
+		var worry := CardManager.country.indicator(id) / float(CountryState.INDICATORS[id]["start"])
+		score -= CabinetActions.param_amount(action, id) * worry * CabinetBalance.BOT_ECONOMY
+	# Erken dönemde kabul edilen icraat daha uzun işler.
+	score *= 0.5 + 0.1 * minf(5.0, CardManager.action_rounds_left())
+	score += (action["ideology"] as Vector2).dot(CardManager.ideology_of(pid)) * CabinetBalance.BOT_IDEOLOGY
+	return score - float(action["cost"]) / maxf(50.0, treasury) * CabinetBalance.BOT_COST
 
-## Botun kendi dosyalarına karar sırası: milyon ¤ başına kazancı yüksek olan önce.
-static func cabinet_order(pid: int, files: Array, own: Array) -> Array:
-	var ordered := own.duplicate()
-	ordered.sort_custom(func(a, b):
-		var fa: Dictionary = files[a]
-		var fb: Dictionary = files[b]
-		return cabinet_gain(pid, String(fa["ministry"]), int(fa["file"])) / maxf(10.0, CabinetFiles.cost_of(String(fa["ministry"]), int(fa["file"]))) \
-			> cabinet_gain(pid, String(fb["ministry"]), int(fb["file"])) / maxf(10.0, CabinetFiles.cost_of(String(fb["ministry"]), int(fb["file"]))))
-	return ordered
+static func _action_reserve(treasury: float) -> float:
+	return maxf(CabinetBalance.BOT_RESERVE, treasury * CabinetBalance.BOT_RESERVE_SHARE)
 
-## Bot dosyayı gönderir mi? Başbakan kendi dosyasını çıkarırken hazineyi
-## de düşünür (doğrudan onaylanır); ortak, kendisine kazançlıysa gönderir
-## (başbakan reddederse kaybın büyüğü göndereni bulur).
-static func cabinet_send(pid: int, ministry: String, index: int, is_head: bool, treasury: float) -> bool:
-	if is_head:
-		return cabinet_approve(pid, ministry, index, treasury, CabinetFiles.SENDER_SHARE)
-	var gain := CabinetFiles.value_for(pid, CabinetFiles.sign_effects(ministry, index))
-	var risk := CabinetFiles.value_for(pid, CabinetFiles.reject_effects(ministry, index))
-	return gain > 0.0 and gain * 0.7 + risk * 0.3 > 0.0
+## Bakan botun seçimi: en değerli karşılanabilir seçenek ya da pas.
+static func pick_action(pid: int, options: Array, treasury: float) -> int:
+	var best := CardManager.CHOICE_PASS
+	var best_score := CabinetBalance.BOT_PROPOSE_MIN
+	for i in options.size():
+		if float(options[i]["cost"]) > treasury:
+			continue
+		var score := action_score(pid, pid, options[i], treasury)
+		if score > best_score:
+			best_score = score
+			best = i
+	return best
 
-## Bot başbakan gelen dosyayı onaylar mı? Hazinede yedek kalıyorsa ve onay
-## payı, ret payından iyiyse.
-static func cabinet_approve(head: int, ministry: String, index: int, treasury: float, share: float = CabinetFiles.HEAD_SHARE) -> bool:
-	var cost := CabinetFiles.cost_of(ministry, index)
-	if cost > treasury or treasury - cost < CABINET_TREASURY_RESERVE:
-		return false
-	var gain := CabinetFiles.value_for(head, CabinetFiles.sign_effects(ministry, index, share)) 		- CabinetFiles.value_for(head, CabinetFiles.reject_effects(ministry, index)) * share
-	return gain > cost * 0.05 * share
+## Başbakan botun karar sırası: değeri yüksek öneri önce.
+static func judge_order(head: int, desks: Array) -> Array:
+	var scores := {}
+	for i in desks.size():
+		if int(desks[i]["choice"]) >= 0:
+			scores[i] = action_score(head, int(desks[i]["party"]), CardManager.desk_action(desks[i]), CardManager.state_treasury())
+	var order: Array = scores.keys()
+	order.sort_custom(func(a, b): return scores[a] > scores[b])
+	return order
+
+static func accept_action(head: int, owner: int, action: Dictionary, treasury: float) -> bool:
+	# Yedek, toplantının başındaki hazineye göre: kabul ettikçe küçülmez.
+	var spent := 0.0
+	for desk in CardManager.cabinet_desks():
+		if String(desk["decision"]) == "approve":
+			spent += float(CardManager.desk_action(desk)["cost"])
+	return treasury - float(action["cost"]) >= _action_reserve(treasury + spent) \
+		and action_score(head, owner, action, treasury) > CabinetBalance.BOT_ACCEPT_MIN
 
 # --- Oylama --------------------------------------------------------------------
 

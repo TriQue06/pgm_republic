@@ -123,8 +123,9 @@ static func undecided_weight(pull: float) -> float:
 
 # --- Memnuniyet ve protesto ----------------------------------------------------------
 ## Grubun bu tur sonundaki değişimi: süren etkiler + karşılanmayan talep.
-static func satisfaction_change(group: String, effects: Array, crisis: bool, value: float = 50.0) -> float:
-	var change := 0.0
+## steady: süren hükümet icraatlarının toplamı; karşılanmayan talebi tek başına kapatmaz.
+static func satisfaction_change(group: String, effects: Array, crisis: bool, value: float = 50.0, steady: float = 0.0) -> float:
+	var change := steady
 	var answered := false
 	for effect in effects:
 		if String(effect["group"]) == group:

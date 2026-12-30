@@ -189,9 +189,9 @@ func _overlay(type: String, node: Node) -> void:
 			else:
 				ui.click_at(root.get_visible_rect().size * 0.5)
 		"CabinetMeeting":
-			for text in ["ONAYLA", "GÖNDER", "ÇIKAR", "MASADA BIRAK", "REDDET"]:
-				var button: BaseButton = ui.by_text(text)
-				if button != null and node.is_ancestor_of(button):
+			for id in ["cabinet_pick", "cabinet_accept", "cabinet_reject", "cabinet_pass"]:
+				var button: BaseButton = ui.by_meta("action_id", id)
+				if button != null and not button.disabled and node.is_ancestor_of(button):
 					_count("kabine", await ui.click(button))
 					return
 		_:
