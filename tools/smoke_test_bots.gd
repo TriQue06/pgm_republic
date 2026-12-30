@@ -200,14 +200,10 @@ func _initialize() -> void:
 	cm.last_seats[human] = 150
 	for i in range(1, ids.size()):
 		cm.last_seats[ids[i]] = 50
-	pm.parties[human]["groups"] = VoterGroups.neutral_affinities()
-	var far_groups := VoterGroups.neutral_affinities()
-	for g in [["isci", 85.0], ["isveren", 15.0], ["ilerici", 80.0], ["dindar", 20.0], ["ozerkci", 80.0], ["milliyetci", 20.0]]:
-		far_groups[g[0]] = g[1]
-	pm.parties[ids[1]]["groups"] = far_groups
-	var near_groups := VoterGroups.neutral_affinities()
-	near_groups["isveren"] = 5.0
-	pm.parties[ids[2]]["groups"] = near_groups
+	# Parti yakınlığı ideoloji üçgeninden gelir (0.0.406), grup yüzdelerinden değil.
+	cm.society.set_party(human, Vector2.ZERO)
+	cm.society.set_party(ids[1], Ideology.at(Ideology.SOCIAL, 0.95))
+	cm.society.set_party(ids[2], Ideology.at(Ideology.LIBERAL, 0.05))
 	var solo := {}
 	for post in gp2.POSTS:
 		solo[post["id"]] = human
@@ -217,7 +213,7 @@ func _initialize() -> void:
 	check("azinlik hukumetine uzak bot HAYIR", brain.choose_vote(ids[1]) == gm.VOTE_NO)
 	check("azinlik hukumetine cok yakin bot EVET", brain.choose_vote(ids[2]) == gm.VOTE_YES)
 	cm.last_seats[human] = 260
-	check("cogunluk hukumetinde olcut secmen grubu yakinligi", brain.choose_vote(ids[1]) != gm.VOTE_YES)
+	check("cogunluk hukumetinde olcut ideoloji yakinligi", brain.choose_vote(ids[1]) != gm.VOTE_YES)
 	cm.last_seats[human] = 150
 	var stingy := solo.duplicate()
 	stingy["ministry_health"] = ids[1]
@@ -228,7 +224,7 @@ func _initialize() -> void:
 	fair["ministry_health"] = ids[1]
 	gm.proposal_assignments = fair
 	check("uzak ideolojide ayni makam teklifi yetmez", brain.choose_vote(ids[1]) == gm.VOTE_NO)
-	pm.parties[ids[1]]["groups"] = (pm.parties[human]["groups"] as Dictionary).duplicate()
+	cm.society.set_party(ids[1], cm.society.party(human))
 	check("yakin ideolojide basbakan yardimciligi + bakanlik kabul", brain.choose_vote(ids[1]) == gm.VOTE_YES)
 	gm.proposal_assignments = {}
 
@@ -238,14 +234,9 @@ func _initialize() -> void:
 	# parti (bot) muhalefette. Bot, hukumet cok yakin degilse EVET demeli.
 	var gov_bot: int = ids[1]
 	var other_bot: int = ids[2]
-	var gov_groups := VoterGroups.start_affinities(["isci", "dindar"])
-	gov_groups["isci"] = 90.0
-	gov_groups["dindar"] = 90.0
-	gov_groups["isveren"] = 15.0
-	gov_groups["ilerici"] = 15.0
-	pm.parties[gov_bot]["groups"] = gov_groups
-	pm.parties[other_bot]["groups"] = VoterGroups.start_affinities(["isveren", "ilerici"])
-	pm.parties[human]["groups"] = VoterGroups.neutral_affinities()
+	cm.society.set_party(gov_bot, Ideology.at(Ideology.SOCIAL, 0.8))
+	cm.society.set_party(other_bot, Ideology.at(Ideology.LIBERAL, 0.8))
+	cm.society.set_party(human, Vector2.ZERO)
 	cm.last_seats = {human: 150, gov_bot: 160, other_bot: 90}
 	var gov2 := {}
 	for post in load("res://scripts/government_presets.gd").POSTS:
@@ -255,9 +246,7 @@ func _initialize() -> void:
 	gm.proposal_kind = gm.KIND_CENSURE
 	gm.proposal_peer_id = human
 	check("muhalefet botu gensoruya evet", brain.choose_vote(other_bot) == gm.VOTE_YES)
-	var close_groups: Dictionary = gov_groups.duplicate()
-	close_groups["isci"] = 88.0
-	pm.parties[other_bot]["groups"] = close_groups
+	cm.society.set_party(other_bot, Ideology.at(Ideology.SOCIAL, 0.75))
 	check("hukumete cok yakin bot cekimser kalir", brain.choose_vote(other_bot) == gm.VOTE_ABSTAIN)
 	check("hukumet partisi hayir der", brain.choose_vote(gov_bot) == gm.VOTE_NO)
 	gm.government = {}

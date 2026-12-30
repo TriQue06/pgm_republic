@@ -364,7 +364,10 @@ func _initialize() -> void:
 		and poll_seats == cm.province_seat_count(TestProvinces.id("izmir")), str(poll3))
 	check("anket ayni turda degismez", str(cm.province_poll(1, TestProvinces.id("izmir"))) == str(poll3))
 	cm.organizations[TestProvinces.id("izmir")][1] = 1
-	check("teskilat 1 ve 2 ayni anketi verir", cm.poll_error(1, TestProvinces.id("izmir")) == 0.0 and cm.province_poll(1, TestProvinces.id("izmir")) == poll3)
+	# Seviye anketin isabetini değiştirmez; yalnız gerçek katılımı (oyu) artırır (0.0.406).
+	var poll1: Dictionary = cm.province_poll(1, TestProvinces.id("izmir"))
+	check("teskilat 1 ve 2 ayni isabette anket verir", cm.poll_error(1, TestProvinces.id("izmir")) == 0.0 and poll1 == cm.province_projection(TestProvinces.id("izmir")))
+	check("teskilat 2 katilimla tahmini oyu artirir", float(poll3[1]["percent"]) > float(poll1[1]["percent"]), "%s -> %s" % [poll1[1], poll3[1]])
 	check("teskilat: 5 / 20 milyon, gelir 1,5 / 5 / 8,5, il hamleleri x1,5 / x1,5", GameRules.ORG_FUNDS_COST == 5 and GameRules.ORG_UPGRADE_FUNDS_COST == 20
 		and str(GameRules.ORG_INCOME) == str([0.0, 3.0, 8.0, 10.5]) and is_equal_approx(PublicOpinion.org_action_mult(1), 1.5) and is_equal_approx(PublicOpinion.org_action_mult(2), 1.5))
 	cm.organizations[TestProvinces.id("izmir")][1] = GameRules.ORG_MAX_LEVEL
@@ -675,17 +678,10 @@ func _initialize() -> void:
 		"%s / %s" % [str(cp.steal_range("steal_strong", 0.0, 300)), str(cp.steal_range("steal_weak", 1.0, 300))])
 	check("meclis buyudukce calinan artar", int(cp.steal_range("steal_strong", 1.0, 600)["max"]) == 120)
 	check("vekil calmanin iki varyanti var", cp.STEAL_CARD_TYPES.size() == 2 and not cp.STEAL_CARD_TYPES.has("steal_medium"))
-	var all_first := {}
-	var all_second := {}
-	for pair in VoterGroups.PAIR_IDS:
-		all_first[VoterGroups.PAIRS[pair][0]] = 100.0
-		all_first[VoterGroups.PAIRS[pair][1]] = 0.0
-		all_second[VoterGroups.PAIRS[pair][0]] = 0.0
-		all_second[VoterGroups.PAIRS[pair][1]] = 100.0
-	pm.parties[1]["groups"] = all_first.duplicate()
-	pm.parties[2]["groups"] = all_second.duplicate()
-	pm.parties[3]["groups"] = all_first.duplicate()
-	check("yakinlik: ayni grup profili 1, tamamen zit 0", is_equal_approx(cm.party_closeness(1, 3), 1.0) and is_equal_approx(cm.party_closeness(1, 2), 0.0))
+	cm.society.set_party(1, Ideology.at(Ideology.SOCIAL, 1.0))
+	cm.society.set_party(2, Ideology.at(Ideology.CONSERVATIVE, 1.0))
+	cm.society.set_party(3, Ideology.at(Ideology.SOCIAL, 1.0))
+	check("yakinlik: ayni ideoloji 1, iki uc kose 0", is_equal_approx(cm.party_closeness(1, 3), 1.0) and is_equal_approx(cm.party_closeness(1, 2), 0.0))
 	var typical := VoterGroups.party_closeness(VoterGroups.start_affinities(["isci", "dindar"]), VoterGroups.start_affinities(["isveren", "ilerici"]))
 	# Hitap modeli: herkes %0'dan (çekirdekte %10'dan) başlar; profiller oyun içinde ayrışır.
 	check("baslangicta zit cekirdekli partiler henuz birbirine yakin ama ayni degil", typical > 0.6 and typical < 1.0, "%.2f" % typical)

@@ -272,7 +272,9 @@ func _initialize() -> void:
 	var kv3: float = cm.voter_total(3)
 	var round_before: int = cm.round_number
 	cm.current_turn_index = 0
+	cm.society_rounds = false  # pasif oy hareketi ayrı testte (smoke_test_society)
 	pass_round()
+	cm.society_rounds = true
 	check("secimsiz tur gecti", cm.round_number == round_before + 1 and gm.has_government(), "tur %d" % cm.round_number)
 	check("muhalefetin secmeni tur sonunda sonmez", near(cm.voter_total(3), kv3), "%.0f -> %.0f" % [kv3, cm.voter_total(3)])
 
