@@ -14,9 +14,8 @@ extends Node
 ##   - YATIRIM   : sadece hükümet partilerine gelir; seçilen ile yatırım.
 ##   - KARALAMA  : bir ilde bir partiyi karalar: ona eksi, oynayana artı.
 ##   - VEKİL ÇALMA / GENSORU : koşullu özel kartlar.
-## YASA bir kart DEĞİL, bir hamle türüdür (bkz. CardManager.propose_law): bir
-## SEÇMEN GRUBU seçilir. Meclis akışı metin tabanlı olduğu için yasa "law:grup"
-## biçiminde bir metinle taşınır (bkz. law_type / law_data).
+## VERGİ YASASI bir kart DEĞİL, bir hamle türüdür (bkz. CardManager.propose_law).
+## Toplumsal yasalar yasama toplantısında üretilir (bkz. LawActions).
 ## Hangi kartın ne olasılıkla çekileceği CardManager._draw_weights'te.
 
 ## Bir başka partiden milletvekili çalar. Kullanılırken HEDEF parti seçilir.
@@ -156,9 +155,7 @@ const CARD_TYPES: Array[String] = [
 	"anket",
 ]
 
-const LAW_PREFIX := "law:"
 ## VERGİ YASASI: "tax:dusuk" / "tax:normal" / "tax:yuksek" (bkz. Economy).
-## Grup yasası değildir (law_data boş); meclis akışı aynı.
 const TAX_PREFIX := "tax:"
 
 const CARD_NATIVE_SIZE := Vector2(72, 96)
@@ -356,17 +353,13 @@ func agenda_effect_text(agenda_type: String) -> String:
 	var data := agenda_data(agenda_type)
 	if data.is_empty():
 		return ""
-	return L.t("%s için yasa çok daha etkili") % data["group_title"]
+	return L.t("%s: bu gruba yarayan yasa memnuniyeti daha çok artırır") % data["group_title"]
 
 func is_censure_card(card_type: String) -> bool:
 	return card_type == CENSURE_CARD_TYPE
 
-## Yasa hamlesinin türü: "law:isci".
-func law_type(group: String) -> String:
-	return LAW_PREFIX + group
-
 func is_law_card(card_type: String) -> bool:
-	return not law_data(card_type).is_empty() or is_tax_law(card_type)
+	return is_tax_law(card_type)
 
 func tax_law_type(level: int) -> String:
 	return TAX_PREFIX + Economy.tax_id(level)
@@ -379,17 +372,6 @@ func tax_law_level(card_type: String) -> int:
 	if not card_type.begins_with(TAX_PREFIX):
 		return -1
 	return Economy.tax_level_of_id(card_type.substr(TAX_PREFIX.length()))
-
-## {"group", "title", "group_title", "opposite", "problem"} ya da (yasa değilse) boş sözlük.
-func law_data(card_type: String) -> Dictionary:
-	if not card_type.begins_with(LAW_PREFIX):
-		return {}
-	var group := card_type.substr(LAW_PREFIX.length())
-	if not VoterGroups.is_group(group):
-		return {}
-	var info := VoterGroups.data(group)
-	return {"group": group, "title": String(info["law_title"]), "group_title": VoterGroups.title(group),
-		"opposite": VoterGroups.opposite(group), "problem": String(info["law_problem"])}
 
 ## weights: card_type -> ağırlık (>0). Ağırlıkla orantılı rastgele seçim.
 func weighted_pick(weights: Dictionary, rng: RandomNumberGenerator) -> String:
@@ -439,8 +421,6 @@ func card_title(card_type: String) -> String:
 	# Yasası") karışmasın diye BÜTÇE yasası adını taşır.
 	if is_tax_law(card_type):
 		return L.t("Bütçe Yasası: %s Vergi") % Economy.tax_title(tax_law_level(card_type))
-	if is_law_card(card_type):
-		return String(law_data(card_type)["title"])
 	match card_type:
 		"steal_weak":
 			return L.t("Vekil Çalma")
@@ -472,27 +452,6 @@ func card_title(card_type: String) -> String:
 			return L.t("Erken Seçim")
 	return card_type
 
-## Yasanın hedef grubu: "İşçiler ve Sendikalar".
-func law_direction_text(card_type: String) -> String:
-	if is_tax_law(card_type):
-		return L.t("vergi %s") % Economy.tax_title(tax_law_level(card_type))
-	var law := law_data(card_type)
-	if law.is_empty():
-		return ""
-	return String(law["group_title"])
-
-## Yasanın kabul / ret etkisini anlatan kısa metin (büyüklükler gerçek
-## kurallardan, nitel dille).
-func law_description(card_type: String) -> String:
-	var law := law_data(card_type)
-	if law.is_empty():
-		return ""
-	var group := String(law["group"])
-	var backlash := float(VoterGroups.data(group).get("law_backlash", 0.4))
-	return L.t("Sorun: %s.\nKabul edilirse %s arasında %s, %s arasında %s. Reddedilse de vaat olarak küçük bir kazanç kalır.") % [
-		law["problem"], law["group_title"], EffectWords.change(PublicOpinion.LAW_GROUP_GAIN_PASSED, "group"),
-		VoterGroups.title(String(law["opposite"])), EffectWords.change(-PublicOpinion.LAW_GROUP_GAIN_PASSED * backlash, "group")]
-
 ## Karta dokununca gösterilen açıklama (kısa ve somut). Kartların fiyatı yok.
 func card_description(card_type: String) -> String:
 	if PACKS.has(card_type):
@@ -505,8 +464,6 @@ func _card_effect_text(card_type: String) -> String:
 	match card_type:
 		EPIC_ORGANIZATION: return L.t("Bir teşkilatını 2. seviyeden 3. seviyeye çıkar. Bu ilde eşit parti payın korunur, oy kazancın artar ve teşkilat her tur +10 milyon getirir.")
 		REBELLION_CARD_TYPE: return L.t("Rakip oy kaybeder. Vekillerinin bir kısmı, seçmen yakınlığına göre diğer partilere dağılır.")
-	if is_law_card(card_type):
-		return law_description(card_type)
 	if needs_target(card_type):
 		var cost_line := L.t("Bedeli: biraz seçmen kaybedersin.") if card_type == STEAL_STRONG_CARD_TYPE \
 			else L.t("Çalınan parti mağduriyetten biraz destek kazanır.")

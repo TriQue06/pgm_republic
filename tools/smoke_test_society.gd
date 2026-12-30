@@ -61,6 +61,7 @@ func run() -> void:
 	rules = load("res://scripts/move_rules.gd")
 	gm.result_hold_seconds = 0.0
 	cm.cabinet_meetings = false
+	cm.legislature_meetings = false
 	cm.disaster_scenes = false
 	test_ideology()
 	test_model()
@@ -184,7 +185,7 @@ func test_moves() -> void:
 	check("miting oy kazandırır", cm.voter_total(pid, province) > held)
 	check("mitingden sonra nüfus korunur", population_error() < 0.05, "%.4f" % population_error())
 	var from: Vector2 = cm.ideology_of(pid)
-	cm._apply_law_ideology(pid, "law:isci", {}, true)
+	cm.society.shift_party(pid, Ideology.POLES[Ideology.SOCIAL] * 0.0225, 0.0225)
 	check("yasa mitingden daha çok kaydırır", cm.ideology_of(pid).distance_to(from) > from.distance_to(before))
 	var still: PackedFloat32Array = cm.society.voters.duplicate()
 	cm._society_round()
@@ -239,13 +240,13 @@ func test_satisfaction() -> void:
 	var value: float = c.satisfaction_of("isci")
 	var opposite: float = c.satisfaction_of("isveren")
 	var trend: float = c.satisfaction_trend("isci", "")
-	cm.add_social("isci", "law")
-	cm.add_social("isveren", "law_opposite")
+	cm.add_social_effect("isci", 12.0, 3)
+	cm.add_social_effect("isveren", -12.0, 3)
 	c.advance("")
 	var first: float = c.satisfaction_of("isci")
 	c.advance("")
-	check("yasa kademeli memnun eder", first > value and c.satisfaction_of("isci") > first and trend < 0.0)
-	check("karşıt grup kaybeder", c.satisfaction_of("isveren") < opposite)
+	check("süren etki kademeli memnun eder", first > value and c.satisfaction_of("isci") > first and trend < 0.0)
+	check("olumsuz etki düşürür", c.satisfaction_of("isveren") < opposite)
 	for i in 200:
 		cm.add_social_effect("genc", 50.0, 2)
 		cm.add_social_effect("emekli", -50.0, 2)

@@ -81,9 +81,6 @@ const POPULISM_STEAL_MULT := 1.5
 # --- Gensoru ------------------------------------------------------------------
 ## Reddedilen gensoruyu getiren parti bu kadar ulusal destek kaybeder.
 const CENSURE_REJECTED_NATIONAL := -0.25
-## GÜNDEME YANIT: gündemdeki gruba yasa sunan ya da o yasaya EVET diyen
-## parti bu kadar ulusal puan kazanır (eski kriz 0,4).
-const CRISIS_RESPONSE_NATIONAL := 0.6
 ## HÜKÜMET GÖREV ONAYI (0.0.409): grup memnuniyetlerinin nüfus ağırlıklı
 ## ortalamasıdır, ayrıca saklanmaz (bkz. CountryState.approval).
 ## Onay %50'nin altındaysa hükümette kalmak her tur oy kaybettirir (bakanlık
@@ -100,11 +97,6 @@ const APPROVAL_EVENT_NATIONAL := 0.2
 ## Afet kapandı: hükümet gereken yardımın tamamını sağladı (sağlayamamanın
 ## bedeli Disaster.MISS_NATIONAL / MISS_LOCAL).
 const APPROVAL_DISASTER_MORE := 4.0
-## Krizli (gündemdeki) grubun yasası: geçerse artı; hükümet partisi HAYIR
-## derse ağır eksi (× o partinin bakanlık payı); hükümet HAYIR'ıyla düşerse ek eksi.
-const APPROVAL_CRISIS_LAW_PASSED := 4.0
-const APPROVAL_CRISIS_LAW_NO := -22.0
-const APPROVAL_CRISIS_LAW_FAILED := -5.0
 ## Göstergede tutulan tur sayısı.
 const APPROVAL_HISTORY := 8
 ## YATIRIM İSTEKLERİ (0.0.283): hükümet varken her tur birkaç il bir tutar
@@ -115,7 +107,7 @@ const REQUEST_MIN := 2
 const APPROVAL_REQUEST_DONE := 2.0
 const APPROVAL_REQUEST_MISSED := -1.5
 const REQUEST_MISSED_LOCAL := -4.0
-## Gündemdeki gruba sunulan yasanın grup etkisi (sunana) bu kadar büyür.
+## Gündemdeki gruba yarayan yasanın memnuniyet etkisi bu kadar büyür.
 const AGENDA_LAW_MULT := 9.0 / 7.0
 
 # --- Teşkilat ------------------------------------------------------------------
@@ -128,36 +120,6 @@ const ORG_ACTIVITY_BY_LEVEL := [0.0, 2.5, 2.5]
 ## (Seviye 0 zaten hamle yapamaz; çarpanı 1.0 bırakıyoruz ki kural tek yerde
 ## dursun ve yanlışlıkla "etkisiz miting" oluşmasın.)
 const ORG_ACTION_MULT := [1.0, 1.5, 1.5, 2.0]  # Miting dışındaki il hamleleri
-
-# --- Yasalar ------------------------------------------------------------------
-## Yasa bir SEÇMEN GRUBUNU hedefler (gündemdeki çiftten). Etki ULUSALDIR ve
-## grup yakınlığına yazılır (il il aktiviteye değil: aynı etki iki kez sayılmaz).
-## Sunan parti: hedef grupta +GAIN (kabul edilirse PASSED, edilmezse/meclis
-## yokken vaat olarak REJECTED); karşıt grupta GAIN × grubun law_backlash'ı kadar kayıp.
-## (0.0.213: yüzde hitap ölçeğinde, mitinge oranla.)
-## 0.0.362: bütün grup yasası etkileri iki katı; karşıt gruptan giden seçmen
-## gelenle BİREBİR (5 işçi gelirse 5 işveren gider; "5 kazan 3 kaybet" yalnız mitingde).
-## 0.0.399: GRUP YASASI KİMLİK ŞEKİLLENDİRİR: kazanç ile karşıt gruptaki
-## kayıp EŞİT (+7 / −7; reddedilen yasa +3 / −3). Kayıp gerçek kayıptır
-## (seçmen kararsızlaşır), seviye düşmesi değil. Gündemdeki (krizli) grupta
-## yalnız kazanç büyür: +9 / −7.
-const LAW_GROUP_GAIN_PASSED := 7.0
-const LAW_GROUP_GAIN_REJECTED := 3.0
-const LAW_CRISIS_GAIN_PASSED := 9.0
-const LAW_CRISIS_GAIN_REJECTED := 3.0 * 9.0 / 7.0
-## Oy veren parti (genel başkanın oyu): EVET → hedef grupta +YES, karşıtta
-## YES × backlash kayıp; HAYIR → karşıt grupta +NO, hedefte NO × backlash
-## kayıp; çekimser etkisiz.
-const LAW_VOTE_YES_GAIN := 1.4
-const LAW_VOTE_NO_GAIN := 1.4
-## İktidar partisi muhalefetin yasasına EVET: gündemi kaptırdı (ulusal puan).
-const LAW_GOV_YES_ON_OPPOSITION := -1.0
-## KOALİSYON UYUMU (ulusal puan, kısmi): başbakanın partisinin yasasına ortak
-## EVET derse uyumlu görünür ve kazanır; HAYIR derse kendisi küçük, başbakanın
-## partisi (ortağına yasa geçirtemedi) biraz daha fazla kaybeder.
-const LAW_PARTNER_YES_NATIONAL := 0.5
-const LAW_PARTNER_NO_NATIONAL := -0.4
-const LAW_PM_PARTNER_NO_NATIONAL := -0.8
 
 # --- Koalisyondan çekilme ---------------------------------------------------
 ## Çekilmek PUAN TABLOSUNA dokunmaz; sadece sonraki seçime yansıyan ulusal

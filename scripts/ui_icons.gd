@@ -30,6 +30,7 @@ const PATHS := {
 	"bank": "<path d='M3 10 12 4l9 6M5 10v8M9.7 10v8M14.3 10v8M19 10v8M3 20h18'/>",
 	"up": "<path d='M12 19V5M6 11l6-6 6 6'/>",
 	"down": "<path d='M12 5v14M6 13l6 6 6-6'/>",
+	"undo": "<path d='M4 9h11a5 5 0 0 1 0 10H9M8 5 4 9l4 4'/>",
 	"refresh": "<path d='M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4'/>",
 	"shield": "<path d='M12 3 4 6v6c0 4.5 3.5 7.8 8 9 4.5-1.2 8-4.5 8-9V6z'/>",
 	"clock": "<circle cx='12' cy='12' r='9'/><path d='M12 7v5l3 2'/>",

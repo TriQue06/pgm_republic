@@ -28,6 +28,7 @@ func _initialize() -> void:
 	seed(777)
 	gm.result_hold_seconds = 0.0
 	cm.cabinet_meetings = false
+	cm.legislature_meetings = false
 	cm.disaster_scenes = false
 	mm.start_offline("Player")
 	for i in 5:

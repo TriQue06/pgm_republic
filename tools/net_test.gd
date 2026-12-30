@@ -153,6 +153,34 @@ func run_host() -> void:
 	log_line("icraat %s bedel %.0f hazine %.0f" % [deed["kind"], deed["cost"], cm.state_treasury()])
 	if not await wait_until(func(): return cm.cabinet_stage() == "", "toplantı kendiliğinden bitti"):
 		return
+
+	# YASAMA: client teklif eder, host ret verir; sonra host teklif eder, client oylar.
+	gm.result_hold_seconds = 0.5
+	cm.last_seats = {client_id: 300, 1: 200}
+	cm.legislature = {}
+	cm._legislature_due_round = cm.round_number
+	cm._cabinet_due_round = -1
+	cm._open_meetings()
+	if cm.legislature_party() != client_id or cm.legislature_options().size() != 3:
+		fail("yasama açılmadı")
+		return
+	if not await wait_until(func(): return gm.is_bill() and gm.phase == gm.Phase.VOTING, "client yasa teklif etti"):
+		return
+	if gm.votes != {client_id: 1} or cm.legislature_law()["kind"] == "":
+		fail("teklif sahibinin oyu otomatik kabul değil: " + str(gm.votes))
+		return
+	gm.cast_vote(-1)
+	if not await wait_until(func(): return cm.legislature_party() == 1 and cm.legislature_stage() == "draft", "sıra host'ta"):
+		return
+	if cm.country.active_laws().size() != 1 or cm.vitality_of(client_id) != 52.0:
+		fail("yasa ya da canlılık yanlış")
+		return
+	cm.choose_bill(1)
+	if not await wait_until(func(): return cm.legislature_stage() == "", "ikinci yasa da oylandı, toplantı bitti"):
+		return
+	if cm.country.record_list("laws").size() != 2 or cm.vitality_of(client_id) != 51.0:
+		fail("çekimser oy yanlış işlendi: %s" % cm.vitality_of(client_id))
+		return
 	await create_timer(1.0).timeout  # client son durumu görsün
 
 	# Kayıp mesaj simülasyonu: durumu değiştirip YAYINLAMADAN sürümü artır.
@@ -213,6 +241,25 @@ func run_client() -> void:
 		fail("client'taki icraat, hazine ya da hükümet konumu host'la uyuşmuyor")
 		return
 	if not await wait_until(func(): return cm.cabinet_stage() == "", "toplantı client'ta da kapandı"):
+		return
+	if not await wait_until(func(): return cm.legislature_stage() == "draft" and cm.can_choose_bill(me), "yasama toplantısı senkronlandı"):
+		return
+	cm._request_bill_choice.rpc_id(1, 9)   # sınır dışı
+	cm._request_bill_choice.rpc_id(1, -5)
+	var wanted: String = cm.legislature_options()[2]["kind"]
+	cm.choose_bill(2)
+	if not await wait_until(func(): return cm.legislature_stage() == "vote" and gm.is_bill(), "teklif oylanıyor"):
+		return
+	if cm.legislature_law()["kind"] != wanted:
+		fail("host başka yasa oyladı")
+		return
+	if not await wait_until(func(): return cm.legislature_stage() == "result" and cm.country.active_laws().size() == 1, "sonuç ve yasa sicili senkronlandı"):
+		return
+	cm._request_bill_choice.rpc_id(1, 0)   # sırası değil
+	if not await wait_until(func(): return cm.legislature_party() == 1 and cm.legislature_stage() == "vote" and not gm.has_voted(me), "host'un yasası oylanıyor"):
+		return
+	gm.cast_vote(0)
+	if not await wait_until(func(): return cm.country.record_list("laws").size() == 2 and cm.vitality_of(me) == 51.0, "çekimser oyun canlılık etkisi senkronlandı"):
 		return
 	if not await wait_until(func(): return cm.round_number == 99, "heartbeat sürüm farkını yakaladı -> tam senkron"):
 		return

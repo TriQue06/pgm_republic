@@ -126,7 +126,7 @@ func _play() -> void:
 	check("oyun sonu ekranı", cm.game_finished and _find("EndgameSequence") != null, _signature())
 	for id in ["ElectionResults", "GameScreen"]:
 		check("görüldü: " + id, seen.has(id))
-	for id in ["pass", "vote", "organization", "miting"]:
+	for id in ["pass", "vote", "yasa teklifi", "organization", "miting"]:
 		check("arayüzden yapıldı: " + id, did.has(id))
 	if cm.game_finished:
 		await _finish()
@@ -161,7 +161,7 @@ func _press(key: String, value: Variant = null) -> bool:
 
 func _step() -> void:
 	var screen := current_scene
-	for type in ["PackOpener", "ElectionBriefing", "DisasterScreen", "CabinetMeeting"]:
+	for type in ["PackOpener", "ElectionBriefing", "DisasterScreen", "CabinetMeeting", "LegislatureMeeting"]:
 		var node := _find(type)
 		if node != null:
 			seen[type] = int(seen.get(type, 0)) + 1
@@ -194,6 +194,15 @@ func _overlay(type: String, node: Node) -> void:
 				if button != null and not button.disabled and node.is_ancestor_of(button):
 					_count("kabine", await ui.click(button))
 					return
+		"LegislatureMeeting":
+			var pick: BaseButton = ui.by_meta("action_id", "bill_pick")
+			var vote: BaseButton = ui.by_meta("vote", [1, 0, -1][cm.round_number % 3])
+			if pick != null and not pick.disabled and node.is_ancestor_of(pick):
+				_count("yasa teklifi", await ui.click(pick))
+			elif vote != null and not vote.disabled and node.is_ancestor_of(vote):
+				_count("vote", await ui.click(vote))
+			elif cm.legislature_stage() == "result":
+				ui.click_at(root.get_visible_rect().size * 0.5)
 		_:
 			ui.click_at(root.get_visible_rect().size * 0.5)
 
@@ -225,11 +234,8 @@ func _my_move(screen: Node) -> void:
 		elif move == "parliament":
 			await _press("move", move)
 			var entries: Array = ui.all_meta("action_id").filter(func(b): return String(b.get_meta("action_id")).begins_with("law_"))
-			await _press("action_id", "law_group")
-			var groups: Array = ui.all_meta("group")
-			if groups.is_empty() or entries.is_empty():
+			if entries.is_empty() or not await _press("action_id", "law_constitution") or not await _press("step", "threshold+"):
 				return
-			await ui.click(groups[0])
 			if not await _press("action_id", "law_submit"):
 				return
 		else:

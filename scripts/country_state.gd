@@ -29,13 +29,22 @@ const ACTIONS := "actions"
 ## İcraatın durumu: etkileri sürer / kabul edildiği seçim dönemi bitti.
 const ACTIVE := "active"
 const ENDED := "ended"
+const REPEALED := "repealed"
+const REJECTED := "rejected"
+const DONE := "done"
 ## SİCİL KAYITLARI: alanlar ve varsayılanları. "effects" apply() biçimindedir.
-## Yasalar ve vaatler şimdilik yalnız veri yapısıdır.
+## Vaatler şimdilik yalnız veri yapısıdır.
+## YASA (0.0.411, bkz. LawActions): "kind" anlamsal kimlik, "support" grup ->
+## bütçe payı (hedef +, karşıt −), "effects" kabulde bir kez işleyen memnuniyet,
+## "repeals" kaldırdığı yasanın kimliği (0: normal yasa), "votes" parti -> oy,
+## "tally" kabul / ret / çekimser vekil. "status": active (yürürlükte),
+## repealed (kaldırıldı, "ended" turunda), rejected, done (geri alma işledi).
 ## İCRAAT (0.0.410, bkz. CabinetActions): "kind" anlamsal kimlik ("bakanlık:konu:tür"),
 ## "term" seçim dönemi, "effects" tur başına ülke etkileri, "support" grup ->
 ## koalisyonun tur başına toplam desteği, "shares" kabul anındaki siyasi paylar.
 const RECORDS := {
-	LAWS: {"id": 0, "kind": "", "party": -1, "round": 0, "effects": []},
+	LAWS: {"id": 0, "kind": "", "party": -1, "round": 0, "size": 1, "ideology": Vector2.ZERO, "support": {}, "effects": [],
+		"repeals": 0, "votes": {}, "tally": [0, 0, 0], "status": ACTIVE, "ended": 0},
 	PROMISES: {"id": 0, "kind": "", "party": -1, "round": 0, "due": 0, "status": "open", "effects": []},
 	ACTIONS: {"id": 0, "kind": "", "party": -1, "round": 0, "term": 0, "size": 1, "cost": 0.0, "ideology": Vector2.ZERO,
 		"effects": [], "support": {}, "shares": {}, "status": ACTIVE},
@@ -172,6 +181,33 @@ func action_rate(param: String, group: String = "") -> float:
 					sum += float(effect["amount"])
 	return sum
 
+# --- Yasalar ------------------------------------------------------------------------------
+## Yürürlükteki yasalar: seçim ve hükümet değişikliği kaldırmaz.
+func active_laws() -> Array:
+	return record_list(LAWS).filter(func(law): return law["status"] == ACTIVE)
+
+func law_by_id(id: int) -> Dictionary:
+	for law in record_list(LAWS):
+		if int(law["id"]) == id:
+			return law
+	return {}
+
+## Sonuçlanan yasayı sicile yazar; kabul edilen geri alma, orijinali kaldırır.
+func enact(law: Dictionary, party: int, round_number: int, votes: Dictionary, tally: Array, passed: bool) -> Dictionary:
+	var data := law.duplicate(true)
+	var repeals := int(law.get("repeals", 0))
+	data.merge({"party": party, "round": round_number, "votes": votes.duplicate(), "tally": tally.duplicate(),
+		"status": (DONE if repeals > 0 else ACTIVE) if passed else REJECTED}, true)
+	if passed and repeals > 0:
+		var old := law_by_id(repeals)
+		if not old.is_empty():
+			old["status"] = REPEALED
+			old["ended"] = round_number
+	return add_record(LAWS, data)
+
+func satisfaction_step(group: String, amount: float) -> float:
+	return amount * ((100.0 - satisfaction_of(group)) if amount > 0.0 else satisfaction_of(group)) / 50.0
+
 ## Seçim yapıldı: icraatların tur etkisi biter, yaptıkları değişim kalır.
 func end_term() -> void:
 	for action in active_actions():
@@ -214,10 +250,10 @@ func rekey(old_id: int, new_id: int) -> void:
 		for record in records[list]:
 			if int(record["party"]) == old_id:
 				record["party"] = new_id
-			var shares: Dictionary = record.get("shares", {})
-			if shares.has(old_id):
-				shares[new_id] = shares[old_id]
-				shares.erase(old_id)
+			for table in [record.get("shares", {}), record.get("votes", {})]:
+				if table.has(old_id):
+					table[new_id] = table[old_id]
+					table.erase(old_id)
 
 func pack() -> Dictionary:
 	return {"indicators": indicators.duplicate(), "economy": economy.duplicate(true), "satisfaction": satisfaction.duplicate(),

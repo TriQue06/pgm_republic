@@ -12,6 +12,11 @@ var parties: Dictionary = {}
 ## HÜKÜMETİN konumu (0.0.410): kuruluşta ortakların bakanlık ağırlıklı ortası,
 ## sonra kabul edilen icraatlarla kayar. Hükümet yokken anlamsızdır.
 var government := Vector2.ZERO
+## PARTİ CANLILIĞI (0.0.411): parti -> 0..100. Tutarlılık, sadakat ve ideolojiden
+## bağımsızdır; faaliyetler LawBalance.VITALITY'dedir. Düşükse seçmen sızar.
+var vitality: Dictionary = {}
+## parti -> son değişimler, yeniden eskiye: [[tur, faaliyet, miktar]].
+var vitality_log: Dictionary = {}
 ## (il * 8 + grup) * 2 -> x, y.
 var voters := PackedFloat32Array()
 ## Son tur sonunda çıkan protestolar: [{"group", "province", "round"}].
@@ -23,6 +28,8 @@ var revision := 0
 func reset(provinces: int) -> void:
 	parties = {}
 	government = Vector2.ZERO
+	vitality = {}
+	vitality_log = {}
 	voters = PackedFloat32Array()
 	voters.resize(provinces * GROUPS * 2)
 	protests = []
@@ -46,6 +53,20 @@ func set_party(pid: int, p: Vector2) -> void:
 func shift_party(pid: int, direction: Vector2, step: float) -> void:
 	if step > 0.0 and not direction.is_zero_approx():
 		set_party(pid, VoterModel.party_shift(party(pid), direction, step))
+
+func vitality_of(pid: int) -> float:
+	return float(vitality.get(pid, LawBalance.VITALITY_START))
+
+## Bir faaliyetin canlılığa etkisi (yeni faaliyet: LawBalance.VITALITY'ye satır).
+func add_vitality(pid: int, activity: String, round_number: int) -> void:
+	var amount := float(LawBalance.VITALITY.get(activity, 0.0))
+	if not parties.has(pid) or is_zero_approx(amount):
+		return
+	vitality[pid] = clampf(vitality_of(pid) + amount, LawBalance.VITALITY_MIN, LawBalance.VITALITY_MAX)
+	var log: Array = vitality_log.get_or_add(pid, [])
+	log.push_front([round_number, activity, amount])
+	if log.size() > LawBalance.VITALITY_LOG:
+		log.resize(LawBalance.VITALITY_LOG)
 
 ## Ortakların konumunun ağırlıklı ortası (counts: parti -> bakanlık sayısı).
 func center_of(counts: Dictionary) -> Vector2:
@@ -97,19 +118,26 @@ func roll_protests(country: CountryState, rng: RandomNumberGenerator, ranked: Di
 
 # --- Ağ ve kayıt --------------------------------------------------------------------------
 func rekey(old_id: int, new_id: int) -> void:
-	if parties.has(old_id):
-		parties[new_id] = parties[old_id]
-		parties.erase(old_id)
-		revision += 1
+	for table in [parties, vitality, vitality_log]:
+		if table.has(old_id):
+			table[new_id] = table[old_id]
+			table.erase(old_id)
+	revision += 1
 
 func pack() -> Dictionary:
-	return {"parties": parties.duplicate(), "government": government, "voters": voters, "protests": protests.duplicate(true)}
+	return {"parties": parties.duplicate(), "government": government, "vitality": vitality.duplicate(), "vitality_log": vitality_log.duplicate(true), "voters": voters, "protests": protests.duplicate(true)}
 
 func unpack(data: Dictionary) -> void:
 	parties = {}
 	for pid in data.get("parties", {}):
 		parties[int(pid)] = Ideology.clamp_point(data["parties"][pid])
 	government = Ideology.clamp_point(data.get("government", Vector2.ZERO))
+	vitality = {}
+	for pid in data.get("vitality", {}):
+		var value := float(data["vitality"][pid])
+		if is_finite(value):
+			vitality[int(pid)] = clampf(value, LawBalance.VITALITY_MIN, LawBalance.VITALITY_MAX)
+	vitality_log = (data.get("vitality_log", {}) as Dictionary).duplicate(true)
 	voters = PackedFloat32Array(data.get("voters", []))
 	protests = (data.get("protests", []) as Array).duplicate(true)
 	revision += 1

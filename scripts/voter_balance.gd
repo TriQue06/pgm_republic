@@ -22,9 +22,6 @@ const MOVES := {
 	"miting": {"party": 0.03, "voters": 0.10},
 	"miting_other": {"party": 0.0, "voters": 0.025},
 	"organization": {"party": 0.0, "voters": 0.04},
-	"law": {"party": 0.06, "voters": 0.035},
-	"law_rejected": {"party": 0.045, "voters": 0.012},
-	"law_vote": {"party": 0.012, "voters": 0.0},
 	"tax": {"party": 0.05, "voters": 0.01},
 	"tax_vote": {"party": 0.012, "voters": 0.0},
 	"smear": {"party": 0.0, "voters": 0.03},
@@ -85,8 +82,6 @@ const UNMET_DEMAND := -2.2
 const UNMET_CRISIS := -5.0
 ## Hamlelerin etkisi: [tur başına puan, tur sayısı].
 const SOCIAL := {
-	"law": [4.0, 3],
-	"law_opposite": [-3.5, 3],
 	"tax_high": [1.5, 3],
 	"tax_low": [1.5, 3],
 	"tax_against": [-2.0, 3],
@@ -94,9 +89,6 @@ const SOCIAL := {
 ## Bir ORTA yatırımın, ülkedeki bütün üyeleri o ilde yaşayan bir gruba etkisi.
 const INVEST_SATISFACTION := 14.0
 const INVEST_TURNS := 2
-
-## Memnuniyeti 0 olan grubun yasası bu oranda daha çok seçmen kazandırır.
-const DEMAND_BONUS := 0.5
 
 # --- Protesto --------------------------------------------------------------------------
 const PROTEST_THRESHOLD := 35.0

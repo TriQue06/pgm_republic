@@ -60,6 +60,7 @@ func _initialize() -> void:
 	# Eski serbest akış: bu test mekanikleri sınar (tur akışı: smoke_test_turn_flow).
 	cm.enforce_turn_flow = false
 	cm.cabinet_meetings = false
+	cm.legislature_meetings = false
 	gm = root.get_node("GovernmentManager")
 	game_map = root.get_node("GameMap")
 	cm.fixed_map_seed = 1950
@@ -117,7 +118,7 @@ func _initialize() -> void:
 	var group_colors := {}
 	for group in VoterGroups.GROUP_IDS:
 		var d := VoterGroups.data(group)
-		for key in ["title", "color", "icon", "opposite", "pair", "blurb", "issues", "law_title", "law_problem", "law_backlash", "miting_backlash"]:
+		for key in ["title", "color", "icon", "opposite", "pair", "blurb", "issues", "miting_backlash"]:
 			if not d.has(key):
 				defs_ok = false
 		if VoterGroups.opposite(VoterGroups.opposite(group)) != group or VoterGroups.pair_of(group) != VoterGroups.pair_of(VoterGroups.opposite(group)):
@@ -125,8 +126,6 @@ func _initialize() -> void:
 		if not (VoterGroups.PAIRS[VoterGroups.pair_of(group)] as Array).has(group):
 			defs_ok = false
 		group_colors[VoterGroups.color(group).to_html()] = true
-		if not is_equal_approx(float(d["law_backlash"]), 1.0):
-			defs_ok = false
 	check("her grubun tum alanlari var, karsit eslesmeleri simetrik", defs_ok)
 	check("8 farkli renk", group_colors.size() == 8)
 	var icon_ok := true
@@ -322,23 +321,6 @@ func _initialize() -> void:
 	gm.main_gov_peer_id = -1
 
 	print("")
-	print("=== 3d) YASA: ETKI OYLAMA SONUCUNDA ===")
-	new_game({1: groups(["isci", "dindar"]), 2: groups(["isveren", "ilerici"])})
-	var cp = root.get_node("CardPresets")
-	cm.last_seats = {1: 260, 2: 240}
-	cm.election_seats = cm.last_seats.duplicate()
-	cm.agenda = {"type": "gundem_isci", "until": cm.round_number + 1}
-	cm.funds[1] = 100
-	cm.current_turn_index = 0
-	var gl: Dictionary = pm.parties[1]["groups"].duplicate()
-	cm._apply_law(1, cp.law_type("isci"))
-	check("yasa sunuldu, oylama acik, grup destegi henuz degismedi", gm.phase == gm.Phase.VOTING and str(pm.parties[1]["groups"]) == str(gl))
-	gm._apply_vote(2, gm.VOTE_NO)
-	check("oylama bitince hedef grupta destek artti", float(pm.parties[1]["groups"]["isci"]) > float(gl["isci"]),
-		"%.1f -> %.1f" % [float(gl["isci"]), float(pm.parties[1]["groups"]["isci"])])
-	check("gorusune aykiri yasa ek bedel istemez", cm.law_funds_cost(1, cp.law_type("isveren")) == GameRules.LAW_FUNDS_COST)
-
-	print("")
 	print("=== 5) ANAYASA (2/3 YA DA RET) ===")
 	var votes3 := {1: 0.47, 2: 0.33, 3: 0.20}
 	check("D'Hondt", str(ElectionModel.dhondt(votes3, [1, 2, 3], 7)) == str({1: 4, 2: 2, 3: 1}))
@@ -362,7 +344,6 @@ func _initialize() -> void:
 	gm._apply_vote(3, gm.VOTE_YES)
 	check("300 EVET (2/3 alti): REDDEDILIR, referandum yok", is_equal_approx(mm.election_threshold, 0.0)
 		and gm.last_resolution_reason.find("REDDEDİLDİ") != -1 and not "referendum" in cm, gm.last_resolution_reason)
-	cm.law_rounds = {}
 	cm.constitution_rounds = {}
 	cm.funds[1] = 20.0
 	cm._apply_constitution_proposal(1, change)
@@ -372,7 +353,6 @@ func _initialize() -> void:
 		and mm.seat_method == "wta" and ElectionModel.seat_method == "wta" and int(mm.world_settings["national_seats"]) == 100, gm.last_resolution_reason)
 	mm.election_threshold = 0.0
 	mm.reset_seat_method()
-	cm.law_rounds = {}
 	cm.constitution_rounds = {}
 	gm._clear_proposal()
 	gm._set_phase(gm.Phase.IDLE)  # önceki turlarda seçim/kurma açılmış olabilir
@@ -382,7 +362,6 @@ func _initialize() -> void:
 	gm._apply_vote(2, gm.VOTE_YES)
 	gm._apply_vote(3, gm.VOTE_YES)
 	check("2/3 ile sayim 'kazanan hepsini alir' olur", mm.seat_method == "wta" and ElectionModel.seat_method == "wta", gm.last_resolution_reason)
-	cm.law_rounds = {}
 	cm.constitution_rounds = {}
 	cm._apply_constitution_proposal(1, {"threshold": 0.0, "interval": 2, "seat_method": "yok"})
 	check("gecersiz sayim yontemi reddedilir", gm.proposal_kind == "")
@@ -503,7 +482,7 @@ func _initialize() -> void:
 		and float(plan["payload"]["threshold"]) < 7.0, str(plan))
 	# Yasa da bedelsiz ve her gruba açık: bot geçen dönem yasa sundu sayılır ki
 	# anayasa yasa hakkıyla yarışsın (yasa sıklığı sınırı).
-	cm.law_rounds[1] = cm.round_number - 1
+	cm.tax_rounds[1] = cm.round_number
 	# Miting artık teşkilat istemiyor: anayasa kararı ölçülsün diye mitinge para yetmesin.
 	cm.funds[1] = GameRules.MITING_FUNDS_COST - 1
 	cm.inventories[1] = []  # bot önce bedava paketini açmasın

@@ -1,6 +1,6 @@
 class_name FlowDirector
 extends Node
-## OYUN AKIŞI: tam ekran anlar (seçim, hükümet kurma, afet, kabine, protokol,
+## OYUN AKIŞI: tam ekran anlar (seçim, hükümet kurma, afet, kabine, yasama, protokol,
 ## paket, oyun sonu) ne zaman açılır. Ekranların kendisi burada değildir.
 
 const RESULTS := "res://scenes/ElectionResults.tscn"
@@ -14,6 +14,7 @@ var leaving := false
 var _host: Control
 var _disaster: DisasterScreen
 var _cabinet: CabinetMeeting
+var _legislature: LegislatureMeeting
 var _endgame: Control
 var _protocol: ProtocolScreen
 var _waiting: Control
@@ -34,9 +35,11 @@ func _ready() -> void:
 	CardManager.game_over.connect(_on_game_over)
 	CardManager.pack_opened.connect(_on_pack)
 	CardManager.cabinet_changed.connect(_on_cabinet)
+	CardManager.legislature_changed.connect(_on_legislature)
 	CardManager.disaster_changed.connect(_on_disaster)
 	GovernmentManager.phase_changed.connect(_on_phase)
 	_on_cabinet.call_deferred()
+	_on_legislature.call_deferred()
 	_on_disaster.call_deferred()
 	_on_phase.call_deferred()
 	if CardManager.game_finished:
@@ -101,6 +104,15 @@ func _on_cabinet() -> void:
 	elif CardManager.cabinet_stage() != "":
 		_cabinet = CabinetMeeting.new()
 		_host.add_child(_cabinet)
+
+func _on_legislature() -> void:
+	if not is_inside_tree():
+		return
+	if _open(_legislature) and not _legislature._closing:
+		_legislature.sync()
+	elif CardManager.legislature_stage() != "":
+		_legislature = LegislatureMeeting.new()
+		_host.add_child(_legislature)
 
 # --- Başkanlık protokolü ------------------------------------------------------------------
 

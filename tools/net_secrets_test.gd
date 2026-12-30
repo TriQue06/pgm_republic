@@ -93,6 +93,17 @@ func run_host() -> void:
 	cm._apply_buy(owner, CardPresets.PACK_BASIC)
 	check("paket satın alındı", (cm.inventories[owner] as Array).has(CardPresets.PACK_BASIC))
 	cm._push_state({"type": "full"}, true)
+	# YASAMA: bir yasa sonuçlanır; sonuçta seçmen değişimi yayınlanmaz.
+	cm.last_seats = {owner: 300, spy: 100, 1: 100}
+	cm._legislature_due_round = cm.round_number
+	cm._cabinet_due_round = -1
+	cm._open_meetings()
+	cm._apply_bill_choice(owner, 0)
+	var gm = root.get_node("GovernmentManager")
+	gm._apply_vote(spy, -1)
+	gm._apply_vote(1, 0)
+	check("yasa sonuçlandı", cm.legislature_stage() == "result")
+	cm._push_state({"type": "full"}, true)
 	# Oyun sonu: perde arkası (deeds) artık herkese açık.
 	cm.game_finished = true
 	cm._push_state({"type": "game_over"})
@@ -142,6 +153,10 @@ func run_client() -> void:
 	check("ideoloji ve memnuniyet herkese açık", cm.society.parties.size() == 3 and cm.country.satisfaction.size() == 8)
 	check("ülke durumu istemciye geldi", cm.country.pack()["indicators"].size() == 2 and cm._received_snapshot.has("country")
 		and cm.state_treasury() > 0.0 and cm.country.economy.has("tax"))
+	var sitting: Dictionary = cm._received_snapshot.get("legislature", {})
+	check("yasama durumu geldi, yalnız herkese açık alanlar", not sitting.is_empty() and not (sitting["result"] as Dictionary).has("support")
+		and (sitting["result"] as Dictionary).keys().all(func(k): return k in ["passed", "votes", "tally", "vitality", "satisfaction"]), str(sitting.keys()))
+	check("canlılık herkese açık", cm.society.vitality.values().has(52.0) and cm.society.vitality.values().has(49.0), str(cm.society.vitality))
 	check("tahmin yalnız teşkilatlı illerde", cm.projection_all(me).keys().all(func(id): return cm.sees_province_strength(me, id)))
 	check("anonim kartın yapanı oyun bitmeden gelmedi", not early_deeds[0])
 	check("oyun sonunda perde arkası geldi", (cm.game_stats.get("deeds", []) as Array).size() == 1)

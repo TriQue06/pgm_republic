@@ -68,6 +68,8 @@ func _initialize() -> void:
 			gm._apply_government_proposal(holder, brain.build_government(holder))
 			if gm.phase == gm.Phase.FORMING:
 				gm.tick(GameRules.FORMATION_TIMEOUT + 100.0)  # geçersiz teklif: süre dolsun
+		elif cm.cabinet_stage() != "" or cm.legislature_stage() != "":
+			cm.tick(100.0)
 		else:
 			# Hamle sınırı yok: bot turu bitirene kadar (en çok 12) hamle yapar.
 			var bot: int = cm.current_turn_peer_id()
@@ -99,7 +101,7 @@ func _initialize() -> void:
 	check("oyun ilerledi (en az 10 tur)", cm.round_number >= 10 or cm.game_finished, "tur %d" % cm.round_number)
 	check("en az bir hukumet kuruldu", governments >= 1)
 	check("botlar oy verdi", votes > 0)
-	check("botlar yasa sundu", int(played.get("law", 0)) > 0)
+	check("botlar yasa sundu", not cm.country.record_list("laws").is_empty(), str(cm.country.record_list("laws").size()))
 	check("botlar teskilat kurdu", int(played.get("teskilat", 0)) > 0)
 	check("botlar miting yapti", int(played.get("miting", 0)) > 0)
 	check("botlar kart oynadi", int(played.get("karalama", 0)) + int(played.get("steal_weak", 0)) \

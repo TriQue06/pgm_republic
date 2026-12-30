@@ -196,6 +196,7 @@ func _start_quake() -> Dictionary:
 	new_game()
 	cm.disaster_scenes = false
 	cm.cabinet_meetings = false
+	cm.legislature_meetings = false
 	cm.start_disaster("deprem", cm._province_ids.slice(0, 4))
 	return cm.active_disaster()
 
@@ -258,6 +259,7 @@ func _scene_tests() -> void:
 	print("=== 5) KRİZ EKRANI ===")
 	new_game()
 	cm.cabinet_meetings = false
+	cm.legislature_meetings = false
 	give_turn(2)
 	_open_scene()
 	var entry: Dictionary = cm.active_disaster()
@@ -330,6 +332,7 @@ func _scene_tests() -> void:
 	check("kriz ekranı kapanınca kabine toplanır", cm.cabinet_stage() == "draft")
 	cm.cabinet = {}
 	cm.cabinet_meetings = false
+	cm.legislature_meetings = false
 
 func _limit_tests() -> void:
 	print("=== 6) DÖNEM SINIRI ===")

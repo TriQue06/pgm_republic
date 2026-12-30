@@ -54,7 +54,7 @@ func allow_elections() -> void:
 
 func give_turn(peer_id: int) -> void:
 	cm.current_turn_index = cm.turn_order.find(peer_id)
-	cm.law_rounds.erase(cm.party_of(peer_id))
+	cm.tax_rounds.erase(cm.party_of(peer_id))
 
 ## Vergi yasası: 1 sunar, 2 ve 3 oy verir (sonuç anında).
 func pass_tax(level: int, partner_vote: int = 1, opposition_vote: int = -1) -> bool:
@@ -90,6 +90,7 @@ func _initialize() -> void:
 	# Eski serbest akış: bu test ekonomi mekaniklerini sınar (tur akışı: smoke_test_turn_flow).
 	cm.enforce_turn_flow = false
 	cm.cabinet_meetings = false
+	cm.legislature_meetings = false
 	gm = root.get_node("GovernmentManager")
 	cp = root.get_node("CardPresets")
 	cm.fixed_map_seed = 1950
@@ -102,8 +103,7 @@ func _initialize() -> void:
 	new_game()
 	check("oyun normal vergiyle ve başlangıç hazinesiyle başlar", cm.tax_level() == Economy.TAX_NORMAL
 		and near(cm.state_treasury(), Economy.START_TREASURY))
-	check("vergi yasası bir yasa (meclis akışı)", cp.is_law_card(cp.tax_law_type(Economy.TAX_HIGH))
-		and cp.law_data(cp.tax_law_type(Economy.TAX_HIGH)).is_empty())
+	check("vergi yasası bir yasa (meclis akışı)", cp.is_law_card(cp.tax_law_type(Economy.TAX_HIGH)))
 	give_turn(1)
 	check("hükümet partisi gündem olmadan vergi yasası sunabilir", cm.agenda_type() == "" and cm.can_propose_tax_law(1, Economy.TAX_HIGH))
 	check("aynı kademeye yasa sunulamaz", not cm.can_propose_tax_law(1, Economy.TAX_NORMAL))

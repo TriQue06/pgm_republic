@@ -30,6 +30,7 @@ func build() -> void:
 	if CardManager.has_approval():
 		_approval()
 	add_child(GovernmentView.actions_button(ctx))
+	add_child(LawsView.button(ctx))
 	section(L.t("Memnuniyet"))
 	var values := {}
 	var deltas := {}

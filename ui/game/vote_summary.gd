@@ -2,24 +2,14 @@ class_name VoteSummary
 extends RefCounted
 ## OYLANAN TEKLİF: başlık, ne değişeceği ve oyuncunun durumu (metin üretir).
 
-## {"title", "text", "yes_target", "no_target"}: hedef grup varsa hangi oy yarar.
+## {"title", "text"}. Yasama toplantısının oylaması kendi ekranındadır.
 static func current() -> Dictionary:
-	var out := {"title": "", "text": "", "yes_target": "", "no_target": ""}
+	var out := {"title": "", "text": ""}
 	match GovernmentManager.proposal_kind:
 		GovernmentManager.KIND_LAW:
 			var type := GovernmentManager.proposal_law
-			if CardPresets.is_tax_law(type):
-				out["title"] = L.t("Vergi yasası")
-				out["text"] = "%s → %s" % [Economy.tax_title(CardManager.tax_level()), Economy.tax_title(CardPresets.tax_law_level(type))]
-			else:
-				var law := CardPresets.law_data(type)
-				var group := String(law.get("group", ""))
-				out["title"] = L.t(String(law.get("title", "Grup yasası")))
-				out["text"] = String(law.get("group_title", ""))
-				if VoterGroups.is_group(group):
-					out["yes_target"] = group if TargetHelper.has(group) else ""
-					var rival := VoterGroups.opposite(group)
-					out["no_target"] = rival if TargetHelper.has(rival) else ""
+			out["title"] = L.t("Vergi yasası")
+			out["text"] = "%s → %s" % [Economy.tax_title(CardManager.tax_level()), Economy.tax_title(CardPresets.tax_law_level(type))]
 		GovernmentManager.KIND_GOVERNMENT:
 			out["title"] = L.t("Hükümet teklifi")
 			out["text"] = GameParts.posts_text(CardManager.party_of(_me()), GovernmentManager.proposal_assignments)

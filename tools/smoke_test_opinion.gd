@@ -88,6 +88,7 @@ func _initialize() -> void:
 	# Eski serbest akış: bu test mekanikleri sınar (tur akışı: smoke_test_turn_flow).
 	cm.enforce_turn_flow = false
 	cm.cabinet_meetings = false
+	cm.legislature_meetings = false
 	cm.fixed_map_seed = 1950
 	gm = root.get_node("GovernmentManager")
 	gp = root.get_node("GovernmentPresets")
@@ -182,57 +183,7 @@ func _initialize() -> void:
 	check("yatirim destede degil (hamle)", not cm._draw_weights(1).has("yatirim"))
 
 	print("")
-	print("=== 5) YASA ETKILERI: SECMEN GRUPLARI (ULUSAL) ===")
-	cm.crisis = {}
-	var g3: Dictionary = pm.parties[3]["groups"].duplicate()
-	var g1: Dictionary = pm.parties[1]["groups"].duplicate()
-	var g2: Dictionary = pm.parties[2]["groups"].duplicate()
-	var law_emp: String = cp.law_type("isveren")
-	check("muhalefet yasa getirebilir", gm.submit_law(3, law_emp) and gm.proposal_kind == gm.KIND_LAW)
-	gm._apply_vote(3, gm.VOTE_YES)
-	gm._apply_vote(1, gm.VOTE_YES)   # iktidar muhalefetin yasasına EVET
-	gm._apply_vote(2, gm.VOTE_NO)
-	check("yasa gecti (290 EVET)", gm.phase == gm.Phase.GOVERNING and gm.last_resolution_reason.find("kabul") != -1, gm.last_resolution_reason)
-	var d3 := float(pm.parties[3]["groups"]["isveren"]) - float(g3["isveren"])
-	var d3o := float(pm.parties[3]["groups"]["isci"]) - float(g3["isci"])
-	check("getiren: hedef grupta guclu artis (kabul)", d3 > PublicOpinion.LAW_GROUP_GAIN_PASSED * 0.5, "%.2f" % d3)
-	check("getiren: karsit grupta kazanc yok (%0'in altina inmez)", d3o <= 0.0 and float(pm.parties[3]["groups"]["isci"]) >= 0.0, "%.2f" % d3o)
-	check("iktidar muhalefete EVET: hedef gruba biraz yaklasir ama ilgisiz gruplarda secmen kaybeder",
-		float(pm.parties[1]["groups"]["isveren"]) > float(g1["isveren"]) and float(pm.parties[1]["groups"]["genc"]) < float(g1["genc"]))
-	check("HAYIR: karsit gruba yaklasir", float(pm.parties[2]["groups"]["isci"]) > float(g2["isci"]) \
-		and float(pm.parties[2]["groups"]["isveren"]) <= float(g2["isveren"]))
-	var high_emp := extreme("isveren", true)
-	var low_emp := extreme("isveren", false)
-	check("yasanin oy etkisi grubun yogun oldugu ilde daha buyuk",
-		VoterGroups.appeal(pm.parties[3]["groups"], voters[high_emp]) - VoterGroups.appeal(g3, voters[high_emp]) \
-		> VoterGroups.appeal(pm.parties[3]["groups"], voters[low_emp]) - VoterGroups.appeal(g3, voters[low_emp]))
-
-	var g2b: Dictionary = pm.parties[2]["groups"].duplicate()
-	var g3b: Dictionary = pm.parties[3]["groups"].duplicate()
-	gm.submit_law(1, cp.law_type("ilerici"))
-	gm._apply_vote(1, gm.VOTE_YES)
-	gm._apply_vote(2, gm.VOTE_ABSTAIN)
-	gm._apply_vote(3, gm.VOTE_YES)   # muhalefet iktidarın yasasına EVET: ceza yok
-	# 0.0.228: seçmen tabanı — EVET veren de grubun seçmeninden çeker; getiren
-	# daha çok çektiği için çekimserin seçmeninden de alabilir (çalma).
-	var gain3 := float(pm.parties[3]["groups"]["ilerici"]) - float(g3b["ilerici"])
-	var gain2 := float(pm.parties[2]["groups"]["ilerici"]) - float(g2b["ilerici"])
-	# Getiren parti grubun seçmeninden çok daha fazla çektiği için EVET verenin
-	# net payı düşebilir; burada yalnız ulusal cezanın olmadığı sınanır.
-	check("muhalefet iktidara EVET: ilgisiz gruplarda kayip yok", near(float(pm.parties[3]["groups"]["genc"]), float(g3b["genc"])), "EVET %.3f / cekimser %.3f" % [gain3, gain2])
-	check("cekimser hedef grupta kazanmaz", gain2 <= 0.0001, "%.3f" % gain2)
-
-	var g2c: Dictionary = pm.parties[2]["groups"].duplicate()
-	cm.country.satisfaction["milliyetci"] = 50.0  # memnuniyetsiz grupta kazanç büyür
-	gm.submit_law(2, cp.law_type("milliyetci"))
-	gm._apply_vote(2, gm.VOTE_YES)
-	gm._apply_vote(1, gm.VOTE_NO)
-	gm._apply_vote(3, gm.VOTE_NO)
-	check("yasa reddedildi", gm.last_resolution_reason.find("reddedildi") != -1, gm.last_resolution_reason)
-	var d2 := float(pm.parties[2]["groups"]["milliyetci"]) - float(g2c["milliyetci"])
-	# 0.0.228: kazanç seçmen olarak (grubun %'si); reddedilen yasa geçene göre küçük.
-	check("reddedilen yasanin getiricisi kucuk (vaat) kazanc",
-		d2 > 0.0 and d2 <= PublicOpinion.LAW_GROUP_GAIN_REJECTED * cm.NATIONAL_PULL_MULT + 0.001, "%.2f" % d2)
+	print("=== 5) YASA ETKILERI: smoke_test_legislature ===")
 	check("yasa sadece meclis varken ve kurma asamasi disinda", gm.can_submit_law())
 
 	print("")
@@ -323,7 +274,7 @@ func _initialize() -> void:
 	cm.current_turn_index = 0
 	cm.funds[3] = 30
 	cm.agenda = {"type": "gundem_dindar", "until": cm.round_number + 1}
-	var law_soc: String = cp.law_type("dindar")
+	var law_soc: String = cp.tax_law_type(Economy.TAX_HIGH)
 	cm._apply_law(3, law_soc)
 	check("yasa hamlesi meclise geldi, 5 milyon harcandi",
 		gm.phase == gm.Phase.VOTING and gm.proposal_law == law_soc and cm.funds_of(3) == 30 - GameRules.LAW_FUNDS_COST, "kasa %d" % cm.funds_of(3))

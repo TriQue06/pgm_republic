@@ -8029,7 +8029,7 @@ msgid "Dış yardım"
 msgstr "Foreign aid"
 
 msgid "Esnaf"
-msgstr "Small business"
+msgstr "Small Business"
 
 msgid "Dar gelirli"
 msgstr "Low-income"
@@ -8258,3 +8258,195 @@ msgstr "No active actions"
 
 msgid "Geçmiş icraat yok"
 msgstr "No past actions"
+
+msgid "%s yasa teklif etmedi."
+msgstr "%s proposed no law."
+
+msgid "%s: bu gruba yarayan yasa memnuniyeti daha çok artırır"
+msgstr "%s: laws that help this group raise its satisfaction more"
+
+msgid "%s %s Yasası"
+msgstr "%s %s Act"
+
+msgid "Geri alma: %s"
+msgstr "Repeal: %s"
+
+msgid "Yürürlükteki yasayı kaldırır, etkilerini tersine çevirir."
+msgstr "Removes the law in force and reverses its effects."
+
+msgid "Geri alma"
+msgstr "Repeal"
+
+msgid "hedef grup"
+msgstr "target group"
+
+msgid "olumsuz etkilenir"
+msgstr "hurt by it"
+
+msgid "Canlılık"
+msgstr "Vitality"
+
+msgid "Partinin canlılığı; düşükse yeni seçmenini yavaşça kaybeder"
+msgstr "Party vitality; when low, it slowly loses its newest voters"
+
+msgid "Partinin bu gruptaki oy desteği (yüzde puan)"
+msgstr "Your party's support in this group (percentage points)"
+
+msgid "İdeoloji ve oy desteği değişmez."
+msgstr "Ideology and support do not change."
+
+msgid "Yasa geçerse ayrıca"
+msgstr "If it passes, also"
+
+msgid "Yalnız yasa kabul edilirse"
+msgstr "Only if the law passes"
+
+msgid "%s memnuniyeti"
+msgstr "%s satisfaction"
+
+msgid "Yalnız yasa kabul edilirse eklenen oy desteği"
+msgstr "Extra support, only if the law passes"
+
+msgid "Yasa geçerse grubun memnuniyeti"
+msgstr "Group satisfaction if the law passes"
+
+msgid "Yasama Toplantısı"
+msgstr "Legislative Session"
+
+msgid "%s yasa seçiyor"
+msgstr "%s is choosing a law"
+
+msgid "Memnuniyet · yasa geçerse"
+msgstr "Satisfaction · if it passes"
+
+msgid "Teklifin: kabul sayılır"
+msgstr "Your bill: counts as Accept"
+
+msgid "Partinde değişen"
+msgstr "Changes to your party"
+
+msgid "Yasa yürürlüğe girmedi; oylar yine de siyasi tutum sayıldı."
+msgstr "The law did not take effect; the votes still counted as political stances."
+
+msgid "Yasalar"
+msgstr "Laws"
+
+msgid "Yürürlükte yasa yok"
+msgstr "No laws in force"
+
+msgid "Geçmiş kararlar"
+msgstr "Past decisions"
+
+msgid "Geçmiş karar yok"
+msgstr "No past decisions"
+
+msgid "Kaldırıldı · %d. tur"
+msgstr "Repealed · turn %d"
+
+msgid "Geri alma uygulandı"
+msgstr "Repeal applied"
+
+msgid "Düşük canlılık: her tur yeni seçmeninin %s kadarı kararsızlaşır."
+msgstr "Low vitality: each turn %s of your newest voters become undecided."
+
+msgid "Yasa teklif etti"
+msgstr "Proposed a law"
+
+msgid "Çekimser kaldı"
+msgstr "Abstained"
+
+msgid "Teklif hakkını kullanmadı"
+msgstr "Skipped its proposal"
+
+msgid "Yasayı teklif et"
+msgstr "Propose this law"
+
+msgid "Dar"
+msgstr "Narrow"
+
+msgid "Güvencesi"
+msgstr "Guarantee"
+
+msgid "Kamu Hizmeti"
+msgstr "Public Service"
+
+msgid "Dayanışma Fonu"
+msgstr "Solidarity Fund"
+
+msgid "Koruma"
+msgstr "Protection"
+
+msgid "Vakıf Desteği"
+msgstr "Charity Support"
+
+msgid "Düzen ve Denetim"
+msgstr "Order and Oversight"
+
+msgid "Serbestlik"
+msgstr "Freedom"
+
+msgid "Girişim"
+msgstr "Enterprise"
+
+msgid "Yerel Yetki"
+msgstr "Local Authority"
+
+msgid "Bu alandaki hakları devlet güvence altına alır."
+msgstr "The state guarantees rights in this field."
+
+msgid "Hizmeti herkese eşit ve ücretsiz olarak devlet verir."
+msgstr "The state provides the service to all, equally and free."
+
+msgid "Ortak bir fon kurar, desteği ihtiyacı olana verir."
+msgstr "Sets up a shared fund and supports those in need."
+
+msgid "Yerleşik kurumları ve alışılmış düzeni korur."
+msgstr "Protects established institutions and customs."
+
+msgid "Desteği vakıflar ve aileler eliyle verir."
+msgstr "Delivers support through charities and families."
+
+msgid "Kuralları sıkılaştırır, merkezden denetler."
+msgstr "Tightens rules and oversees them centrally."
+
+msgid "İzinleri ve yasakları azaltır, seçimi kişiye bırakır."
+msgstr "Cuts permits and bans, leaving the choice to people."
+
+msgid "Alanı özel girişime ve rekabete açar."
+msgstr "Opens the field to private enterprise and competition."
+
+msgid "Kararı yerel yönetimlere bırakır."
+msgstr "Leaves decisions to local governments."
+
+msgid "Çalışma Hayatı"
+msgstr "Working Life"
+
+msgid "İnanç Kurumları"
+msgstr "Faith Institutions"
+
+msgid "Eşit Yurttaşlık"
+msgstr "Equal Citizenship"
+
+msgid "Bölgesel Kalkınma"
+msgstr "Regional Development"
+
+msgid "Savunma Sanayii"
+msgstr "Defence Industry"
+
+msgid "Yerli Üretim"
+msgstr "Domestic Production"
+
+msgid "Ticaret"
+msgstr "Trade"
+
+msgid "Kültür Mirası"
+msgstr "Cultural Heritage"
+
+msgid "Aile ve Bakım"
+msgstr "Family and Care"
+
+msgid "Teknoloji"
+msgstr "Technology"
+
+msgid "Basın ve Yayın"
+msgstr "Press and Broadcasting"

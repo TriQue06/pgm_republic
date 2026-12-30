@@ -76,6 +76,7 @@ func _initialize() -> void:
 	pm = root.get_node("PartyManager")
 	cm = root.get_node("CardManager")
 	cm.cabinet_meetings = false
+	cm.legislature_meetings = false
 	gm = root.get_node("GovernmentManager")
 	gp = root.get_node("GovernmentPresets")
 	cp = root.get_node("CardPresets")
@@ -250,16 +251,16 @@ func _initialize() -> void:
 	check("0.0.360: cogunluk hukumetinde de ilk asama gensoru", cm.parliament_stage(2) == "censure", cm.parliament_stage(2))
 	cm._apply_parl_pass(2, "censure")
 	check("gensoru gecilince yasa", cm.parliament_stage(2) == "law", cm.parliament_stage(2))
-	check("yasa sunulabilir", cm.can_propose_law(2, cp.law_type("isci")))
-	cm._apply_law(2, cp.law_type("isci"))
+	check("yasa sunulabilir", cm.can_propose_law(2, cp.tax_law_type(Economy.TAX_HIGH)))
+	cm._apply_law(2, cp.tax_law_type(Economy.TAX_HIGH))
 	check("yasa oylamasi acildi", gm.phase == gm.Phase.VOTING)
-	check("0.0.300: grup yasasindan sonra yasa sekmesi acik kalir, grup yasasi ikinci kez yok",
-		not cm.parliament_closed_stages(2).has("law") and cm.has_proposed_law_this_round(2, "group"))
+	check("0.0.300: vergi yasasindan sonra yasa sekmesi acik kalir, vergi yasasi ikinci kez yok",
+		not cm.parliament_closed_stages(2).has("law") and cm.has_proposed_law_this_round(2, "tax"))
 	finish_vote(gm.VOTE_NO)
 	check("oylama bitti, sira hala bende", cm.current_turn_peer_id() == 2 and not cm.is_turn_blocked())
 	var stage_after_law: String = cm.parliament_stage(2)
 	check("yasa alani acik (anayasa / erken secim hakki) ya da sonraki asama", stage_after_law in ["law", ""], stage_after_law)
-	check("grup yasasi donemde bir kez", not cm.can_propose_law(2, cp.law_type("ilerici")))
+	check("vergi yasasi donemde bir kez", not cm.can_propose_law(2, cp.tax_law_type(Economy.TAX_LOW)))
 	if stage_after_law == "law":
 		check("anayasa hakki yasa alaninda", cm.can_propose_constitution(2))
 		cm._apply_parl_pass(2, "law")

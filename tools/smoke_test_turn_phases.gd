@@ -48,7 +48,7 @@ func _step(state: Dictionary) -> void:
 		if gm.phase == gm.Phase.FORMING:
 			gm.tick(GameRules.FORMATION_TIMEOUT + 100.0)
 		return
-	if cm.cabinet_stage() != "":
+	if cm.cabinet_stage() != "" or cm.legislature_stage() != "":
 		cm.tick(100.0)
 		return
 	var bot: int = cm.current_turn_peer_id()
@@ -143,32 +143,30 @@ func _initialize() -> void:
 	check("gecmis aga gitmez", not cm._pack_state(true).has("action_history"))
 
 	print("=== 4) MECLIS ASAMASI ===")
-	var law := String(cp.law_type("isci"))
-	check("meclis yokken yasa siraya alinmaz", not cm.queue_parliament_vote(1, law))
+	cm.legislature_meetings = true
+	cm._open_meetings()
+	check("meclis yokken toplanti yok", cm.legislature_stage() == "")
 	cm.last_seats = {1: 150, 2: 200, 3: 100, 4: 50}
 	cm.election_seats = cm.last_seats.duplicate()
 	cm.last_election_round = 5
 	cm.round_number = 9
-	check("kampanyada meclis asamasi yok", not cm.queue_parliament_vote(1, law))
+	cm._legislature_due_round = 9
+	cm._open_meetings()
+	check("kampanyada yasama toplantisi yok", cm.legislature_stage() == "")
 	cm.round_number = 7
 	gm._set_phase(gm.Phase.GOVERNING)
 	gm.government = {"pm": 2}
-	check("iki yasa siraya alinir", cm.queue_parliament_vote(1, law) and cm.queue_parliament_vote(2, law))
 	stages.clear()
 	for peer in [1, 2, 3, 4]:
+		mm.players[peer]["bot"] = false
+	for peer in [1, 2, 3, 4]:
 		cm._apply_pass(peer)
-	check("herkes oynayinca oylama acilir, tur bekler", gm.is_voting() and cm.round_number == 7 and cm.round_stage == cm.STAGE_PARLIAMENT)
-	check("oylama surerken kimse hamle yapamaz", not cm.can_choose_main_action(cm.current_turn_peer_id()))
-	var votes := 0
-	while gm.is_voting() and votes < 20:
-		for voter in gm.eligible_voter_ids():
-			if not gm.has_voted(voter):
-				gm._apply_vote(voter, gm.VOTE_YES)
-				votes += 1
-				break
-	check("iki oylama bitince yeni tur", cm.round_number == 8 and cm.parliament_queue.is_empty() and votes == 6, "tur %d, oy %d" % [cm.round_number, votes])
-	check("asama sirasi", stages == [["parliament", 7], ["round_end", 7], ["round_start", 8], ["moves", 8]], str(stages))
-	check("iki karar gecmiste", cm.action_history.filter(func(e): return e["kind"] == "decision" and e["round"] == 7).size() == 2)
+	check("yeni tur yasama toplantisiyla acilir, tur bekler", cm.round_number == 8 and cm.legislature_stage() == "draft" and cm.round_stage == cm.STAGE_PARLIAMENT)
+	check("toplanti surerken kimse hamle yapamaz", not cm.can_choose_main_action(cm.current_turn_peer_id()))
+	for i in 4:
+		cm._apply_bill_choice(cm.legislature_party(), cm.CHOICE_PASS)
+	check("toplanti bitince hamleler", cm.legislature_stage() == "" and cm.round_stage == cm.STAGE_MOVES and cm.can_choose_main_action(cm.current_turn_peer_id()))
+	check("asama sirasi", stages == [["round_end", 7], ["round_start", 8], ["moves", 8], ["parliament", 8], ["moves", 8]], str(stages))
 
 	print("=== 5) ESKI KAYIT (2 yilda bir, 6 secim) ===")
 	_new_game(6)
@@ -178,7 +176,7 @@ func _initialize() -> void:
 	var old: Dictionary = bytes_to_var(var_to_bytes(save_game._collect()))
 	old["mm"]["election_interval"] = 2.0
 	old["rules"]["election_anchor"] = 4
-	for key in ["income_deferred", "round_stage", "parliament_queue", "action_history"]:
+	for key in ["income_deferred", "round_stage", "action_history"]:
 		old["cm_host"].erase(key)
 	save_game.apply(bytes_to_var(var_to_bytes(old)))
 	# Eski takvim: 12, 16, 20, 24 = 4 secim kaldi.

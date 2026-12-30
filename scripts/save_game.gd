@@ -93,7 +93,7 @@ static func _collect() -> Dictionary:
 			"secret_news": cm._secret_news,
 			"turmoil": cm.turmoil, "final_election_pending": cm.final_election_pending,
 			"round_end_pending": cm._round_end_pending, "income_deferred": cm._income_deferred,
-			"round_stage": cm.round_stage, "cabinet_due": cm._cabinet_due_round, "parliament_queue": cm.parliament_queue,
+			"round_stage": cm.round_stage, "cabinet_due": cm._cabinet_due_round, "legislature_due": cm._legislature_due_round,
 			"action_history": cm.action_history, "last_agenda_pair": cm._last_agenda_pair,
 			"rng_state": cm._rng.state, "rng_seed": cm._rng.seed,
 			"crisis_rng_state": cm._crisis_rng.state, "crisis_rng_seed": cm._crisis_rng.seed,
@@ -240,7 +240,7 @@ static func apply(data: Dictionary) -> void:
 	CardManager._income_deferred = bool(host.get("income_deferred", CardManager._round_end_pending))
 	CardManager._cabinet_due_round = int(host.get("cabinet_due", -1))
 	CardManager.round_stage = String(host.get("round_stage", CardManager.STAGE_MOVES))
-	CardManager.parliament_queue = host.get("parliament_queue", [])
+	CardManager._legislature_due_round = int(host.get("legislature_due", -1))
 	CardManager.action_history = host.get("action_history", [])
 	CardManager._last_agenda_pair = String(host.get("last_agenda_pair", ""))
 	CardManager._rng.seed = int(host.get("rng_seed", CardManager._rng.seed))

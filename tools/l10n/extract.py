@@ -4,6 +4,8 @@ LT = re.compile(r'L\.t\(\s*' + STR + r'\s*\)')
 ANY = re.compile(STR)
 TR = set('çğıöşüÇĞİÖŞÜ')
 CONST_BLOCKS = {
+    'scripts/law_actions.gd': ['KINDS', 'TOPICS'],
+    'scripts/law_balance.gd': ['SIZES'],
     'scripts/cabinet_actions.gd': ['KIND_TEXT', 'AREAS'],
     'scripts/cabinet_balance.gd': ['SIZES'],
     'ui/game/action_parts.gd': ['PARAM_TITLES'],

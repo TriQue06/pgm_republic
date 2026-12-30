@@ -54,7 +54,7 @@ func _build() -> void:
 
 func _connect_state() -> void:
 	for source in [CardManager.inventories_updated, CardManager.turn_order_updated, CardManager.round_advanced,
-			CardManager.seats_changed, CardManager.opinion_changed, CardManager.disaster_changed, CardManager.cabinet_changed, CardManager.game_over,
+			CardManager.seats_changed, CardManager.opinion_changed, CardManager.disaster_changed, CardManager.cabinet_changed, CardManager.legislature_changed, CardManager.game_over,
 			GovernmentManager.phase_changed, GovernmentManager.government_changed, GovernmentManager.proposal_changed,
 			GovernmentManager.scores_changed, PartyManager.parties_updated, MultiplayerManager.settings_updated]:
 		source.connect(queue_refresh)

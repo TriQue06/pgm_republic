@@ -21,7 +21,7 @@ func _ready() -> void:
 
 func set_active(id: StringName) -> void:
 	# Alt görünümler kendi başlığının altında yanar.
-	active = {&"party": &"parties", &"actions": &"government"}.get(id, id)
+	active = {&"party": &"parties", &"actions": &"government", &"laws": &"parliament"}.get(id, id)
 	refresh()
 
 func refresh() -> void:

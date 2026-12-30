@@ -102,11 +102,27 @@ static func ideology_change(peer_id: int, direction: Vector2, step: float) -> Di
 	return {"pole": best, "lean": gain, "from": from, "to": to,
 		"consistency": (CardManager.consistency_after(peer_id, direction, step) - CardManager.consistency_of(peer_id)) * 100.0}
 
-## Yasa geçerse: partinin kayması ve grupların toplam memnuniyet değişimi.
+## Vergi yasası geçerse: partinin kayması ve grupların toplam memnuniyet değişimi.
 static func law_changes(peer_id: int, law_type: String) -> Dictionary:
-	var kind := "tax" if CardPresets.is_tax_law(law_type) else "law"
-	var out := ideology_change(peer_id, PoliticalMoves.law_direction(law_type), PoliticalMoves.party_step(kind))
+	var out := ideology_change(peer_id, PoliticalMoves.law_direction(law_type), PoliticalMoves.party_step("tax"))
 	out["satisfaction"] = PoliticalMoves.law_social(law_type).map(func(item):
 		var effect: Array = VoterBalance.SOCIAL[item["key"]]
 		return {"group": item["group"], "amount": float(effect[0]) * int(effect[1])})
+	return out
+
+## OYUN ÖN İZLEMESİ (yasama toplantısı). choice: 1 / 0 / -1. "support",
+## "ideology" ve "vitality" kesindir; "passed" yalnız yasa geçerse işler.
+static func bill_preview(peer_id: int, law: Dictionary, choice: int, proposer: bool) -> Dictionary:
+	var coef := LawActions.coefficient(choice, proposer)
+	var step := LawActions.stance_ideology(law, coef)
+	return {"support": _estimates(peer_id, LawActions.stance_support(law, coef)),
+		"ideology": ideology_change(peer_id, step, step.length()),
+		"vitality": float(LawBalance.VITALITY[LawActions.vitality_key(choice, proposer)]),
+		"passed": {"support": _estimates(peer_id, LawActions.passed_support(law, coef)),
+			"satisfaction": CardManager.bill_satisfaction(law)}}
+
+static func _estimates(peer_id: int, support: Dictionary) -> Dictionary:
+	var out := {}
+	for group in support:
+		out[group] = CardManager.support_estimate(peer_id, group, float(support[group]))
 	return out

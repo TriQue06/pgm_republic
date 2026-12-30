@@ -4,7 +4,7 @@ extends SceneTree
 ##   godot --headless --path . --script res://tools/smoke_test_ui.gd
 
 const SIZES := [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(1680, 1050), Vector2i(2560, 1080), Vector2i(1024, 768)]
-const VIEWS := ["parties", "parliament", "government", "country", "actions", "society", "market", "log", "aid"]
+const VIEWS := ["parties", "parliament", "government", "country", "actions", "laws", "society", "market", "log", "aid"]
 
 var fails := 0
 var ui
@@ -38,6 +38,7 @@ func _initialize() -> void:
 	await _test_aid()
 	await _test_leave()
 	await _test_cabinet()
+	await _test_legislature()
 	await _test_presidency()
 	await _test_layout()
 	print("=== UI TEST: %s ===" % ("PASS" if fails == 0 else "%d HATA" % fails))
@@ -53,6 +54,7 @@ func _start_game() -> void:
 	cm.set_rng_seed(4242)
 	gm.result_hold_seconds = 0.0
 	cm.cabinet_meetings = false
+	cm.legislature_meetings = false
 	cm.disaster_scenes = false
 	me = mm.owner_id
 	cm._hold_election(cm.round_number, false)
@@ -162,7 +164,7 @@ func _reset_parliament() -> void:
 
 func _test_laws() -> void:
 	print("--- Meclis ---")
-	for law in ["group", "tax", "constitution", "censure", "early"]:
+	for law in ["tax", "constitution", "censure", "early"]:
 		_govern(law != "censure")
 		_reset_parliament()
 		await ui.frames(4)
@@ -174,8 +176,6 @@ func _test_laws() -> void:
 			continue
 		await ui.click(entry)
 		match law:
-			"group":
-				await _press("group", "isci")
 			"tax":
 				for b in ui.all_meta("tax"):
 					if not is_instance_valid(b):
@@ -368,6 +368,64 @@ func _test_cabinet() -> void:
 	await ui.frames(4)
 	check("hükümetten icraat sayfası", await _press("action_id", "open_actions") and String(screen.panel.current) == "actions")
 	cm.cabinet_meetings = false
+	cm.legislature_meetings = false
+
+## Yasama toplantısı: teklif, üç oy seçeneği, sonuç; bütün pencere boylarında.
+func _test_legislature() -> void:
+	print("--- Yasama ---")
+	_govern(true)
+	_reset_parliament()
+	cm.legislature_meetings = true
+	screen.news.fx.skip_all()
+	cm._legislature_due_round = cm.round_number
+	cm._open_meetings()
+	var picked := false
+	var chosen := {}
+	var steps := 0
+	while cm.legislature_stage() != "" and steps < 60:
+		steps += 1
+		await ui.frames(3)
+		var meeting: Node = screen.find_children("*", "Control", true, false).filter(func(n): return n.get_script() != null and n.get_script().get_global_name() == "LegislatureMeeting")[0]
+		if not chosen.has(cm.legislature_stage()):
+			chosen[cm.legislature_stage()] = true
+			for px in SIZES:
+				root.size = px
+				await ui.frames(4)
+				var board: Rect2 = meeting._board.get_global_rect()
+				if cm.legislature_stage() == "draft" and cm.can_choose_bill(me):
+					var send: Rect2 = ui.by_meta("action_id", "bill_pick").get_global_rect()
+					check("teklif düğmesi kaydırmadan görünür: %s" % px, board.encloses(send) and send.end.y < ui.by_meta("action_id", "bill_pass").get_global_rect().position.y, str(send))
+				check("yasama %s ekrana sığar: %s" % [cm.legislature_stage(), px], root.get_visible_rect().grow(1).encloses(board), str(board))
+			root.size = SIZES[0]
+			await ui.frames(4)
+		match cm.legislature_stage():
+			"draft":
+				if cm.can_choose_bill(me):
+					check("üç yasa ve pas", ui.all_meta("action_id").filter(func(b): return b.get_meta("action_id") == "bill_pick").size() == 3 and ui.by_meta("action_id", "bill_pass") != null)
+					picked = await _press("action_id", "bill_pick")
+				else:
+					cm._apply_bill_choice(cm.legislature_party(), 0)
+			"vote":
+				var want: int = [1, 0, -1][mini(chosen.size() - 2, 2)]
+				if not gm.has_voted(me):
+					var ok: bool = await _press("vote", want)
+					check("yasada oy: %d" % want, ok and int(gm.votes.get(me, 9)) == want)
+					chosen["oy%d" % want] = true
+				for b in gm.eligible_voter_ids():
+					if gm.is_voting() and not gm.has_voted(b):
+						gm._apply_vote(b, gm.VOTE_YES)
+			"result":
+				check("sonucu geç", await _skip_result())
+	check("oyuncu yasa teklif etti, toplantı bitti", picked and cm.legislature_stage() == "")
+	cm.legislature_meetings = false
+	await ui.frames(30)
+	screen.news.fx.skip_all()
+
+func _skip_result() -> bool:
+	var before: int = cm.legislature_party()
+	ui.click_at(root.get_visible_rect().size * 0.5)
+	await ui.frames(3)
+	return cm.legislature_stage() != "result" or cm.legislature_party() != before
 
 func _test_layout() -> void:
 	print("--- Çözünürlükler ---")

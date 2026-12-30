@@ -93,6 +93,8 @@ var proposal_assignments: Dictionary = {}  # post_id -> peer_id
 var votes: Dictionary = {}                 # peer_id -> VOTE_YES / VOTE_ABSTAIN / VOTE_NO
 ## Yasa teklifinde: yasa kartı türü ve teklif geldiği andaki hükümet partileri.
 var proposal_law: String = ""
+## Yasama toplantısında oylanan yasanın proposal_law öneki.
+const BILL_PREFIX := "bill:"
 var proposal_gov_ids: Array = []
 ## Hükümet teklifinin aşaması (STAGE_*); diğer tekliflerde 0.
 var proposal_stage: int = 0
@@ -700,6 +702,27 @@ func submit_law(peer_id: int, law_type: String) -> bool:
 	return true
 
 ## choice: VOTE_YES / VOTE_ABSTAIN / VOTE_NO (bool da kabul edilir).
+## YASAMA TOPLANTISI (0.0.411): sırası gelen partinin yasası oylamaya açılır.
+## Yasanın kendisi CardManager.legislature["law"]'dadır.
+func submit_bill(peer_id: int, kind: String) -> bool:
+	if not _is_authority() or not can_submit_law():
+		return false
+	_clear_proposal()
+	proposal_kind = KIND_LAW
+	proposal_peer_id = peer_id
+	proposal_law = BILL_PREFIX + kind
+	proposal_gov_ids = government_party_ids()
+	votes = {peer_id: VOTE_YES}
+	_set_phase(Phase.VOTING)
+	if _all_voted():
+		_begin_resolution()
+	else:
+		_push_state()
+	return true
+
+func is_bill() -> bool:
+	return proposal_kind == KIND_LAW and proposal_law.begins_with(BILL_PREFIX)
+
 func cast_vote(choice) -> void:
 	var value := normalize_vote(choice)
 	if _is_authority():
@@ -784,7 +807,8 @@ func _apply_vote(peer_id: int, choice) -> void:
 
 ## Herkes oy verdi: sonuç result_hold_seconds bekletilip açıklanır.
 func _begin_resolution() -> void:
-	if result_hold_seconds <= 0.0:
+	# Yasama toplantısının kendi sonuç ekranı vardır.
+	if result_hold_seconds <= 0.0 or is_bill():
 		_resolve_proposal()
 	else:
 		_resolving = true
@@ -814,12 +838,14 @@ func _resolve_proposal() -> void:
 		# Çekimserler sayılmaz; EVET'in payı yasa geçiş oranını aşmalı (anayasayla değişir).
 		var passed: bool = law_passes(totals.x, totals.y)
 		var law_type := proposal_law
+		var bill := is_bill()
+		var abstained := abstain_seats()
 		var gov_ids := proposal_gov_ids.duplicate()
 		var votes_copy := votes.duplicate()
 		_clear_proposal()
 		_set_phase(Phase.GOVERNING if has_government() else Phase.IDLE)
 		last_resolution_reason = L.t("%s %s (EVET %d – HAYIR %d).") % [
-			CardPresets.card_title(law_type), L.t("kabul edildi") if passed else L.t("reddedildi"), totals.x, totals.y]
+			LawActions.title(CardManager.legislature_law()) if bill else CardPresets.card_title(law_type), L.t("kabul edildi") if passed else L.t("reddedildi"), totals.x, totals.y]
 		if passed:
 			# Kabul edilen yasa getirene ciddi puan yazar; hükümetinki daha çok.
 			var points: int = CardManager.law_pass_score(gov_ids.has(PartyManager.party_of(proposer)))
@@ -828,7 +854,10 @@ func _resolve_proposal() -> void:
 		# Kamuoyu sonuçları ÖNCE: fazın açılması ertelenmiş bir tur sonunu (ve
 		# seçimi) tetikleyebilir, seçim bu sonuçları görmeli.
 		CardManager.record_action("decision", proposer, {"proposal": kind, "law": law_type, "accepted": passed})
-		CardManager.apply_law_result(proposer, law_type, votes_copy, passed, gov_ids)
+		if bill:
+			CardManager.apply_bill_result(proposer, votes_copy, passed, [totals.x, totals.y, abstained])
+		else:
+			CardManager.apply_law_result(proposer, law_type, votes_copy, passed)
 		_push_state()
 		if not _is_local_only():
 			_notify_resolved.rpc(passed, kind, proposer)
@@ -1030,7 +1059,10 @@ func rekey_party(old_id: int, new_id: int) -> void:
 	var j := proposal_gov_ids.find(old_id)
 	if j != -1:
 		proposal_gov_ids[j] = new_id
-	if proposal_kind == KIND_GOVERNMENT and proposal_peer_id == old_id:
+	if is_bill() and votes.has(old_id):
+		votes[new_id] = votes[old_id]
+		votes.erase(old_id)
+	if (proposal_kind == KIND_GOVERNMENT or is_bill()) and proposal_peer_id == old_id:
 		proposal_peer_id = new_id
 	government = GovernmentPresets.with_deputies(government)
 	if proposal_kind == KIND_GOVERNMENT:

@@ -45,11 +45,9 @@ static func tax_direction(level: int) -> Vector2:
 		return Ideology.POLES[Ideology.LIBERAL]
 	return Vector2.ZERO
 
-## Yasanın yönü (grup yasası ya da vergi).
+## Vergi yasasının yönü.
 static func law_direction(law_type: String) -> Vector2:
-	if CardPresets.is_tax_law(law_type):
-		return tax_direction(CardPresets.tax_law_level(law_type))
-	return group_direction(String(CardPresets.law_data(law_type).get("group", "")))
+	return tax_direction(CardPresets.tax_law_level(law_type))
 
 static func party_step(kind: String) -> float:
 	return float(VoterBalance.MOVES[kind]["party"])
@@ -57,19 +55,14 @@ static func party_step(kind: String) -> float:
 static func voter_step(kind: String) -> float:
 	return float(VoterBalance.MOVES[kind]["voters"])
 
-## Geçen yasanın gruplara memnuniyet etkisi: [{"group", "key"}] (bkz. VoterBalance.SOCIAL).
+## Geçen vergi yasasının gruplara memnuniyet etkisi: [{"group", "key"}] (bkz. VoterBalance.SOCIAL).
 static func law_social(law_type: String) -> Array:
-	if CardPresets.is_tax_law(law_type):
-		match CardPresets.tax_law_level(law_type):
-			Economy.TAX_HIGH:
-				return [{"group": "isci", "key": "tax_high"}, {"group": "emekli", "key": "tax_high"}, {"group": "isveren", "key": "tax_against"}]
-			Economy.TAX_VERY_LOW, Economy.TAX_LOW:
-				return [{"group": "isveren", "key": "tax_low"}, {"group": "genc", "key": "tax_low"}, {"group": "isci", "key": "tax_against"}]
-		return []
-	var law := CardPresets.law_data(law_type)
-	if law.is_empty():
-		return []
-	return [{"group": String(law["group"]), "key": "law"}, {"group": String(law["opposite"]), "key": "law_opposite"}]
+	match CardPresets.tax_law_level(law_type):
+		Economy.TAX_HIGH:
+			return [{"group": "isci", "key": "tax_high"}, {"group": "emekli", "key": "tax_high"}, {"group": "isveren", "key": "tax_against"}]
+		Economy.TAX_VERY_LOW, Economy.TAX_LOW:
+			return [{"group": "isveren", "key": "tax_low"}, {"group": "genc", "key": "tax_low"}, {"group": "isci", "key": "tax_against"}]
+	return []
 
 ## Eğilimi seçilmemiş (eski kayıt, eski istemci) partinin yönelimi.
 static func default_leaning(core: Array) -> String:

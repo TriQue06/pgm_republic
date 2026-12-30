@@ -78,6 +78,8 @@ signal pack_opened(event: Dictionary)
 signal economy_event(data: Dictionary)
 ## Kabine toplantısının durumu değişti (bkz. cabinet).
 signal cabinet_changed
+## Yasama toplantısının durumu değişti (bkz. legislature).
+signal legislature_changed
 ## Afet durumu ya da kriz ekranı değişti (bkz. disaster).
 signal disaster_changed
 
@@ -105,10 +107,8 @@ var current_turn_index: int = 0
 ## burada bekler: {"peer_id": int, "card": String}. İstemciler bunu görüp
 ## kart dağıtma animasyonunu oynatır.
 var _pending_dealt: Dictionary = {}
-## Oyuncunun en son yasa sunduğu tur: peer_id -> round_number (turda 1 yasa).
-var law_rounds: Dictionary = {}
-## 0.0.185: yasa hakları AYRI: grup yasası (law_rounds), vergi yasası ve
-## anayasa değişikliği her biri dönemde bir; aynı turda üçü de sunulabilir.
+## 0.0.185: yasa hakları AYRI: vergi yasası ve anayasa değişikliği turda birer
+## kez (parti -> son sunduğu tur). Toplumsal yasalar yasama toplantısındadır.
 var tax_rounds: Dictionary = {}
 var constitution_rounds: Dictionary = {}
 ## Popülizm bonusu: peer_id -> bittiği tur (o turdan önceki son tura kadar sürer).
@@ -221,6 +221,14 @@ var approval: Dictionary = {}
 ## "choice": CHOICE_NONE / CHOICE_PASS / seçenek, "decision": "" / approve /
 ## reject / timeout}]}. Kabul edilen icraat country.records["actions"]'a geçer.
 var cabinet: Dictionary = {}
+## YASAMA TOPLANTISI (0.0.411, bkz. LawActions, LawBalance): yasama turunda
+## meclis varsa, kabineden sonra ve oyuncu hamlelerinden önce. Partiler SIRAYLA
+## üç seçenekten birini teklif eder ya da pas geçer; teklif hemen oylanır.
+## {"round", "stage": "draft" / "vote" (GovernmentManager oylaması) / "result",
+## "left", "party": sırası gelen, "queue": bekleyen partiler, "options", "law":
+## oylanan yasa, "result": {"passed", "votes", "tally", "vitality"},
+## "done": [{"party", "kind", "passed"}]}.
+var legislature: Dictionary = {}
 ## YATIRIM İSTEKLERİ: province_id -> {"amount": milyon ¤, "done": bool}. Tur
 ## sonunda karşılanmayanlar cezalandırılır, sonra yeni tur için yenileri seçilir.
 var invest_requests: Dictionary = {}
@@ -262,8 +270,6 @@ const STAGE_MOVES := "moves"
 const STAGE_PARLIAMENT := "parliament"
 const STAGE_ROUND_END := "round_end"
 var round_stage := STAGE_MOVES
-## Tur sonu MECLİS aşamasında sırayla oylanacak yasalar: [{"peer", "law"}].
-var parliament_queue: Array = []
 ## HAMLE VE KARAR GEÇMİŞİ: [{"round", "kind", "peer", ...}]. Yalnız host'ta ve
 ## kayıtta durur; anonim kartlar göründüğü için ağa GÖNDERİLMEZ.
 var action_history: Array = []
@@ -700,6 +706,8 @@ var enforce_turn_flow := true
 var society_rounds := true
 ## Testler kapatabilir: tur başında kabine toplantısı açılmaz (0.0.360).
 var cabinet_meetings := true
+## Testler kapatabilir: yasama turunda yasama toplantısı açılmaz (0.0.411).
+var legislature_meetings := true
 ## Testler kapatabilir: afet çıkınca kriz ekranı açılmaz (0.0.405).
 var disaster_scenes := true
 ## Seçim sonrası herkese verilen paket (orta seviye) ve son seçimde alanlar.
@@ -1006,7 +1014,7 @@ func _parl_stage_available(peer_id: int, stage: String) -> bool:
 		"censure":
 			return can_censure(peer_id)
 		"law":
-			return can_propose_law(peer_id) or can_propose_constitution(peer_id) or can_early_election(peer_id)
+			return can_propose_tax_law(peer_id) or can_propose_constitution(peer_id) or can_early_election(peer_id)
 	return false
 
 ## Meclis hamlesi bu aşamada mı yapılabilir? (Akış kapalıyken her zaman.)
@@ -1097,6 +1105,7 @@ func tick(delta: float) -> void:
 		return
 	_tick_disaster(delta)
 	_tick_cabinet(delta)
+	_tick_legislature(delta)
 	var held := election_hold_left > 0.0
 	if held:
 		election_hold_left -= delta
@@ -1164,6 +1173,7 @@ func is_turn_blocked() -> bool:
 		or GovernmentManager.phase == GovernmentManager.Phase.FORMING \
 		or GovernmentManager.phase == GovernmentManager.Phase.VOTING \
 		or cabinet_stage() != "" \
+		or legislature_stage() != "" \
 		or disaster_stage() != ""
 
 ## Seçim gecesi yayını sürüyor mu (tur durur)?
@@ -1228,26 +1238,11 @@ func is_government_party(peer_id: int) -> bool:
 func can_choose_main_action(peer_id: int) -> bool:
 	return peer_id == current_turn_peer_id() and not is_turn_blocked()
 
-## Bu oyuncu şu an bir yasa sunabilir mi? (law_type verilirse o yasa geçerli mi.)
-## law_type boşsa: grup yasası YA DA vergi yasası sunabiliyorsa true.
+## Vergi yasası sunulabilir mi? (Toplumsal yasalar yasama toplantısındadır.)
 func can_propose_law(peer_id: int, law_type: String = "") -> bool:
-	if CardPresets.is_tax_law(law_type):
-		return can_propose_tax_law(peer_id, CardPresets.tax_law_level(law_type))
-	if law_type == "" and can_propose_tax_law(peer_id):
-		return true
-	if not can_choose_main_action(peer_id) or is_party_member(peer_id) or funds_of(peer_id) < law_funds_cost(peer_id, law_type):
-		return false
-	if not has_seats(peer_id):
-		return false  # meclis dışı parti yasa teklif edemez
-	if not _parl_stage_ok(peer_id, "law"):
-		return false
-	# Gündem şartı yok (0.0.182): her grup için yasa sunulabilir; gündem ödüllendirir.
-	if has_proposed_law_this_round(peer_id, "group"):
-		return false
-	if law_type != "" and not CardPresets.is_law_card(law_type):
-		return false
-	# İlk seçime kadar meclis yok: yasa yapılamaz (saf propaganda dönemi).
-	return not last_seats.is_empty() and GovernmentManager.can_submit_law()
+	if law_type == "":
+		return can_propose_tax_law(peer_id)
+	return CardPresets.is_tax_law(law_type) and can_propose_tax_law(peer_id, CardPresets.tax_law_level(law_type))
 
 ## VERGİ YASASI: 0.0.300'den beri HERKES sunar; gündem şartı yok ama
 ## partinin dönemlik yasa hakkını kullanır ve meclis oylamasından geçer.
@@ -1328,13 +1323,11 @@ func _request_constitution(payload: Dictionary) -> void:
 func has_proposed_law_this_round(peer_id: int, kind: String = "") -> bool:
 	var pid := party_of(peer_id)
 	match kind:
-		"group":
-			return int(law_rounds.get(pid, 0)) == round_number
 		"tax":
 			return int(tax_rounds.get(pid, 0)) == round_number
 		"constitution":
 			return int(constitution_rounds.get(pid, 0)) == round_number
-	return int(law_rounds.get(pid, 0)) == round_number or int(tax_rounds.get(pid, 0)) == round_number 		or int(constitution_rounds.get(pid, 0)) == round_number
+	return int(tax_rounds.get(pid, 0)) == round_number 		or int(constitution_rounds.get(pid, 0)) == round_number
 
 # --- KABİNE TOPLANTISI (0.0.410, bkz. CabinetActions, CabinetBalance) ----------------
 
@@ -1539,7 +1532,7 @@ func _cabinet_advance() -> void:
 
 func _tick_cabinet(delta: float) -> void:
 	if cabinet_stage() == "":
-		_maybe_open_cabinet()
+		_open_meetings()
 		return
 	# Hükümet düştü ya da başı değişti (oyuncu ayrıldı): toplantı dağılır.
 	if not GovernmentManager.has_government() or GovernmentManager.main_gov_peer_id != cabinet_head():
@@ -1587,6 +1580,239 @@ func _close_cabinet() -> void:
 	cabinet = {}
 	_push_state({"type": "cabinet"})
 	on_block_state_changed(false)
+
+# --- YASAMA TOPLANTISI (0.0.411, bkz. LawActions, LawBalance) ------------------------
+
+func legislature_stage() -> String:
+	return String(legislature.get("stage", ""))
+
+## Sırası gelen parti (toplantı yoksa -1).
+func legislature_party() -> int:
+	return int(legislature.get("party", -1))
+
+func legislature_options() -> Array:
+	return legislature.get("options", [])
+
+## Oylanan ya da sonucu gösterilen yasa ({}: yok).
+func legislature_law() -> Dictionary:
+	return legislature.get("law", {})
+
+func legislature_seconds_left() -> float:
+	return maxf(0.0, float(legislature.get("left", 0.0)))
+
+func vitality_of(peer_id: int) -> float:
+	return society.vitality_of(party_of(peer_id))
+
+func can_choose_bill(peer_id: int) -> bool:
+	return legislature_stage() == "draft" and peer_id == party_of(peer_id) and peer_id == legislature_party()
+
+## choice: seçenek sırası ya da CHOICE_PASS.
+func choose_bill(choice: int) -> void:
+	if _is_authority():
+		_apply_bill_choice(multiplayer.get_unique_id(), choice)
+	else:
+		_request_bill_choice.rpc_id(1, choice)
+
+func _apply_bill_choice(peer_id: int, choice: int) -> void:
+	if not can_choose_bill(peer_id) or (choice != CHOICE_PASS and (choice < 0 or choice >= legislature_options().size())):
+		return
+	if not _choose_bill(choice):
+		_legislature_next()
+
+## Tek insan oyuncu varsa sonucu erken kapatabilir.
+func skip_bill_result() -> void:
+	if _is_authority() and legislature_stage() == "result" and _human_count() <= 1:
+		_legislature_next()
+
+## Toplantı borcu: her yeni turun başında yazılır; kabine ve hükümet kurma
+## bittikten sonra ödenir.
+var _legislature_due_round := -1
+
+## Tur başı sırası: kabine, sonra yasama.
+func _open_meetings() -> void:
+	_maybe_open_cabinet()
+	if not _is_authority() or _legislature_due_round != round_number or _cabinet_due_round == round_number \
+			or is_turn_blocked() or final_election_pending or _round_end_pending:
+		return
+	_legislature_due_round = -1
+	if not legislature_meetings or not has_parliament_stage() or not GovernmentManager.can_submit_law():
+		return
+	var queue: Array = turn_order.map(func(id): return party_of(int(id))).filter(func(pid): return has_seats(pid))
+	var parties: Array = []
+	for pid in queue:
+		if not parties.has(pid):
+			parties.append(pid)
+	legislature = {"round": round_number, "stage": "draft", "party": -1, "queue": parties, "done": [], "left": 0.0,
+		"options": [], "law": {}, "result": {}}
+	_set_round_stage(STAGE_PARLIAMENT)
+	_legislature_next()
+
+## Sıradaki partinin seçenekleri; sıra bittiyse toplantı kapanır.
+func _legislature_next() -> void:
+	while not (legislature["queue"] as Array).is_empty() and GovernmentManager.can_submit_law():
+		var pid := int(legislature["queue"].pop_front())
+		if not PartyManager.parties.has(pid) or not GovernmentManager.eligible_voter_ids().has(pid):
+			continue
+		legislature.merge({"stage": "draft", "party": pid, "law": {}, "result": {}, "left": LawBalance.DRAFT_SECONDS,
+			"options": LawActions.options_for(country.active_laws(), _rng)}, true)
+		if not MultiplayerManager.is_ai_controlled(pid) and not MultiplayerManager.is_passive_away(pid):
+			_push_state({"type": "legislature"})
+			return
+		if _bot_bill():
+			return
+	_close_legislature()
+
+## Botun ya da pasif oyuncunun kararı. Dönüş: oylama açıldı mı.
+func _bot_bill() -> bool:
+	var pid := legislature_party()
+	return _choose_bill(CHOICE_PASS if MultiplayerManager.is_passive_away(pid) else BotBrain.pick_law(pid, legislature_options()))
+
+## Dönüş: oylama açıldı mı (pasta false).
+func _choose_bill(choice: int) -> bool:
+	var pid := legislature_party()
+	var law: Dictionary = legislature_options()[choice] if choice >= 0 and choice < legislature_options().size() else {}
+	record_action("bill", pid, {"kind": String(law.get("kind", "")), "ideology": LawActions.lean(law)})
+	if law.is_empty():
+		society.add_vitality(pid, "skip", round_number)
+		legislature["done"].append({"party": pid, "kind": "", "passed": false})
+		_pending_log.append({"text": L.t("%s yasa teklif etmedi.") % _party_name(pid), "peer_id": pid, "province": "", "kind": "law"})
+		return false
+	legislature.merge({"stage": "vote", "law": law, "options": [], "left": 0.0}, true)
+	_push_state({"type": "legislature"})
+	return GovernmentManager.submit_bill(pid, String(law["kind"]))
+
+func _tick_legislature(delta: float) -> void:
+	var stage := legislature_stage()
+	if stage == "":
+		return
+	if stage == "vote":
+		# Teklif sahibi ayrıldı ya da hükümet dağıldı: teklif düştü.
+		if GovernmentManager.phase != GovernmentManager.Phase.VOTING:
+			_legislature_next()
+		return
+	var before := ceili(legislature_seconds_left())
+	legislature["left"] = legislature_seconds_left() - delta
+	var pid := legislature_party()
+	if stage == "result":
+		if legislature_seconds_left() <= 0.0:
+			_legislature_next()
+	elif not PartyManager.parties.has(pid) or not GovernmentManager.can_submit_law():
+		_legislature_next()
+	elif MultiplayerManager.is_ai_controlled(pid) or MultiplayerManager.is_passive_away(pid):
+		if not _bot_bill():
+			_legislature_next()
+	elif legislature_seconds_left() <= 0.0:
+		_choose_bill(CHOICE_PASS)
+		_legislature_next()
+	elif ceili(legislature_seconds_left()) != before and before % 5 == 0:
+		_push_state({"type": "legislature"})
+
+func _close_legislature() -> void:
+	legislature = {}
+	_set_round_stage(STAGE_MOVES)
+	_push_state({"type": "legislature"})
+	on_block_state_changed(false)
+
+## Parti anahtarı değişti: sıra, teklif sahibi ve oylar yeni anahtara geçer.
+func _rekey_legislature(old_id: int, new_id: int) -> void:
+	if legislature.is_empty():
+		return
+	if legislature_party() == old_id:
+		legislature["party"] = new_id
+	var i := (legislature["queue"] as Array).find(old_id)
+	if i != -1:
+		legislature["queue"][i] = new_id
+	for entry in legislature["done"]:
+		if int(entry["party"]) == old_id:
+			entry["party"] = new_id
+	for table in (legislature["result"] as Dictionary).values():
+		if table is Dictionary and table.has(old_id):
+			table[new_id] = table[old_id]
+			table.erase(old_id)
+
+## Oylama bitti (GovernmentManager). Bir oylama yalnız bir kez işlenir.
+##   1) Tutum: her partinin oyu, yasa geçse de geçmese de.
+##   2) Yasa geçtiyse: destekleyenlere ek destek; ülkeye bir kez memnuniyet,
+##      seçmen ideolojisi ve sicil.
+func apply_bill_result(proposer: int, votes: Dictionary, passed: bool, tally: Array) -> void:
+	if not _is_authority() or legislature_stage() != "vote":
+		return
+	_vb_ensure()
+	var law := legislature_law()
+	var owner_id := party_of(proposer)
+	var choices := {}
+	for pid in GovernmentManager.seated_party_ids():
+		choices[int(pid)] = GovernmentManager.normalize_vote(votes.get(pid, GovernmentManager.VOTE_ABSTAIN))
+	choices[owner_id] = GovernmentManager.VOTE_YES
+	var changes: Array = []
+	for pid in choices:
+		var coef := LawActions.coefficient(int(choices[pid]), pid == owner_id)
+		for table in [LawActions.stance_support(law, coef), LawActions.passed_support(law, coef) if passed else {}]:
+			for group in table:
+				changes.append({"peer": pid, "group": group, "amount": float(table[group])})
+	_shift_law_groups(changes)
+	var energy := {}
+	var mood := bill_satisfaction(law) if passed else {}
+	for pid in choices:
+		var step := LawActions.stance_ideology(law, LawActions.coefficient(int(choices[pid]), pid == owner_id))
+		society.shift_party(pid, step, step.length())
+		var before := society.vitality_of(pid)
+		society.add_vitality(pid, LawActions.vitality_key(int(choices[pid]), pid == owner_id), round_number)
+		energy[pid] = society.vitality_of(pid) - before
+	if passed:
+		stat_add(proposer, "laws")
+		_ease_turmoil(owner_id, PublicOpinion.TURMOIL_EASE_LAW)
+		for group in mood:
+			country.apply({"param": CountryState.SATISFACTION, "group": group, "amount": mood[group], "rounds": 0})
+		var way: Vector2 = law["ideology"]
+		for group in LawActions.targets(law):
+			var step := LawBalance.VOTER_IDEOLOGY * float(LawActions.weights(law)[group])
+			for pi in _province_ids.size():
+				society.persuade(pi, VoterGroups.GROUP_IDS.find(group), way.normalized(), step)
+	country.enact(law, owner_id, round_number, choices, tally, passed)
+	_national_cache_frame = -1
+	legislature["done"].append({"party": owner_id, "kind": law["kind"], "passed": passed})
+	legislature.merge({"stage": "result", "left": LawBalance.RESULT_SECONDS if _human_count() > 0 else 0.0,
+		"result": {"passed": passed, "votes": choices, "tally": tally.duplicate(), "vitality": energy, "satisfaction": mood}}, true)
+	_push_state({"type": "legislature"})
+
+## Bir tutumun partinin gruptaki desteğine beklenen etkisi (grubun yüzdesi):
+## kazançta ideolojik yakınlık ve tutarlılık, kayıpta eldeki seçmen sınırlar.
+func support_estimate(peer_id: int, group: String, amount: float) -> float:
+	var pid := party_of(peer_id)
+	if amount <= 0.0:
+		return -minf(-amount * NATIONAL_PULL_MULT, float(PartyManager.groups_of(pid).get(group, 0.0)))
+	return amount * NATIONAL_PULL_MULT * VoterModel.active_mult(_group_affinity(pid, group), consistency_of(pid))
+
+var _affinity_cache := {}
+
+## Partinin grubun seçmenine ülke geneli ortalama ideolojik yakınlığı.
+func _group_affinity(pid: int, group: String) -> float:
+	if int(_affinity_cache.get("revision", -1)) != society.revision:
+		_affinity_cache = {"revision": society.revision}
+	var key := "%d:%s" % [pid, group]
+	if not _affinity_cache.has(key):
+		var gi := VoterGroups.GROUP_IDS.find(group)
+		var sum := 0.0
+		var total := 0.0
+		for pi in _province_ids.size():
+			var count := _vb_count(pi, gi)
+			sum += VoterModel.affinity(society.party(pid), society.cell(pi, gi)) * count
+			total += count
+		_affinity_cache[key] = sum / total if total > 0.0 else 0.5
+	return float(_affinity_cache[key])
+
+## Yasa geçerse grupların gerçek memnuniyet değişimi (uçlarda küçülür; süren
+## krizin grubunu hedefleyen yasa daha etkilidir).
+func bill_satisfaction(law: Dictionary) -> Dictionary:
+	var out := {}
+	for effect in law.get("effects", []):
+		var group := String(effect["group"])
+		var amount := float(effect["amount"])
+		if amount > 0.0 and group == crisis_group():
+			amount *= PublicOpinion.AGENDA_LAW_MULT
+		out[group] = country.satisfaction_step(group, amount)
+	return out
 
 ## TUR SONU (turda bir kez): etkin icraatların partilere siyasi etkisi ve
 ## hükümetin ortaklarını kendine çekmesi. Ulusal etkiler country.advance'te
@@ -1766,24 +1992,6 @@ func _settle_approval() -> void:
 
 static func _signed_points(amount: float) -> String:
 	return ("+" if amount >= 0.0 else "−") + L.dec(absf(amount), 0)
-
-## Krizli grubun yasası: geçerse onay artar; HAYIR diyen hükümet partisi
-## bakanlık payı oranında ağır kaybettirir; hükümetin HAYIR'ıyla düşerse ek eksi.
-func _crisis_law_approval(votes: Dictionary, passed: bool, gov_ids: Array) -> void:
-	if not has_approval():
-		return
-	if passed:
-		_approval_add(L.t("Kriz yasası geçti"), PublicOpinion.APPROVAL_CRISIS_LAW_PASSED)
-	var said_no := false
-	for voter in votes.keys():
-		var pid := party_of(int(voter))
-		if int(voter) != pid or not gov_ids.has(pid):
-			continue
-		if GovernmentManager.normalize_vote(votes[voter]) == GovernmentManager.VOTE_NO:
-			said_no = true
-			_approval_add(L.t("%s kriz yasasına HAYIR dedi") % _party_name(pid), PublicOpinion.APPROVAL_CRISIS_LAW_NO, pid)
-	if said_no and not passed:
-		_approval_add(L.t("Kriz yasası hükümet oylarıyla düştü"), PublicOpinion.APPROVAL_CRISIS_LAW_FAILED)
 
 # --- AFETLER ve YARDIM (0.0.405, bkz. Disaster) ------------------------------------
 
@@ -2927,6 +3135,8 @@ func init_game() -> void:
 	invest_requests = {}
 	cabinet = {}
 	_cabinet_due_round = -1
+	legislature = {}
+	_legislature_due_round = -1
 	for peer_id in MultiplayerManager.players.keys():
 		inventories[peer_id] = []
 		funds[peer_id] = GameRules.FUNDS_START
@@ -2934,10 +3144,8 @@ func init_game() -> void:
 	turn_order.shuffle()
 	current_turn_index = 0
 	round_stage = STAGE_ROUND_START
-	parliament_queue = []
 	action_history = []
 	_grant_turn_income()
-	law_rounds = {}
 	tax_rounds = {}
 	constitution_rounds = {}
 	early_requests = {}
@@ -3089,7 +3297,6 @@ func abandon_game() -> void:
 	_round_end_pending = false
 	_income_deferred = false
 	round_stage = STAGE_MOVES
-	parliament_queue = []
 	action_history = []
 
 # --- Oyuncu eylemleri -------------------------------------------------------
@@ -3159,7 +3366,7 @@ func play_card(hand_index: int, target_peer_id: int = -1, target_province: Strin
 	else:
 		_request_play.rpc_id(1, hand_index, target_peer_id, target_province)
 
-## Yasa tasarla: law_type = CardPresets.law_type(seçmen grubu).
+## Vergi yasası sunar: law_type = CardPresets.tax_law_type(kademe).
 func propose_law(law_type: String) -> void:
 	if not can_propose_law(multiplayer.get_unique_id(), law_type):
 		return
@@ -3287,10 +3494,7 @@ func _apply_law(peer_id: int, law_type: String) -> void:
 	# 0.0.300: yasa sekmesi kapanmaz; her yasa türü (grup, vergi, anayasa,
 	# erken seçim) turda birer kez sunulur.
 	funds[peer_id] = funds_of(peer_id) - law_funds_cost(peer_id, law_type)
-	if CardPresets.is_tax_law(law_type):
-		tax_rounds[party_of(peer_id)] = round_number
-	else:
-		law_rounds[party_of(peer_id)] = round_number
+	tax_rounds[party_of(peer_id)] = round_number
 	var event := {"type": "law", "peer_id": peer_id, "law": law_type}
 	if _event_message != "":
 		event["message"] = _event_message
@@ -3649,91 +3853,14 @@ func _apply_propaganda(peer_id: int, target_peer_id: int, province_id: String) -
 ##   oy veren genel başkanlar: EVET hedefe, HAYIR karşıt gruba yaklaşır.
 ##   votes  : peer_id -> GovernmentManager.VOTE_*
 ##   gov_ids: yasa meclise geldiği andaki hükümet partileri
-func apply_law_result(proposer: int, law_type: String, votes: Dictionary, passed: bool, gov_ids: Array) -> void:
-	if not _is_authority():
+func apply_law_result(proposer: int, law_type: String, votes: Dictionary, passed: bool) -> void:
+	if not _is_authority() or not CardPresets.is_tax_law(law_type):
 		return
 	if passed:
 		stat_add(proposer, "laws")
-	if CardPresets.is_tax_law(law_type):
-		_apply_tax_stance(proposer, CardPresets.tax_law_level(law_type), votes)
-		_apply_law_ideology(proposer, law_type, votes, passed)
-		_apply_tax_result(proposer, CardPresets.tax_law_level(law_type), passed)
-		return
-	var law := CardPresets.law_data(law_type)
-	if law.is_empty():
-		return
-	var group: String = law["group"]
-	var opposite: String = law["opposite"]
-	var backlash := float(VoterGroups.data(group).get("law_backlash", 0.4))
-	# Yasayı OYUNCU sunar, etkiler PARTİSİNE yazılır.
-	var proposer_party := party_of(proposer)
-	var proposer_in_gov := gov_ids.has(proposer_party)
-	var party_votes := _party_vote_shares(votes)
-	var gain := (PublicOpinion.LAW_GROUP_GAIN_PASSED if passed else PublicOpinion.LAW_GROUP_GAIN_REJECTED)
-	var loss := gain
-	# GÜNDEM: gündemdeki gruba yasa sunanın kazancı büyür, kaybı aynı (+9 / −7).
-	if crisis_group() == group:
-		gain = PublicOpinion.LAW_CRISIS_GAIN_PASSED if passed else PublicOpinion.LAW_CRISIS_GAIN_REJECTED
-	# Memnuniyetsiz grubun talebini karşılamak daha çok seçmen getirir.
-	gain *= VoterModel.demand_mult(satisfaction_of(group))
-	var changes: Array = [
-		{"peer": proposer_party, "group": group, "amount": _own_effect(proposer_party, gain)},
-		{"peer": proposer_party, "group": opposite, "amount": -loss * backlash},
-	]
-	var crisis_parties: Array = []
-	if crisis_group() == group:
-		crisis_parties.append(proposer_party)
-	# Oy veren partiler (genel başkanın oyu parti çizgisidir).
-	for voter in votes.keys():
-		var voter_party := party_of(int(voter))
-		if voter_party == proposer_party or int(voter) != voter_party:
-			continue
-		match GovernmentManager.normalize_vote(votes[voter]):
-			GovernmentManager.VOTE_YES:
-				changes.append({"peer": voter_party, "group": group, "amount": _own_effect(voter_party, PublicOpinion.LAW_VOTE_YES_GAIN)})
-				changes.append({"peer": voter_party, "group": opposite, "amount": _own_effect(voter_party, -PublicOpinion.LAW_VOTE_YES_GAIN * backlash)})
-				if crisis_group() == group and not crisis_parties.has(voter_party):
-					crisis_parties.append(voter_party)
-				# İktidar partisi muhalefetin yasasına EVET: gündemi kaptırdı.
-				if gov_ids.has(voter_party) and not proposer_in_gov:
-					_add_national(voter_party, PublicOpinion.LAW_GOV_YES_ON_OPPOSITION, true)
-			GovernmentManager.VOTE_NO:
-				changes.append({"peer": voter_party, "group": opposite, "amount": _own_effect(voter_party, PublicOpinion.LAW_VOTE_NO_GAIN)})
-				changes.append({"peer": voter_party, "group": group, "amount": _own_effect(voter_party, -PublicOpinion.LAW_VOTE_NO_GAIN * backlash)})
-	_shift_law_groups(changes)
+	_apply_tax_stance(proposer, CardPresets.tax_law_level(law_type), votes)
 	_apply_law_ideology(proposer, law_type, votes, passed)
-	# KOALİSYON UYUMU: başbakanın partisinin yasasına hükümet ortağının oyu
-	# ulusal puana yansır (kısmi).
-	var pm_party := GovernmentManager.main_gov_peer_id
-	if proposer_party == pm_party and pm_party != -1:
-		for pid in party_votes.keys():
-			var partner := int(pid)
-			if partner == proposer_party or not gov_ids.has(partner):
-				continue
-			for entry in party_votes[pid]:
-				var weight := float(entry["weight"])
-				match int(entry["choice"]):
-					GovernmentManager.VOTE_YES:
-						_add_national(partner, PublicOpinion.LAW_PARTNER_YES_NATIONAL * weight)
-					GovernmentManager.VOTE_NO:
-						_add_national(partner, PublicOpinion.LAW_PARTNER_NO_NATIONAL * weight)
-						_add_national(pm_party, PublicOpinion.LAW_PM_PARTNER_NO_NATIONAL * weight)
-	var notes := ""
-	if crisis_group() == group:
-		_crisis_law_approval(votes, passed, gov_ids)
-	# KRİZE YANIT: krizin istediği gruba yasa sunan ya da EVET diyen kısmi ulusal destek kazanır.
-	if not crisis_parties.is_empty():
-		var names: PackedStringArray = []
-		for pid in crisis_parties:
-			_add_national(int(pid), PublicOpinion.CRISIS_RESPONSE_NATIONAL)
-			names.append(_party_name(int(pid)))
-		notes += L.t(" Krize yanıt verdi (seçmen kazandı): %s.") % ", ".join(names)
-	if passed:
-		notes += L.t(" %s +%d puan.") % [_actor_name(proposer), law_pass_score(proposer_in_gov)]
-		_ease_turmoil(proposer_party, PublicOpinion.TURMOIL_EASE_LAW)
-	_push_state({"type": "opinion", "peer_id": proposer, "message": L.t("%s %s — %s, %s seçmeninde güçlendi%s; %s seçmeninde biraz kaybetti.%s") % [
-		law["title"], L.t("KABUL EDİLDİ") if passed else L.t("reddedildi"), _party_name(proposer), law["group_title"],
-		"" if passed else L.t(" (vaat olarak, az)"), VoterGroups.title(opposite), notes]})
+	_apply_tax_result(proposer, CardPresets.tax_law_level(law_type), passed)
 
 ## VERGİ YASASI TUTUMU (0.0.321): yasa geçse de geçmese de, SUNAN parti o
 ## kademenin vergi etkisini TAX_PROPOSER_TURNS sıra hükümetteymiş gibi (tek
@@ -3824,11 +3951,6 @@ func agenda_rounds_left() -> int:
 func agenda_groups() -> Array:
 	var group := crisis_group()
 	return [] if group == "" else [group]
-
-## Bu yasa gündemdeki grup için mi?
-func law_on_agenda(law_type: String) -> bool:
-	var law := CardPresets.law_data(law_type)
-	return not law.is_empty() and agenda_groups().has(String(law["group"]))
 
 ## Yeni turun gündemi takvimden: ilk seçimden sonraki turdan itibaren
 ## AGENDA_ROUNDS tur gündem (her tur farklı çift), AGENDA_GAP tur ara.
@@ -4012,7 +4134,6 @@ const NATIONAL_PROMOTE := [0.15, 0.05]
 ## Kazanılan seçmen başına karşıt gruba uygulanan temel baskı. Yasa
 ## etkisi daha yüksek; mevcut tabanın sadakati gerçek kaybı belirler.
 const OPPOSITE_LOSS := 3.0 / 5.0
-const LAW_OPPOSITE_LOSS := 1.0
 ## KEMİK KİTLE (0.0.362): 3. seviye seçmenin çalınması ve seviye düşmesi
 ## bu kadarına iner (yaklaşık üç kat zor kaybedilir).
 const VB_CORE_HOLD := 0.35
@@ -4586,24 +4707,22 @@ func apply_ideology_move(peer_id: int, kind: String, direction: Vector2, scale: 
 ## geçerse grupların memnuniyeti de değişir.
 func _apply_law_ideology(proposer: int, law_type: String, votes: Dictionary, passed: bool) -> void:
 	var direction := PoliticalMoves.law_direction(law_type)
-	var kind := "tax" if CardPresets.is_tax_law(law_type) else ("law" if passed else "law_rejected")
-	var vote_kind := "tax_vote" if kind == "tax" else "law_vote"
 	var touched: Array = PoliticalMoves.law_social(law_type)
 	var pleased: Array = []
 	for item in touched:
 		if float(VoterBalance.SOCIAL[item["key"]][0]) > 0.0:
 			pleased.append(String(item["group"]))
 	if not direction.is_zero_approx():
-		apply_ideology_move(proposer, kind, direction, 1.0, "", pleased)
+		apply_ideology_move(proposer, "tax", direction, 1.0, "", pleased)
 		for voter in votes.keys():
 			var pid := party_of(int(voter))
 			if pid == party_of(proposer) or int(voter) != pid:
 				continue
 			match GovernmentManager.normalize_vote(votes[voter]):
 				GovernmentManager.VOTE_YES:
-					apply_ideology_move(pid, vote_kind, direction)
+					apply_ideology_move(pid, "tax_vote", direction)
 				GovernmentManager.VOTE_NO:
-					apply_ideology_move(pid, vote_kind, -direction)
+					apply_ideology_move(pid, "tax_vote", -direction)
 	if passed:
 		for item in touched:
 			add_social(String(item["group"]), String(item["key"]))
@@ -4732,8 +4851,10 @@ func _passive_voters() -> void:
 	_refresh_pull()
 	var parties := _vb_parties()
 	var trust := {}
+	var idle := {}
 	for pid in parties:
 		trust[pid] = consistency_of(pid)
+		idle[pid] = VoterModel.vitality_leak(society.vitality_of(pid))
 	for pi in _province_ids.size():
 		for gi in VB_GROUPS:
 			var i := _vb_i(pi, gi, 0)
@@ -4743,7 +4864,7 @@ func _passive_voters() -> void:
 				var arr: PackedFloat32Array = voter_base[pid]
 				cells[pid] = [arr[i], arr[i + 1], arr[i + 2]]
 				pull[pid] = (_pull[pid] as PackedFloat32Array)[pi * VB_GROUPS + gi]
-			var next := VoterModel.passive_step(cells, _vb_undecided(pi, gi), pull, trust, country.satisfaction_of(VoterGroups.GROUP_IDS[gi]))
+			var next := VoterModel.passive_step(cells, _vb_undecided(pi, gi), pull, trust, country.satisfaction_of(VoterGroups.GROUP_IDS[gi]), idle)
 			for pid in parties:
 				var arr: PackedFloat32Array = voter_base[pid]
 				for level in VB_LEVELS:
@@ -4827,7 +4948,7 @@ func _shift_law_groups(changes: Array) -> Array:
 			result.append_array(PartyManager.apply_group_deltas([change]))
 			continue
 		if amount > 0.0:
-			result.append({"peer": pid, "group": group, "delta": _vb_national_group(pid, group, amount, NATIONAL_PROMOTE, false)})
+			result.append({"peer": pid, "group": group, "delta": _vb_national_group(pid, group, amount, [0.0, 0.0], false)})
 		elif amount < 0.0:
 			result.append({"peer": pid, "group": group, "delta": _vb_national_loss(pid, group, -amount)})
 	return result
@@ -5151,36 +5272,11 @@ func _finish_round_if_needed(wrapped: bool) -> void:
 		# Örn. turun son hamlesi gensoru ya da yasaydı: oylama bitince tur kapanacak.
 		_round_end_pending = true
 		return
-	_close_round()
-
-## TURUN KAPANIŞI: herkes oynadı. Yasama turunda ortak MECLİS aşaması açılır ve
-## sıradaki yasalar tek tek oylanır; oylama sürerken tur sonu bekler ve
-## on_block_state_changed buraya döner. Sıra bitince tur sonu işlenir.
-func _close_round() -> void:
-	if has_parliament_stage():
-		_set_round_stage(STAGE_PARLIAMENT)
-		_round_end_pending = true
-		while not parliament_queue.is_empty():
-			var item: Dictionary = parliament_queue.pop_front()
-			var peer_id := int(item["peer"])
-			if not turn_order.has(peer_id) or not has_seats(peer_id):
-				continue
-			if GovernmentManager.submit_law(peer_id, String(item["law"])) and is_turn_blocked():
-				return
 	_finish_round()
 
-## Bu turun sonunda ortak meclis aşaması var mı (yasama turu ve kurulu meclis)?
+## Bu turda yasama toplantısı var mı (yasama turu ve kurulu meclis)?
 func has_parliament_stage() -> bool:
 	return not last_seats.is_empty() and TurnPhases.period(round_number) == TurnPhases.LEGISLATIVE
-
-## Yasayı bu turun ortak meclis aşamasına bırakır (host). Şimdilik arayüz
-## kullanmaz: mevcut yasalar sunulduğu anda oylanmaya devam eder.
-func queue_parliament_vote(peer_id: int, law_type: String) -> bool:
-	if not _is_authority() or not has_parliament_stage() or not has_seats(peer_id) \
-			or not round_stage in [STAGE_ROUND_START, STAGE_MOVES] or not CardPresets.is_law_card(law_type):
-		return false
-	parliament_queue.append({"peer": peer_id, "law": law_type})
-	return true
 
 ## Bu turdan (dahil) oyun sonuna kadar kalan seçim sayısı (mevcut takvimle).
 func remaining_elections() -> int:
@@ -5330,7 +5426,6 @@ func record_axis_positions(step: int = -1) -> void:
 func _finish_round() -> void:
 	_round_end_pending = false
 	_set_round_stage(STAGE_ROUND_END)
-	parliament_queue = []
 	_release_secret_news()
 	# Makam puanları yeni turun BAŞINDA, seçim yoksa yazılır (0.0.374, bkz.
 	# GovernmentManager.award_round_scores).
@@ -5338,6 +5433,7 @@ func _finish_round() -> void:
 	_apply_tax_tick()
 	round_number += 1
 	_cabinet_due_round = round_number
+	_legislature_due_round = round_number
 
 	# Tur sonu: ham karışıklık 0'a kırpılır (turmoil_of) ve söner.
 	for peer_id in turmoil.keys():
@@ -5427,7 +5523,7 @@ func _finish_round() -> void:
 			_open_disaster_scene(_disaster_due)
 		_push_state({"type": "round"})
 		_disaster_advance()
-		_maybe_open_cabinet()
+		_open_meetings()
 	_schedule_agenda()
 
 ## SEÇİM (0.0.284): sandıkta yalnız seçmen tabanı sayılır (bkz. ElectionModel):
@@ -5614,8 +5710,8 @@ func on_block_state_changed(after_vote: bool = false) -> void:
 		_finish_final_election()
 		return
 	if not _round_end_pending:
-		_maybe_open_cabinet()
-		if cabinet_stage() != "":
+		_open_meetings()
+		if is_turn_blocked():
 			return
 	# Oylama bitince sıra süresi BAŞTAN başlamaz: oylama sırasında durmuştu,
 	# kaldığı yerden sürer (bitmek üzereyse kısa bir pay tanınır).
@@ -5624,7 +5720,7 @@ func on_block_state_changed(after_vote: bool = false) -> void:
 	else:
 		_turn_time_left = GameRules.TURN_TIMEOUT
 	if _round_end_pending:
-		_close_round()
+		_finish_round()
 	else:
 		_push_state({"type": "timer"})
 	# Yasa/gensoru son parayla verildiyse oylama bitince sıra devreder.
@@ -5918,7 +6014,8 @@ func _rekey_party(old_id: int, new_id: int, new_member: int) -> void:
 	for desk in cabinet_desks():
 		if int(desk["party"]) == old_id:
 			desk["party"] = new_id
-	for table in [populism, turmoil, law_rounds, axis_history,
+	_rekey_legislature(old_id, new_id)
+	for table in [populism, turmoil, axis_history,
 			miting_fatigue, election_groups,
 			national_list, last_seats, election_seats, last_vote_shares, previous_vote_shares]:
 		if table.has(old_id):
@@ -5969,7 +6066,6 @@ func _pack_state(include_results: bool) -> Dictionary:
 		"society": society.pack(),
 		"last_turnout": last_turnout,
 		"turn_flow": turn_flow,
-		"law_rounds": law_rounds,
 		"tax_rounds": tax_rounds,
 		"constitution_rounds": constitution_rounds,
 		"populism": populism,
@@ -6007,6 +6103,7 @@ func _pack_state(include_results: bool) -> Dictionary:
 		"approval": approval,
 		"invest_requests": invest_requests,
 		"cabinet": cabinet,
+		"legislature": legislature,
 		"funds": funds,
 		"game_finished": game_finished,
 		"final_ranking": final_ranking,
@@ -6047,7 +6144,6 @@ func _apply_state(state: Dictionary) -> void:
 	last_turnout = float(state.get("last_turnout", 0.0))
 	turn_flow = state.get("turn_flow", {})
 	_turn_serial = maxi(_turn_serial, int(turn_flow.get("serial", 0)))
-	law_rounds = state.get("law_rounds", {})
 	tax_rounds = state.get("tax_rounds", {})
 	constitution_rounds = state.get("constitution_rounds", {})
 	populism = state.get("populism", {})
@@ -6091,6 +6187,7 @@ func _apply_state(state: Dictionary) -> void:
 	cabinet = state.get("cabinet", {})
 	if not cabinet.has("desks"):  # 0.0.410 öncesi: dosya akışı
 		cabinet = {}
+	legislature = state.get("legislature", {})
 	# PARTİ KASASI (milyon ¤). 0.0.166 öncesi durumda alan "mana" adındaydı;
 	# para ölçeği eski değerlerle birebir kurulduğu için (bkz. GameRules) değer
 	# aynen taşınır. İkisi de yoksa boş başlar (herkes 0).
@@ -6335,6 +6432,8 @@ func _emit_post_event(event: Dictionary) -> void:
 		economy_event.emit(event["econ"])
 	if type in ["cabinet", "round", "full"]:
 		cabinet_changed.emit()
+	if type in ["legislature", "cabinet", "round", "full"]:
+		legislature_changed.emit()
 	if type in ["disaster", "aid", "round", "election", "full"]:
 		disaster_changed.emit()
 	if event.has("message"):
@@ -6453,6 +6552,12 @@ func _request_action_choice(index: int, choice: int) -> void:
 	if not MultiplayerManager.is_host:
 		return
 	_apply_action_choice(multiplayer.get_remote_sender_id(), index, choice)
+
+@rpc("any_peer", "reliable")
+func _request_bill_choice(choice: int) -> void:
+	if not MultiplayerManager.is_host:
+		return
+	_apply_bill_choice(multiplayer.get_remote_sender_id(), choice)
 
 @rpc("any_peer", "reliable")
 func _request_action_judgement(index: int, accept: bool) -> void:

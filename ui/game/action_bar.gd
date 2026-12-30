@@ -106,7 +106,7 @@ func hand_target() -> Vector2:
 func _refresh_middle() -> void:
 	UiKit.clear(_middle)
 	_vote_time = null
-	if GovernmentManager.is_voting():
+	if GovernmentManager.is_voting() and not GovernmentManager.is_bill():
 		_build_vote()
 		return
 	for id in RoleProfile.moves(ctx.me()):
@@ -190,25 +190,18 @@ func _build_vote() -> void:
 		return
 	var votes := UiKit.hbox(4)
 	votes.alignment = BoxContainer.ALIGNMENT_CENTER
-	_vote_button(votes, L.t("EVET"), GovernmentManager.VOTE_YES, UiSkin.POSITIVE, "check", summary["yes_target"])
+	_vote_button(votes, L.t("EVET"), GovernmentManager.VOTE_YES, UiSkin.POSITIVE, "check")
 	if not GovernmentManager.is_coalition_stage():
-		_vote_button(votes, L.t("ÇEKİMSER"), GovernmentManager.VOTE_ABSTAIN, &"", "dash", "")
-	_vote_button(votes, L.t("HAYIR"), GovernmentManager.VOTE_NO, UiSkin.DANGER, "x", summary["no_target"])
+		_vote_button(votes, L.t("ÇEKİMSER"), GovernmentManager.VOTE_ABSTAIN, &"", "dash")
+	_vote_button(votes, L.t("HAYIR"), GovernmentManager.VOTE_NO, UiSkin.DANGER, "x")
 	_middle.add_child(votes)
 
-func _vote_button(parent: Control, text: String, choice: int, kind: StringName, icon: String, target: String) -> void:
+func _vote_button(parent: Control, text: String, choice: int, kind: StringName, icon: String) -> void:
 	var button := UiKit.button(text, func(): GovernmentManager.cast_vote(choice), kind, icon)
 	button.custom_minimum_size = Vector2(84, 46)
 	button.size_flags_vertical = SIZE_SHRINK_CENTER
 	button.add_theme_font_size_override("font_size", UiTheme.FS_SMALL)
 	button.set_meta("vote", choice)
-	if target != "":
-		# Bu oy hedeflediğin seçmen grubuna yarar.
-		button.tooltip_text = L.t("Hedefin: %s") % VoterGroups.title(target)
-		var mark := UiKit.icon("target", 12, UiTheme.ON_COLOR)
-		mark.position = Vector2(4, 4)
-		mark.size = Vector2(12, 12)
-		button.add_child(mark)
 	parent.add_child(button)
 
 ## Evet soldan, hayır sağdan dolar; çizgi geçme sınırıdır.

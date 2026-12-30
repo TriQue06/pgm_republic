@@ -4,12 +4,11 @@ extends GameView
 ## hazırlanır. Sıra başkasındayken de bakılabilir; hamle yapılamaz.
 
 const LIST := ""
-const ICONS := {"censure": "x", "group": "people", "tax": "coin", "constitution": "news", "early": "ballot"}
+const ICONS := {"censure": "x", "tax": "coin", "constitution": "news", "early": "ballot"}
 const ARTICLES := {"presidential": "Hükümet sistemi", "threshold": "Seçim barajı", "seat_method": "Sayım",
 	"province_seats": "İl vekili", "national_seats": "Ülke vekili"}
 
 var page := LIST
-var _group := ""
 var _tax := -1
 var _draft := {}
 
@@ -18,7 +17,6 @@ func title() -> String:
 
 func open(arg: Dictionary) -> void:
 	page = String(arg.get("page", LIST))
-	_group = String(arg.get("group", ""))
 	_tax = -1
 	_draft = {}
 
@@ -31,8 +29,6 @@ func go_back() -> void:
 
 func build() -> void:
 	match page:
-		"group":
-			_build_group()
 		"tax":
 			_build_tax()
 		"constitution":
@@ -46,8 +42,6 @@ func _title_of(id: String) -> String:
 	match id:
 		"censure":
 			return L.t("Gensoru")
-		"group":
-			return L.t("Grup yasası")
 		"tax":
 			return L.t("Vergi yasası")
 		"constitution":
@@ -58,7 +52,7 @@ static func cost_of(id: String) -> float:
 	match id:
 		"censure":
 			return GameRules.CENSURE_FUNDS_COST
-		"group", "tax":
+		"tax":
 			return GameRules.LAW_FUNDS_COST
 		"early":
 			return GameRules.EARLY_ELECTION_FUNDS_COST
@@ -66,7 +60,7 @@ static func cost_of(id: String) -> float:
 
 ## Gensoru başkanlık döneminde yoktur.
 static func entries() -> Array:
-	var out: Array = ["group", "tax", "constitution", "early"]
+	var out: Array = ["tax", "constitution", "early"]
 	if CardManager.president == -1 and CardManager.finalists.is_empty():
 		out.push_front("censure")
 	return out
@@ -80,6 +74,7 @@ func _build_list() -> void:
 		var total := maxi(1, GovernmentManager.total_seats())
 		add_child(UiKit.kv(L.t("Hükümet"), "%d / %d" % [seats, total], UiTheme.TEXT if seats * 2 > total else UiTheme.WARN, "gov"))
 		add_child(UiKit.meter([[float(seats) / total, UiTheme.ACCENT]], 5.0, 0.5))
+	add_child(LawsView.button(ctx))
 	section(L.t("Hamleler"))
 	for id in entries():
 		var key := String(id)
@@ -111,8 +106,6 @@ static func block_reason(id: String) -> String:
 	match id:
 		"censure":
 			allowed = CardManager.can_censure(me)
-		"group":
-			allowed = CardManager.can_propose_law(me, CardPresets.law_type(String(VoterGroups.GROUP_IDS[0])))
 		"tax":
 			allowed = CardManager.can_propose_tax_law(me)
 		"constitution":
@@ -139,9 +132,6 @@ static func block_reason(id: String) -> String:
 				return L.t("Hükümet partisi gensoru veremez.")
 			if not GovernmentManager.has_government():
 				return L.t("Kurulmuş bir hükümet yok.")
-		"group":
-			if CardManager.has_proposed_law_this_round(me, "group"):
-				return L.t("Partin bu dönem grup yasası sundu.")
 		"tax":
 			return CardManager.tax_law_block_reason(me)
 		"constitution":
@@ -199,27 +189,6 @@ func _effects(law_type: String) -> void:
 		triangle.arrow = [changes["from"], changes["to"]]
 		add_child(triangle)
 	add_child(EffectChips.row(changes))
-
-func _build_group() -> void:
-	var crisis := CardManager.crisis_group()
-	section(L.t("Seçmen grubu"))
-	var values := {}
-	for group in VoterGroups.GROUP_IDS:
-		values[group] = CardManager.satisfaction_of(String(group))
-	add_child(GameParts.groups(values, {"percent": false, "scale": 100.0, "selected": [_group], "targets": TargetHelper.groups,
-		"pick": func(group: String):
-			_group = group
-			rebuild()}))
-	if crisis != "":
-		add_child(UiKit.kv(L.t("Kriz"), VoterGroups.title(crisis), UiTheme.BAD, "bolt"))
-	if _group != "":
-		_effects(CardPresets.law_type(_group))
-	add_child(UiKit.kv(L.t("Geçerse"), L.t("+%d puan") % CardManager.law_pass_score(CardManager.is_government_party(ctx.me())), UiTheme.OK, "target"))
-	var reason := block_reason("group")
-	if reason == "" and _group == "":
-		reason = L.t("Önce bir grup seç.")
-	var group := _group
-	_submit_bar(L.t("çoğunluk"), reason, func(): CardManager.propose_law(CardPresets.law_type(group)), cost_of("group"))
 
 func _build_tax() -> void:
 	var current := CardManager.tax_level()

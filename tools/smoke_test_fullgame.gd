@@ -141,7 +141,6 @@ func _initialize() -> void:
 	gm._apply_vote(2, gm.VOTE_NO)
 	gm._apply_vote(3, gm.VOTE_NO)
 	check("2/3 yoksa reddedilir", is_equal_approx(mm.election_threshold, 7.0), gm.last_resolution_reason)
-	cm.law_rounds = {}
 	cm.constitution_rounds = {}
 	cm._start_turn_flow(1)  # 0.0.246: yasa sekmesi sırada bir teklifle kapanır; yeni sıra
 	cm._apply_constitution_proposal(1, {"threshold": 3.0, "interval": 6})
@@ -155,13 +154,13 @@ func _initialize() -> void:
 		"son %d kalan %d" % [GameRules.MAX_ROUNDS, cm.remaining_elections()])
 	check("ayni donemde ikinci yasa hakki yok", not cm.can_propose_constitution(1))
 	# 0.0.300: yasa sekmesi kapanmaz; her yasa türü turda birer kez.
-	check("anayasadan sonra ayni turda grup yasasi hala sunulabilir", not cm.parliament_closed_stages(1).has("law"))
+	check("anayasadan sonra ayni turda vergi yasasi hala sunulabilir", not cm.parliament_closed_stages(1).has("law"))
 	cm._start_turn_flow(1)
-	check("ayni donemde sonraki sirasinda grup yasasini sunabilir", cm.can_propose_law(1, cp.law_type("isci")),
-		"grup %s vergi %s anayasa %s" % [cm.has_proposed_law_this_round(1, "group"), cm.has_proposed_law_this_round(1, "tax"), cm.has_proposed_law_this_round(1, "constitution")])
-	cm._apply_law(1, cp.law_type("isci"))
-	check("grup yasasi sunuldu, anayasa hakki ayrica kullanilmis", cm.has_proposed_law_this_round(1, "group") and cm.has_proposed_law_this_round(1, "constitution"))
-	check("ayni turda ikinci grup yasasi yok", not cm.can_propose_law(1, cp.law_type("isveren")))
+	check("ayni donemde sonraki sirasinda vergi yasasini sunabilir", cm.can_propose_law(1, cp.tax_law_type(Economy.TAX_HIGH)),
+		"vergi %s anayasa %s" % [cm.has_proposed_law_this_round(1, "tax"), cm.has_proposed_law_this_round(1, "constitution")])
+	cm._apply_law(1, cp.tax_law_type(Economy.TAX_HIGH))
+	check("vergi yasasi sunuldu, anayasa hakki ayrica kullanilmis", cm.has_proposed_law_this_round(1, "tax") and cm.has_proposed_law_this_round(1, "constitution"))
+	check("ayni turda ikinci vergi yasasi yok", not cm.can_propose_law(1, cp.tax_law_type(Economy.TAX_LOW)))
 	# Oylama bitince sira suresi bastan baslamaz.
 	cm._turn_time_left = 3.0
 	gm._apply_vote(1, gm.VOTE_YES)

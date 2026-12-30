@@ -96,14 +96,12 @@ static func do_action(bot: int) -> Dictionary:
 	# Devletten ödenen hamle (yatırım) kasayı değiştirmez: hazine de izlenir.
 	var treasury_before := CardManager.state_treasury()
 	var hand_before: int = CardManager.inventories.get(bot, []).size()
-	var laws_before := [CardManager.has_proposed_law_this_round(bot, "group"), CardManager.has_proposed_law_this_round(bot, "tax"), CardManager.has_proposed_law_this_round(bot, "constitution")]
+	var laws_before := [CardManager.has_proposed_law_this_round(bot, "tax"), CardManager.has_proposed_law_this_round(bot, "constitution")]
 	var blocked_before := CardManager.is_turn_blocked()
 	var closed_before := CardManager.parliament_closed_stages(bot).size()
 	match String(action["type"]):
 		"law":
 			CardManager._apply_law(bot, String(action["law"]))
-			if CardManager.has_proposed_law_this_round(bot, "tax" if CardPresets.is_tax_law(String(action["law"])) else "group"):
-				BotBrain.note_law(bot, String(action["law"]))
 		"constitution":
 			CardManager._apply_constitution_proposal(bot, action["payload"])
 			if CardManager.has_proposed_law_this_round(bot, "constitution"):
@@ -142,7 +140,7 @@ static func do_action(bot: int) -> Dictionary:
 	var applied: bool = CardManager.funds_of(bot) != funds_before or CardManager.current_turn_peer_id() != bot \
 		or CardManager.state_treasury() != treasury_before \
 		or CardManager.inventories.get(bot, []).size() != hand_before \
-		or [CardManager.has_proposed_law_this_round(bot, "group"), CardManager.has_proposed_law_this_round(bot, "tax"), CardManager.has_proposed_law_this_round(bot, "constitution")] != laws_before \
+		or [CardManager.has_proposed_law_this_round(bot, "tax"), CardManager.has_proposed_law_this_round(bot, "constitution")] != laws_before \
 		or CardManager.is_turn_blocked() != blocked_before \
 		or CardManager.parliament_closed_stages(bot).size() != closed_before
 	return action if applied else {}

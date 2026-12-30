@@ -38,6 +38,9 @@ func _play(rounds: int) -> void:
 			if gm.phase == gm.Phase.FORMING:
 				gm.tick(GameRules.FORMATION_TIMEOUT + 100.0)
 			continue
+		if cm.cabinet_stage() != "" or cm.legislature_stage() != "":
+			cm.tick(100.0)
+			continue
 		var bot: int = cm.current_turn_peer_id()
 		if bot != last_bot:
 			last_bot = bot

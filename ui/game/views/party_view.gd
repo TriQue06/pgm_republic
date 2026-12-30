@@ -2,6 +2,8 @@ class_name PartyView
 extends GameView
 ## PARTİ: sandık, ideoloji, seçmen grupları; kendi partinde üye işlemleri.
 
+const VITALITY_ICONS := {"propose": "parl", "abstain": "dash", "skip": "next"}
+
 var peer_id := -1
 
 func title() -> String:
@@ -80,9 +82,29 @@ func _ideology(pid: int, own: bool) -> void:
 	if pole != "":
 		add_child(UiKit.kv(Ideology.title(pole), L.pct(float(Ideology.leans(at)[pole]) * 100.0, 0), UiSkin.readable(Ideology.color(pole)), "tri"))
 	add_child(UiKit.kv(L.t("Tutarlılık"), L.pct(CardManager.consistency_of(peer_id) * 100.0, 0), UiTheme.TEXT, "shield"))
+	_vitality(pid)
 	var loyalty := CardManager.visible_loyalty(ctx.me(), pid)
 	if loyalty >= 0.0:
 		add_child(UiKit.kv(L.t("Sadakat"), L.pct(loyalty, 0), UiTheme.TEXT, "heart"))
 	var strength := CardManager.known_strength(ctx.me(), pid) if own else -1.0
 	if strength >= 0.0:
 		add_child(UiKit.kv(L.t("Seçmen gücü"), L.pct(strength, 1), UiTheme.TEXT, "people"))
+
+## Canlılık: değer, seçmen sızıntısı ve son değişimler.
+func _vitality(pid: int) -> void:
+	var value := CardManager.society.vitality_of(pid)
+	var leak := VoterModel.vitality_leak(value)
+	var row := UiKit.kv(L.t("Canlılık"), str(roundi(value)), UiTheme.BAD if leak > 0.0 else UiTheme.TEXT, "bolt")
+	row.set_meta("vitality", true)
+	add_child(row)
+	add_child(UiKit.meter([[value / 100.0, UiTheme.BAD if leak > 0.0 else UiTheme.ACCENT]], 5.0, LawBalance.VITALITY_SAFE / 100.0))
+	if leak > 0.0:
+		add_child(UiKit.note(L.t("Düşük canlılık: her tur yeni seçmeninin %s kadarı kararsızlaşır.") % L.pct(leak * 100.0, 1), UiTheme.BAD, UiTheme.FS_TINY))
+	var log := UiKit.flow(5)
+	for entry in CardManager.society.vitality_log.get(pid, []):
+		var chip := EffectChips.chip(UiKit.icon(VITALITY_ICONS.get(entry[1], "bolt"), 13, UiTheme.TEXT_MUTED), EffectChips.signed(float(entry[2]), 0), float(entry[2]))
+		LawParts.tip(chip, "%s · %s" % [L.t("%d. tur") % int(entry[0]), {"propose": L.t("Yasa teklif etti"), "abstain": L.t("Çekimser kaldı"),
+			"skip": L.t("Teklif hakkını kullanmadı")}.get(entry[1], "")])
+		log.add_child(chip)
+	if log.get_child_count() > 0:
+		add_child(log)

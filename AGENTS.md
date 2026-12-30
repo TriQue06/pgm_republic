@@ -29,7 +29,7 @@
 - Ülke parametrelerinin tek sahibi `CardManager.country` (`scripts/country_state.gd`): göstergeler (enflasyon, işsizlik), bütçe (`cm.economy` buraya yönlenir), grup memnuniyetleri, süren etkiler, sicil (`laws`, `promises`, `actions`). Değerleri başka yerde saklamayın.
 - Yeni gösterge: `INDICATORS`'a satır ekleyin; kayıt, ağ, sınır ve etki kendiliğinden çalışır. Yasa / karar etkisi: `CardManager.apply_country_effect({"param", "amount", "rounds", "group"})`; `rounds` 0 ise hemen, değilse her tur sonunda işler.
 - Hükümet onayı saklanmaz: `approval_value()` grup memnuniyetlerinin nüfus ağırlıklı ortalamasıdır. `cm.approval` yalnız geçmişi ve bekleyen oy olaylarını tutar.
-- Göstergeler arası etki formülü yoktur. Sicilde yalnız icraatlar yazılır (kabine); yasa ve vaat listeleri boştur.
+- Göstergeler arası etki formülü yoktur. Sicilde icraatlar (kabine) ve yasalar (yasama) yazılır; vaat listesi boştur.
 - Vergi dört kademedir (`Economy.TAX_VERY_LOW` … `TAX_HIGH`); sayı yerine sabitleri kullanın. 0.0.409 öncesi kayıtları `CountryState.from_legacy` taşır.
 
 ## Kabine (0.0.410)
@@ -39,6 +39,15 @@
 - Etkin icraatın ulusal etkisi `country.advance`'te, partilere siyasi etkisi `CardManager._action_round`'da kayıttan okunur; başka yere kopyalamayın. Seçimde `country.end_term()` etkiyi bitirir, kayıt kalır.
 - Hükümetin ideolojisi `society.government`: kuruluşta ortakların görev ağırlıklı ortası, kabulde icraatın yönüne kayar, her tur ortakları çeker.
 - Sicil ağda ayrı anahtarla (`country_records`) gider.
+
+## Yasama (0.0.411)
+
+- Yasama turunda sıra: afet, kabine, yasama toplantısı, hamleler. Kampanyada ve meclis yokken toplantı yoktur. Akış `CardManager` "YASAMA" bölümünde (`legislature`: draft / vote / result), üretim `scripts/law_actions.gd` (saf fonksiyonlar), bütün katsayılar `scripts/law_balance.gd`, ekran `ui/game/legislature_meeting.gd`, ortak parçalar `law_parts.gd`, liste `ui/game/views/laws_view.gd`.
+- Yasa = ideoloji (tür belirler) × konu × 1-2 hedef grup × büyüklük. Yeni konu `TOPICS`, yeni tür `KINDS`; her ideoloji sekiz grubu ve karşıt olmayan bütün ikilileri kapsamalıdır (`smoke_test_legislature` dener). Kimlik `tür:konu`, geri alma `repeal:tür:konu`.
+- Oylama `GovernmentManager.submit_bill` (`proposal_law` "bill:" ile başlar, `is_bill()`); vergi, anayasa, erken seçim ve gensoru ayrı hamle olarak kalır. Sonuç yalnız `apply_bill_result`'ta ve bir kez uygulanır: tutum etkisi her zaman, ek destek, memnuniyet, seçmen ideolojisi ve yürürlük yalnız yasa geçerse.
+- Yasa etkisi kabul anında işler, sonraki turlarda tekrar etmez; seçim ve hükümet değişikliği yasayı kaldırmaz. Yürürlük sicildeki `status`'tan okunur (`country.active_laws()`).
+- Oyuncunun gördüğü ve botun hesapladığı etki aynı yerden gelir: `MoveRules.bill_preview`. Partilerin gerçek seçmen değişimi yayınlanmaz.
+- Canlılık `society.vitality` (0-100, herkese açık): faaliyet miktarları `LawBalance.VITALITY`; yeni faaliyet için oraya satır ekleyip `society.add_vitality` çağırın. Düşük canlılık `VoterModel.vitality_leak` ile yalnız yeni seçmeni pasif harekette kaybettirir.
 
 ## Seçmen ve ideoloji (0.0.406)
 
@@ -61,7 +70,7 @@
 
 - Duman testleri: `godot --headless --path . --script res://tools/smoke_test_<ad>.gd`. Testler oyuncu verisi klasörüne yazabilir: `APPDATA` değişkenini geçici bir klasöre yönlendirin.
 - Ağ testleri aynı anda başlatılan ayrı süreçlerdir (`-- --role=...`): `net_test` (host, client), `net_rejoin_test` (host, victim, spy), `net_secrets_test` (host, owner, spy). Röle: `relay-server` içinde `node --test`.
-- Turları elle döndüren testlerde afet kriz ekranı ve kabine toplantısı oyunu durdurur: `cm.tick` çağırın ya da `cm.disaster_scenes = false` / `cm.cabinet_meetings = false` yapın. Pasif oy hareketini ayırmak için `cm.society_rounds = false`.
+- Turları elle döndüren testlerde afet kriz ekranı, kabine ve yasama toplantısı oyunu durdurur: `cm.tick` çağırın ya da `cm.disaster_scenes = false` / `cm.cabinet_meetings = false` / `cm.legislature_meetings = false` yapın. Pasif oy hareketini ayırmak için `cm.society_rounds = false`.
 - Autoload kullanan sınıflara (VoterModel, MoveRules, PoliticalMoves) test betiğinden doğrudan başvurmayın, `load()` ile alın; yoksa derlenmez.
 - Bot hamlesi ölçen testte `skill_variance = false` yapın ve botun paketlerini boşaltın (`cm.inventories[id] = []`); ilk oyuncuya rastgele bedava paket gelir, bot önce onu açar.
 - Arayüz: `smoke_test_ui` (her görünüm ve hamle gerçek tıklamayla, beş çözünürlük) ve `smoke_test_ui_game` (menüden oyun sonuna kadar yalnız tıklayarak; yaklaşık 2 dakika).

@@ -66,6 +66,7 @@ func _initialize() -> void:
 	cm = root.get_node("CardManager")
 	cm.enforce_turn_flow = false
 	cm.cabinet_meetings = false
+	cm.legislature_meetings = false
 	cm.society_rounds = false  # pasif oy hareketi ayrı testte (smoke_test_society)
 	gm = root.get_node("GovernmentManager")
 	cp = root.get_node("CardPresets")
@@ -124,31 +125,13 @@ func _initialize() -> void:
 
 	print("=== 3) KRİZ YASASI ===")
 	new_game()
+	var LA = load("res://scripts/law_actions.gd")
+	var bill: Dictionary = LA.build("guarantee", "work", ["isci"], 1)
+	var plain: Dictionary = cm.bill_satisfaction(bill)
 	cm.agenda = {"type": "kriz_isci", "until": cm.round_number + 1}
-	var law: String = cp.law_type("isci")
-	cm.apply_law_result(3, law, {1: 1, 2: 1, 3: 1}, true, [1, 2])
-	var items: Array = cm.approval["pending"]
-	check("kriz yasası geçti: olumlu onay olayı", items.size() == 1 and float(items[0]["amount"]) > 0.0)
-	cm._finish_round()
-	var all_yes: float = cm.voter_total(2)
-	new_game()
-	cm.agenda = {"type": "kriz_isci", "until": cm.round_number + 1}
-	cm.apply_law_result(3, law, {1: 1, 2: -1, 3: 1}, true, [1, 2])
-	var no_item: Dictionary = (cm.approval["pending"] as Array)[1]
-	check("ortağın HAYIR'ı yalnız ona yazılır", int(no_item["peer"]) == 2)
-	cm._finish_round()
-	check("ortak HAYIR dedi: seçmeni EVET dediğinden az", cm.voter_total(2) < all_yes, "%.1f < %.1f" % [cm.voter_total(2), all_yes])
-	new_game()
-	cm.agenda = {"type": "kriz_isci", "until": cm.round_number + 1}
-	cm.apply_law_result(3, law, {1: -1, 2: -1, 3: 1}, false, [1, 2])
-	var pending_sum := 0.0
-	for item in cm.approval["pending"]:
-		pending_sum += float(item["amount"])
-	check("hükümet krizli grubun yasasına HAYIR: ağır olumsuz onay olayı", pending_sum <= PublicOpinion.APPROVAL_CRISIS_LAW_NO, str(pending_sum))
-	new_game()
+	var urgent: Dictionary = cm.bill_satisfaction(bill)
+	check("krizdeki gruba yarayan yasa daha çok memnun eder, karşıtta fark yok", urgent["isci"] > plain["isci"] and near(urgent["isveren"], plain["isveren"], 0.001))
 	cm.agenda = {}
-	cm.apply_law_result(3, cp.law_type("ilerici"), {1: -1, 2: -1, 3: 1}, false, [1, 2])
-	check("gündem dışı yasa onay olayı yazmaz", (cm.approval.get("pending", []) as Array).is_empty())
 
 	print("=== 4) DÜŞÜK ONAYIN OYA ETKİSİ ===")
 	new_game()

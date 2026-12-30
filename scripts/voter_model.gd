@@ -51,9 +51,10 @@ static func active_mult(affinity_value: float, consistency_value: float) -> floa
 
 # --- Pasif hareket ----------------------------------------------------------------
 ## Bir (il, grup) hücresinin tur sonu hareketi. cells: parti -> [1., 2., 3.
-## seviye]; pull: parti -> çekicilik; trust: parti -> tutarlılık. Dönüş aynı
+## seviye]; pull: parti -> çekicilik; trust: parti -> tutarlılık; idle: parti ->
+## canlılık sızıntısı (bkz. vitality_leak, yalnız 1. seviye). Dönüş aynı
 ## biçimdedir; bağlı seçmen + kararsız toplamı değişmez.
-static func passive_step(cells: Dictionary, undecided: float, pull: Dictionary, trust: Dictionary, satisfaction: float = 50.0) -> Dictionary:
+static func passive_step(cells: Dictionary, undecided: float, pull: Dictionary, trust: Dictionary, satisfaction: float = 50.0, idle: Dictionary = {}) -> Dictionary:
 	var out := {}
 	if cells.is_empty():
 		return out
@@ -79,7 +80,7 @@ static func passive_step(cells: Dictionary, undecided: float, pull: Dictionary, 
 		var down3: float = c[2] * broken * 0.5
 		if edge < -VoterBalance.PASSIVE_DEADZONE:
 			down1 += c[0] * minf(0.5, -edge * VoterBalance.PASSIVE_LOSS)
-		down1 = minf(c[0] - up1, down1 + c[0] * leak)
+		down1 = minf(c[0] - up1, down1 + c[0] * (leak + float(idle.get(pid, 0.0))))
 		c = [c[0] - up1 - down1 + down2, c[1] + up1 - up2 - down2 + down3, c[2] + up2 - down3]
 		free += down1
 		if edge > VoterBalance.PASSIVE_DEADZONE:
@@ -91,6 +92,10 @@ static func passive_step(cells: Dictionary, undecided: float, pull: Dictionary, 
 		for pid in gains:
 			(out[pid] as Array)[0] += scale * float(gains[pid])
 	return out
+
+## Düşük canlılıkta yeni seçmenin tur başına kararsızlaşan oranı.
+static func vitality_leak(vitality: float) -> float:
+	return clampf((LawBalance.VITALITY_SAFE - vitality) / LawBalance.VITALITY_SAFE, 0.0, 1.0) * LawBalance.VITALITY_LEAK
 
 ## Seviye dağılımından sadakat (0..1).
 static func loyalty(levels: Array) -> float:
@@ -134,10 +139,6 @@ static func satisfaction_change(group: String, effects: Array, crisis: bool, val
 	if not answered:
 		change += VoterBalance.UNMET_CRISIS if crisis else VoterBalance.UNMET_DEMAND
 	return change * ((100.0 - value) if change > 0.0 else value) / 50.0
-
-## Karşılanan talebin seçmen kazancı çarpanı (memnuniyetsiz grupta büyür).
-static func demand_mult(satisfaction: float) -> float:
-	return 1.0 + clampf((50.0 - satisfaction) / 50.0, 0.0, 1.0) * VoterBalance.DEMAND_BONUS
 
 static func protest_chance(satisfaction: float) -> float:
 	return clampf((VoterBalance.PROTEST_THRESHOLD - satisfaction) / VoterBalance.PROTEST_THRESHOLD, 0.0, 1.0) * VoterBalance.PROTEST_CHANCE

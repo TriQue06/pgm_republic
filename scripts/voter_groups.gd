@@ -51,9 +51,6 @@ static func stacked_order(columns: int = 4) -> Array:
 	return order
 
 ## icon: VoterGroupIcon'un çizdiği simge adı.
-## law_backlash: grup yasası kabul edilince karşıt gruptaki kaybın kazanca oranı
-## (0.0.268: hepsi 1 — zıt grup kaybı birebir).
-## (0.0.182: ideolojik keskinlik için ikisi de ×1,2.)
 ## miting_backlash: mitingle bu gruba yaklaşınca karşıt gruptaki kayıp oranı.
 const GROUPS := {
 	"isci": {
@@ -61,72 +58,56 @@ const GROUPS := {
 		"opposite": "isveren", "pair": "emek",
 		"blurb": "Ücretli çalışanlar, fabrika ve sendika tabanı.",
 		"issues": ["ücretler", "iş güvencesi", "sendikal haklar"],
-		"law_title": "Asgari Ücret ve Sendika Hakları Yasası",
-		"law_problem": "Düşük ücretler ve güvencesiz çalışma",
-		"law_backlash": 1.0, "miting_backlash": 1.0,
+		"miting_backlash": 1.0,
 	},
 	"isveren": {
 		"title": "İşveren", "color": Color("#3D8BDB"), "icon": "isveren",
 		"opposite": "isci", "pair": "emek",
 		"blurb": "Esnaf, sanayici ve şirket sahipleri.",
 		"issues": ["yatırım ortamı", "vergi yükü", "bürokrasi"],
-		"law_title": "Vergi İndirimi ve Yatırım Teşvik Yasası",
-		"law_problem": "Ağır vergi yükü ve yatırım önündeki engeller",
-		"law_backlash": 1.0, "miting_backlash": 1.0,
+		"miting_backlash": 1.0,
 	},
 	"genc": {
 		"title": "Öğrenci", "color": Color("#F2B632"), "icon": "genc",
 		"opposite": "emekli", "pair": "kusak",
 		"blurb": "Öğrenciler ve iş hayatına yeni atılanlar.",
 		"issues": ["eğitim", "barınma", "istihdam"],
-		"law_title": "Burs, Yurt ve Genç İstihdamı Yasası",
-		"law_problem": "Pahalı eğitim, barınma sorunu ve genç işsizliği",
-		"law_backlash": 1.0, "miting_backlash": 1.0,
+		"miting_backlash": 1.0,
 	},
 	"emekli": {
 		"title": "Emekli", "color": Color("#8B70D6"), "icon": "emekli",
 		"opposite": "genc", "pair": "kusak",
 		"blurb": "Çalışma hayatını tamamlamış yaşlı seçmenler.",
 		"issues": ["emekli aylıkları", "sağlık", "yaşam maliyeti"],
-		"law_title": "Emekli Aylığı ve Sağlık Güvencesi Yasası",
-		"law_problem": "Düşük aylıklar ve yükselen sağlık giderleri",
-		"law_backlash": 1.0, "miting_backlash": 1.0,
+		"miting_backlash": 1.0,
 	},
 	"dindar": {
 		"title": "Muhafazakâr", "color": Color("#2EAA79"), "icon": "dindar",
 		"opposite": "ilerici", "pair": "inanc",
 		"blurb": "İnancını gündelik hayatının merkezine koyan topluluklar.",
 		"issues": ["inanç özgürlüğü", "din eğitimi", "aile değerleri"],
-		"law_title": "İnanç Özgürlüğü ve Din Eğitimi Yasası",
-		"law_problem": "İnanç pratiklerine yönelik kısıtlamalar",
-		"law_backlash": 1.0, "miting_backlash": 1.0,
+		"miting_backlash": 1.0,
 	},
 	"ilerici": {
 		"title": "İlerici", "color": Color("#E65AB7"), "icon": "ilerici",
 		"opposite": "dindar", "pair": "inanc",
 		"blurb": "Laik, ilerici ve LGBT topluluklar.",
 		"issues": ["ayrımcılık", "eşit yurttaşlık", "bireysel özgürlükler"],
-		"law_title": "Ayrımcılık Karşıtı Eşit Yurttaşlık Yasası",
-		"law_problem": "Ayrımcılık ve eşit olmayan yurttaşlık",
-		"law_backlash": 1.0, "miting_backlash": 1.0,
+		"miting_backlash": 1.0,
 	},
 	"ozerkci": {
 		"title": "Bölgeselci", "color": Color("#16A6A1"), "icon": "ozerkci",
 		"opposite": "milliyetci", "pair": "yonetim",
 		"blurb": "Kararların yerelde alınmasını isteyen bölgesel seçmen.",
 		"issues": ["yerel yetkiler", "bölgesel temsil", "yerinden yönetim"],
-		"law_title": "Yerel Yönetimler ve Bölgesel Temsil Yasası",
-		"law_problem": "Merkezde toplanan yetkiler ve zayıf yerel temsil",
-		"law_backlash": 1.0, "miting_backlash": 1.0,
+		"miting_backlash": 1.0,
 	},
 	"milliyetci": {
 		"title": "Milliyetçi", "color": Color("#E87532"), "icon": "milliyetci",
 		"opposite": "ozerkci", "pair": "yonetim",
 		"blurb": "Ulusal birliği ve güçlü devleti önceleyen seçmen.",
 		"issues": ["ulusal egemenlik", "güvenlik", "ulusal birlik"],
-		"law_title": "Ulusal Güvenlik ve Birlik Yasası",
-		"law_problem": "Güvenlik kaygıları ve bölünme korkusu",
-		"law_backlash": 1.0, "miting_backlash": 1.0,
+		"miting_backlash": 1.0,
 	},
 }
 

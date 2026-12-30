@@ -84,6 +84,7 @@ func _initialize() -> void:
 	# Eski serbest akış: bu test mekanikleri sınar (tur akışı: smoke_test_turn_flow).
 	cm.enforce_turn_flow = false
 	cm.cabinet_meetings = false
+	cm.legislature_meetings = false
 	cm.fixed_map_seed = 1950
 	gm = root.get_node("GovernmentManager")
 	gp = root.get_node("GovernmentPresets")
@@ -310,9 +311,8 @@ func _initialize() -> void:
 	check("miting hamle, destede yok, 10 milyon", not cm._draw_pool(1).has("miting") and GameRules.MITING_FUNDS_COST == 10)
 	check("kartlarin fiyati yok (0.0.232)", not cp.has_method("card_cost"))
 
-	var law_type: String = cp.law_type("isveren")
-	check("yasa hamlesi turu okunur", cp.is_law_card(law_type) and cp.law_data(law_type)["group"] == "isveren" \
-		and cp.law_data(law_type)["opposite"] == "isci" and not cp.is_law_card("miting") and not cp.is_law_card("law:yok"))
+	var law_type: String = cp.tax_law_type(Economy.TAX_HIGH)
+	check("yasa hamlesi turu okunur", cp.is_law_card(law_type) and cp.tax_law_level(law_type) == Economy.TAX_HIGH and not cp.is_law_card("miting") and not cp.is_law_card("law:yok"))
 	cm.funds[1] = 10
 	check("ilk secimden once yasa yapilamaz (meclis yok)", not cm.can_propose_law(1))
 	var isveren_before := float(pm.parties[1]["groups"]["isveren"])
@@ -324,12 +324,12 @@ func _initialize() -> void:
 	cm.agenda = {"type": "gundem_dindar", "until": cm.round_number + 1}
 	check("gundem baska gruptayken de bu yasa sunulabilir", cm.can_propose_law(1, law_type))
 	cm.agenda = {"type": "gundem_isci", "until": cm.round_number + 1}
-	check("gundem ciftinin iki grubu icin de yasa sunulabilir", cm.can_propose_law(1, law_type) and cm.can_propose_law(1, cp.law_type("isci")))
+	check("gundem ciftinin iki grubu icin de yasa sunulabilir", cm.can_propose_law(1, law_type))
 	cm._apply_law(1, law_type)
 	check("yasa bedava, meclis oylamasi acildi, sira devretmedi", cm.funds_of(1) == 10 - GameRules.LAW_FUNDS_COST and gm.phase == gm.Phase.VOTING 		and cm.current_turn_peer_id() == 1)
 	for id in [1, 2, 3]:
 		gm._apply_vote(id, gm.VOTE_ABSTAIN)
-	check("turda ikinci grup yasasi yok", not cm.can_propose_law(1, cp.law_type("isci")))
+	check("turda ikinci vergi yasasi yok", not cm.can_propose_law(1, cp.tax_law_type(Economy.TAX_LOW)))
 	cm.last_seats = {}
 	var funds1: int = cm.funds_of(1)
 
@@ -396,35 +396,9 @@ func _initialize() -> void:
 	cm.inventories[1] = []
 
 	print("")
-	print("=== 9b) YASA VE OYLAR GRUP DESTEGINI DEGISTIRIR ===")
+	print("=== 9b) GRUP DESTEGI SINIRLARI ===")
 	cm.last_seats = {1: 150, 2: 140, 3: 100}
 	cm.crisis = {}
-	var g1: Dictionary = pm.parties[1]["groups"].duplicate()
-	var g2: Dictionary = pm.parties[2]["groups"].duplicate()
-	var g3: Dictionary = pm.parties[3]["groups"].duplicate()
-	cm.apply_law_result(1, cp.law_type("ilerici"), {1: 1, 2: 1, 3: -1}, true, [])
-	var gain1 := float(pm.parties[1]["groups"]["ilerici"]) - float(g1["ilerici"])
-	var loss1 := float(pm.parties[1]["groups"]["dindar"]) - float(g1["dindar"])
-	check("kabul: sunan hedef grupta kazanir, karsit grupta daha az kaybeder", gain1 > PublicOpinion.LAW_GROUP_GAIN_PASSED * 0.5 and loss1 <= 0.0 and absf(loss1) < gain1,
-		"%+.2f / %+.2f" % [gain1, loss1])
-	check("EVET hedef gruba yaklasir", float(pm.parties[2]["groups"]["ilerici"]) > float(g2["ilerici"]) \
-		and float(pm.parties[2]["groups"]["dindar"]) <= float(g2["dindar"]))
-	check("HAYIR karsit gruba yaklasir", float(pm.parties[3]["groups"]["dindar"]) > float(g3["dindar"]) \
-		and float(pm.parties[3]["groups"]["ilerici"]) <= float(g3["ilerici"]))
-	check("yasa diger gruplara dokunmaz", near(float(pm.parties[1]["groups"]["isci"]), float(g1["isci"])) \
-		and near(float(pm.parties[2]["groups"]["emekli"]), float(g2["emekli"])))
-	var g1b: Dictionary = pm.parties[1]["groups"].duplicate()
-	cm.apply_law_result(1, cp.law_type("ilerici"), {2: 0}, false, [])
-	var rejected_gain := float(pm.parties[1]["groups"]["ilerici"]) - float(g1b["ilerici"])
-	check("ret: sunan yine kazanir ama kabulden az", rejected_gain > 0.0 and rejected_gain < gain1, "%.2f" % rejected_gain)
-	var g2c: Dictionary = pm.parties[2]["groups"].duplicate()
-	cm.apply_law_result(1, cp.law_type("ilerici"), {2: 0}, false, [])
-	var abstain_gain := false
-	for group in VoterGroups.GROUP_IDS:
-		if float(pm.parties[2]["groups"][group]) > float(g2c[group]) + 0.0001:
-			abstain_gain = true
-	# Çekimser oy kendi başına bir şey kazandırmaz; sunan partinin kazancı ondan pay alabilir (seçmen çalma).
-	check("cekimser grup destegi kazandirmaz", not abstain_gain)
 	pm.parties[3]["groups"]["isveren"] = 99.5
 	pm.apply_group_deltas([{"peer": 3, "group": "isveren", "amount": 20.0}])
 	check("destek 100'u asamaz", float(pm.parties[3]["groups"]["isveren"]) <= 100.0)
@@ -667,7 +641,6 @@ func _initialize() -> void:
 	cm.round_number = 9
 	cm.agenda = {"type": calendar[9], "until": 10}
 	check("gundem tek grubu odullendirir", cm.agenda_groups().size() == 1 and cm.crisis_type() == "")
-	check("0.0.268: karsit kayip birebir (oran 1)", is_equal_approx(float(VoterGroups.data("emekli")["law_backlash"]), 1.0))
 
 	print("")
 	print("=== 14) GRUP YAKINLIGINA BAGLI VEKIL CALMA, IL TAVANI, SECIM HEDIYESI ===")

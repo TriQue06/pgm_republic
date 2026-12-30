@@ -5,10 +5,8 @@ extends RefCounted
 ## grup etkileri...) kabaca puanlanır, en yükseği seçilir.
 ##
 ## SEÇMEN GRUPLARI: botlar insanlarla AYNI açık bilgiyi kullanır (illerin
-## seçmen grubu dağılımı herkese açık, kendi grup yakınlıkları). Bir hamlenin
-## değeri çoğunlukla "ülke genelinde (vekil ağırlıklı) grup uyumum ne kadar
-## artar" sorusudur (bkz. _appeal_gain): yasa ve miting yakınlıkları kalıcı
-## değiştirir. Gizli bonus yok.
+## seçmen grubu dağılımı herkese açık, kendi grup yakınlıkları). Yasama kararı
+## oyuncunun gördüğü ön izlemeyle verilir (bkz. _bill_value). Gizli bonus yok.
 ##
 ## HAMLE SINIRI YOK: BotManager, choose_action "pass" (turu bitir) diyene kadar
 ## hamle yaptırır. Her seçeneğin puanından para bedeli × FUNDS_VALUE düşülür;
@@ -20,17 +18,6 @@ const PASS_THRESHOLD := 0.4
 const PASS_ACTION_SCORE := 0.7
 ## 1 milyon ¤ bedelin puan karşılığı (hamle puanından bedel × bu değer düşülür).
 const FUNDS_VALUE := 0.03
-## Grup uyumundaki 1 puanlık ülke geneli artışın ulusal puan karşılığı
-## (SHARPNESS / EFFECT_PER_POINT: ikisi de oy ağırlığını aynı ölçüde büyütür).
-const APPEAL_TO_POINTS := 1.4
-## Yasa ve mitingin grup kazancı KALICIDIR (ulusal puan gibi her tur sönmez):
-## bot onu birkaç turluk etki olarak değerlendirir.
-const PERMANENT_GAIN_VALUE := 3.0
-## Yasanın taban puanı: yasa her tur meclisi durdurur, bot onu sadece gerçekten
-## işe yarayacaksa sunsun (miting / il başkanlığı / kartlar öne geçebilsin).
-const LAW_BASE_SCORE := 1.0
-## Bot bir yasayı en fazla bu kadar turda bir sunar.
-const LAW_EVERY_ROUNDS := 2
 ## Muhalefetteki bot, hükümete bu mesafeden yakınsa gensoruda çekimser kalır
 ## (mesafe: VoterGroups.party_distance, grup yakınlıkları arasında).
 const CENSURE_LOYALTY_DISTANCE := 1.2
@@ -183,75 +170,16 @@ static func is_ally(bot: int, other: int) -> bool:
 		return false
 	return PartyManager.same_party(bot, other)
 
-static func _groups(peer_id: int) -> Dictionary:
-	return PartyManager.groups_of(CardManager.party_of(peer_id))
-
 ## İki partinin ideolojik uzaklığı (0 aynı konum, DISTANCE_RANGE zıt uçlar).
 const DISTANCE_RANGE := 3.0
 static func _distance(a: int, b: int) -> float:
 	return (1.0 - CardManager.party_closeness(a, b)) * DISTANCE_RANGE
-
-## HAMLENİN SİYASİ DEĞERİ (0.0.406): yön partinin eğilimine uyuyorsa artar,
-## ani dönüşle tutarlılık kaybettiriyorsa düşer.
-const DIRECTION_VALUE := 0.4
-const CONSISTENCY_VALUE := 4.0
-static func _direction_value(bot: int, direction: Vector2, step: float) -> float:
-	if direction.is_zero_approx():
-		return 0.0
-	var pole: Vector2 = Ideology.POLES.get(String(PartyManager.data_of(CardManager.party_of(bot)).get("leaning", "")), Vector2.ZERO)
-	return direction.normalized().dot(pole) * DIRECTION_VALUE \
-		- maxf(0.0, CardManager.consistency_of(bot) - CardManager.consistency_after(bot, direction, step)) * CONSISTENCY_VALUE
-
-## Memnuniyetsiz grubun yasası: hükümet protestoyu önler, muhalefet açığı kullanır.
-const UNREST_LAW_VALUE := 2.0
-static func _unrest_value(bot: int, group: String) -> float:
-	var need := clampf((50.0 - CardManager.satisfaction_of(group)) / 50.0, 0.0, 1.0)
-	return need * UNREST_LAW_VALUE * (1.0 if CardManager.is_government_party(bot) else 0.5)
 
 static func _seats() -> Dictionary:
 	return CardManager._province_seat_counts
 
 static func _total_seats() -> float:
 	return float(maxi(1, CardManager.TOTAL_SEATS))
-
-## Partinin ülke geneli (vekil ağırlıklı) grup uyumu (0..100). Uyum her çiftte
-## doğrusal olduğu için illerin ortalaması = ülkenin vekil ağırlıklı ortalama
-## profiliyle hesaplanan uyum: iller tek tek dolaşılmaz (bot hızlı düşünür).
-static func _national_appeal(affinities: Dictionary) -> float:
-	var shares := _national_shares()
-	var sum := 0.0
-	for pair in VoterGroups.PAIR_IDS:
-		var groups: Array = VoterGroups.PAIRS[pair]
-		var s := float(shares.get(pair, 0.5))
-		sum += s * float(affinities.get(groups[0], VoterGroups.AFFINITY_NEUTRAL)) \
-			+ (1.0 - s) * float(affinities.get(groups[1], VoterGroups.AFFINITY_NEUTRAL))
-	return sum / VoterGroups.PAIR_IDS.size()
-
-## Çift -> ilk grubun ülke geneli (vekil ağırlıklı) payı. İl profilleri oyun
-## boyunca sabit olduğu için profil tablosu değişene kadar önbellekte kalır.
-static var _shares_cache: Dictionary = {}
-static var _shares_key: Variant = null
-static func _national_shares() -> Dictionary:
-	var profiles := CardManager.province_voters()
-	if is_same(profiles, _shares_key) and not _shares_cache.is_empty():
-		return _shares_cache
-	var seats := _seats()
-	var result := {}
-	for pair in VoterGroups.PAIR_IDS:
-		result[pair] = VoterGroups.national_share(profiles, seats, VoterGroups.PAIRS[pair][0])
-	_shares_cache = result
-	_shares_key = profiles
-	return result
-
-## Kalıcı grup değişikliklerinin ([{"group", "amount"}]) partinin ülke geneli
-## uyumuna etkisi (azalan getiri dahil, gerçek kuralla).
-static func _appeal_gain(bot: int, changes: Array) -> float:
-	var before := _groups(bot)
-	var after := before.duplicate()
-	var core: Array = PartyManager.data_of(CardManager.party_of(bot)).get("core", [])
-	for change in changes:
-		VoterGroups.apply_delta(after, String(change["group"]), float(change["amount"]), core)
-	return _national_appeal(after) - _national_appeal(before)
 
 static func _election_soon() -> bool:
 	var next := GameRules.next_election_round(CardManager.round_number)
@@ -288,7 +216,7 @@ static func choose_action(bot: int) -> Dictionary:
 	return best
 
 ## MECLİS AŞAMASI KARARI: aşamanın hamlesi değerliyse yapılır, değilse aşama
-## geçilir ({"type": "parl_pass", "stage"}). Yasa aşamasında grup yasası,
+## geçilir ({"type": "parl_pass", "stage"}). Yasa aşamasında
 ## vergi, anayasa ve erken seçim birbiriyle yarışır.
 static func _choose_parliament(bot: int, stage: String) -> Dictionary:
 	var skip := {"type": "parl_pass", "stage": stage}
@@ -301,14 +229,6 @@ static func _choose_parliament(bot: int, stage: String) -> Dictionary:
 		"law":
 			var best := {}
 			var best_score := PASS_ACTION_SCORE
-			if CardManager.can_propose_law(bot):
-				var law := _best_law(bot)
-				var rested: bool = CardManager.round_number - int(CardManager.law_rounds.get(bot, -99)) >= LAW_EVERY_ROUNDS
-				if rested and not law.is_empty() and CardManager.can_propose_law(bot, String(law["law"])):
-					var score := float(law["score"]) - CardManager.law_funds_cost(bot, String(law["law"])) * funds_value + _jitter(bot)
-					if score > best_score:
-						best = {"type": "law", "law": law["law"]}
-						best_score = score
 			var tax := _best_tax_law(bot)
 			if not tax.is_empty():
 				var tax_score := float(tax["score"]) - GameRules.LAW_FUNDS_COST * funds_value + _jitter(bot)
@@ -406,20 +326,6 @@ static func _choose_action_best(bot: int, candidates: Array) -> Dictionary:
 			best = {"type": "card"}
 			best_score = card_score
 
-	if CardManager.can_propose_law(bot):
-		var law := _best_law(bot)
-		# Yasa sıklığı sınırı (her gündem turunda herkes yasa sunup meclisi kilitlemesin).
-		var rested: bool = CardManager.round_number - int(CardManager.law_rounds.get(bot, -99)) >= LAW_EVERY_ROUNDS
-		if not rested:
-			law = {}
-		var law_cost: int = CardManager.law_funds_cost(bot, String(law.get("law", "")))
-		var law_noise := _jitter(bot)
-		if not law.is_empty() and CardManager.can_propose_law(bot, String(law["law"])):
-			candidates.append({"type": "law", "law": law["law"]})
-		if not law.is_empty() and CardManager.can_propose_law(bot, String(law["law"])) and float(law["score"]) - law_cost * funds_value + law_noise > best_score:
-			best = {"type": "law", "law": law["law"]}
-			best_score = float(law["score"]) - law_cost * funds_value + law_noise
-
 	# VERGİ YASASI (hükümette başbakanın partisi, muhalefette indirim): aynı yasa hakkını kullanır.
 	var tax := _best_tax_law(bot)
 	if not tax.is_empty():
@@ -496,47 +402,6 @@ static func _choose_action_best(bot: int, candidates: Array) -> Dictionary:
 
 	return best
 
-## Seçim desteğini en çok artıracak yasa: gündemdeki iki grup için, geçme
-## ihtimaliyle beklenen grup kazancının ülke geneli uyuma etkisi + krize yanıt +
-## kabul edilirse puan tablosu.
-const CRISIS_LAW_BONUS := 0.6
-const CRISIS_VOTE_BONUS := 0.3
-
-static func _law_changes(law_type: String, gain: float) -> Array:
-	var law := CardPresets.law_data(law_type)
-	if law.is_empty():
-		return []
-	var backlash := float(VoterGroups.data(String(law["group"])).get("law_backlash", 0.4))
-	return [{"group": law["group"], "amount": gain}, {"group": law["opposite"], "amount": -gain * backlash}]
-
-static func _best_law(bot: int) -> Dictionary:
-	var in_parliament := not CardManager.last_seats.is_empty()
-	var best := {}
-	# 0.0.320: çoğunlukla yalnız tuttuğu grupların yasası (bkz. leaning).
-	var ideological := _follows_ideology()
-	var lean := leaning(bot)
-	# 0.0.182: her grup için yasa sunulabilir; gündemdeki grup daha güçlü.
-	for group in VoterGroups.GROUP_IDS:
-		if ideological and not lean.has(group) and CardManager.satisfaction_of(group) >= VoterBalance.PROTEST_THRESHOLD:
-			continue
-		var law_type := CardPresets.law_type(String(group))
-		var pass_chance := _law_pass_chance(bot, law_type) if in_parliament else 0.0
-		var expected_gain := pass_chance * PublicOpinion.LAW_GROUP_GAIN_PASSED \
-			+ (1.0 - pass_chance) * PublicOpinion.LAW_GROUP_GAIN_REJECTED
-		if CardManager.crisis_group() == group:
-			expected_gain *= PublicOpinion.AGENDA_LAW_MULT
-		var value := _appeal_gain(bot, _law_changes(law_type, expected_gain)) * APPEAL_TO_POINTS * PERMANENT_GAIN_VALUE
-		if CardManager.crisis_group() == group:
-			value += CRISIS_LAW_BONUS
-		# Kabul edilen yasa puan tablosuna ciddi puan yazar.
-		value += pass_chance * CardManager.law_pass_score(CardManager.is_government_party(bot)) * 0.12
-		value += _unrest_value(bot, String(group)) * maxf(0.4, pass_chance)
-		value += _direction_value(bot, PoliticalMoves.law_direction(law_type), PoliticalMoves.party_step("law"))
-		var score := LAW_BASE_SCORE + value * 3.0 - _repeat_penalty(bot, law_type)
-		if best.is_empty() or score > float(best["score"]):
-			best = {"law": law_type, "score": score}
-	return best
-
 ## VERGİ SEZGİLERİ (oyuncuyla aynı kurallar ve aynı görünür bilgi: hazine,
 ## vergi kademesi, seçim takvimi). Az ve anlaşılır kural (0.0.321):
 ##   - HÜKÜMET: seçimden hemen sonra, sonraki seçime vakit varken vergiyi
@@ -608,27 +473,6 @@ static func _tax_law_vote(voter: int, law_type: String, proposer: int, gov_ids: 
 	var want := Economy.TAX_VERY_LOW if not voter_gov else _desired_tax()
 	return GovernmentManager.VOTE_YES if (want - current) * (level - current) > 0 else GovernmentManager.VOTE_NO
 
-## Botun son sunduğu yasalar: aynı yasayı (ve karşıt grubun yasasını) üst üste sunmasın.
-static var _recent_laws: Dictionary = {}
-const RECENT_LAW_MEMORY := 4
-
-static func note_law(bot: int, law_type: String) -> void:
-	var recent: Array = _recent_laws.get(bot, [])
-	recent.append(law_type)
-	while recent.size() > RECENT_LAW_MEMORY:
-		recent.pop_front()
-	_recent_laws[bot] = recent
-
-static func _repeat_penalty(bot: int, law_type: String) -> float:
-	var law := CardPresets.law_data(law_type)
-	var penalty := 0.0
-	for previous in _recent_laws.get(bot, []):
-		if previous == law_type:
-			penalty += 0.9
-		elif not law.is_empty() and CardPresets.law_data(previous).get("group", "") == law["opposite"]:
-			penalty += 0.35  # aynı çiftte bir o yana bir bu yana yasa tutarsız görünür
-	return penalty
-
 ## Kaba geçme ihtimali: diğer partilerin oyu, aynı oy kuralıyla tahmin edilir.
 static func _law_pass_chance(bot: int, law_type: String) -> float:
 	var gov_ids := GovernmentManager.government_party_ids()
@@ -637,74 +481,85 @@ static func _law_pass_chance(bot: int, law_type: String) -> float:
 	for peer_id in GovernmentManager.voter_ids():
 		if peer_id == bot:
 			continue
-		match _best_law_vote(peer_id, law_type, bot, gov_ids, false):
+		match _tax_law_vote(peer_id, law_type, bot, gov_ids):
 			GovernmentManager.VOTE_YES:
 				yes += GovernmentManager.seats_of(peer_id)
 			GovernmentManager.VOTE_NO:
 				no += GovernmentManager.seats_of(peer_id)
 	return 0.85 if yes > no else 0.15
 
-## Bir partinin bir yasaya EVET/HAYIR demesinin grup uyumuna etkisi (ulusal
-## puan cinsinden) + krize yanıt + iktidarın muhalefet yasasına EVET bedeli.
-static func _law_vote_value(voter: int, law_type: String, choice: int, proposer: int, gov_ids: Array) -> float:
-	var law := CardPresets.law_data(law_type)
-	if law.is_empty() or choice == GovernmentManager.VOTE_ABSTAIN:
-		return 0.0
-	var group := String(law["group"])
-	var opposite := String(law["opposite"])
-	var backlash := float(VoterGroups.data(group).get("law_backlash", 0.4))
-	var changes: Array = []
-	if choice == GovernmentManager.VOTE_YES:
-		changes = [{"group": group, "amount": PublicOpinion.LAW_VOTE_YES_GAIN},
-			{"group": opposite, "amount": -PublicOpinion.LAW_VOTE_YES_GAIN * backlash}]
-	else:
-		changes = [{"group": opposite, "amount": PublicOpinion.LAW_VOTE_NO_GAIN},
-			{"group": group, "amount": -PublicOpinion.LAW_VOTE_NO_GAIN * backlash}]
-	var value := _appeal_gain(voter, changes) * APPEAL_TO_POINTS * PERMANENT_GAIN_VALUE
-	if choice == GovernmentManager.VOTE_YES:
-		if gov_ids.has(voter) and not gov_ids.has(proposer):
-			value += PublicOpinion.LAW_GOV_YES_ON_OPPOSITION
-		if CardManager.crisis_group() == group:
-			value += CRISIS_VOTE_BONUS
-	elif gov_ids.has(voter) and CardManager.crisis_group() == group and CardManager.has_approval():
-		# HÜKÜMET ONAYI: krizli grubun yasasına HAYIR onayı sertçe düşürür; onay
-		# sönmediği için birkaç turluk ulusal puan kaybı sayılır.
-		var share := CardManager.quota_share(voter)
-		value += PublicOpinion.APPROVAL_CRISIS_LAW_NO * share * PublicOpinion.APPROVAL_NATIONAL_MAX 			/ PublicOpinion.APPROVAL_NEUTRAL * share * APPROVAL_TURNS
-	return value
-
 ## Bir mitingin il etkisinin eski puan ölçeğindeki karşılığı (afet yardımını mitingle kıyaslamak için).
 const MITING_POINTS := 2.5
 ## Yatırım isteğinin bot gözündeki değeri (il değeriyle aynı ölçek: vekil sayısı).
-## Onay değişiminin bot hesabında kaç turluk ulusal puan sayıldığı.
-const APPROVAL_TURNS := 4.0
 
-## roll=false: ideolojik oy kesin sayılır (geçme ihtimali tahmininde).
-static func _best_law_vote(voter: int, law_type: String, proposer: int, gov_ids: Array, roll: bool = true) -> int:
-	if CardPresets.is_tax_law(law_type):
-		return _tax_law_vote(voter, law_type, proposer, gov_ids)
-	# 0.0.320: çoğunlukla tuttuğu grubun yasasına EVET, karşıtınınkine HAYIR.
-	var law := CardPresets.law_data(law_type)
-	# Sokağa dökülen grubun yasasını hükümet ortakları geçirir.
-	if not law.is_empty() and gov_ids.has(CardManager.party_of(voter)) \
-			and CardManager.satisfaction_of(String(law["group"])) < VoterBalance.PROTEST_THRESHOLD:
-		return GovernmentManager.VOTE_YES
-	if not law.is_empty() and (not roll or _follows_ideology()):
-		var lean := leaning(voter)
-		if lean.has(String(law["group"])):
-			return GovernmentManager.VOTE_YES
-		if lean.has(String(law["opposite"])):
-			return GovernmentManager.VOTE_NO
+# --- Yasama toplantısı (0.0.411) ----------------------------------------------------------
+## Bir oyun bot için değeri: grup destekleri (tuttuğu gruplar önde), ideolojik
+## yön, tutarlılık, canlılık ve yasa geçerse gelecekler.
+static func _bill_value(bot: int, law: Dictionary, choice: int, proposer: int, chance: float) -> float:
+	var pid := CardManager.party_of(bot)
+	var preview := MoveRules.bill_preview(bot, law, choice, pid == proposer)
+	var passed: Dictionary = preview["passed"]
+	var lean := leaning(bot)
+	var counts := CardManager.national_group_counts()
+	var total := 0.0
+	for group in counts:
+		total += float(counts[group])
+	total = maxf(1.0, total)
+	var value := 0.0
+	for pack in [[preview["support"], 1.0], [passed["support"], chance]]:
+		for group in pack[0]:
+			value += float(pack[0][group]) * float(counts.get(group, 0.0)) / total * float(pack[1]) * LawBalance.BOT_SUPPORT \
+				* (1.0 if lean.has(group) else LawBalance.BOT_OTHER_GROUPS)
+	var way := LawActions.stance_ideology(law, LawActions.coefficient(choice, pid == proposer)) / LawBalance.IDEOLOGY
+	var pole: Vector2 = Ideology.POLES.get(String(PartyManager.data_of(pid).get("leaning", "")), Vector2.ZERO)
+	value += way.dot(pole) * LawBalance.BOT_IDEOLOGY
+	value += minf(0.0, float((preview["ideology"] as Dictionary).get("consistency", 0.0))) / 100.0 * LawBalance.BOT_CONSISTENCY
+	value += _vitality_value(bot, float(preview["vitality"]))
+	# Ret, geçme ihtimalini düşürür; toplumsal sonuç hükümeti ilgilendirir.
+	var mood := 0.0
+	for group in passed["satisfaction"]:
+		mood += float(passed["satisfaction"][group]) * float(counts.get(group, 0.0)) / total
+	value += mood * chance * signf(choice) * LawBalance.BOT_SATISFACTION \
+		* (1.0 if CardManager.is_government_party(bot) else LawBalance.BOT_OPPOSITION)
+	if choice > 0 and pid != proposer and CardManager.is_government_party(bot) and CardManager.is_government_party(proposer):
+		value += LawBalance.BOT_PARTNER
+	return value
+
+static func _vitality_value(bot: int, amount: float) -> float:
+	return amount * LawBalance.BOT_VITALITY * (1.0 + clampf((LawBalance.VITALITY_START - CardManager.vitality_of(bot)) / 20.0, 0.0, 2.0))
+
+## KABUL / ÇEKİMSER / RET: kabul ve reddin getirisi ayrı hesaplanır. Hükümet ya
+## da muhalefet olmak oyu belirlemez; ortaklar farklı oy verebilir.
+static func choose_bill_vote(bot: int, law: Dictionary, proposer: int, noise: bool = true) -> int:
 	var best := GovernmentManager.VOTE_ABSTAIN
-	var best_value := 0.0
-	for choice in [GovernmentManager.VOTE_YES, GovernmentManager.VOTE_NO]:
-		var value := _law_vote_value(voter, law_type, choice, proposer, gov_ids)
-		if value > best_value + 0.01:
+	var best_value := -INF
+	for choice in [GovernmentManager.VOTE_ABSTAIN, GovernmentManager.VOTE_YES, GovernmentManager.VOTE_NO]:
+		var value := _bill_value(bot, law, choice, proposer, 0.5) + (_jitter(bot, LawBalance.BOT_NOISE) if noise else 0.0)
+		if value > best_value:
 			best_value = value
 			best = choice
-	# İktidar muhalefetin yasasını genelde reddeder: yasa geçerse getiren daha çok kazanır.
-	if gov_ids.has(voter) and not gov_ids.has(proposer) and best == GovernmentManager.VOTE_ABSTAIN:
-		best = GovernmentManager.VOTE_NO
+	return best
+
+## Diğer partilerin beklenen oylarına göre kaba geçme ihtimali.
+static func _bill_chance(bot: int, law: Dictionary) -> float:
+	var margin := GovernmentManager.seats_of(bot)
+	for pid in GovernmentManager.eligible_voter_ids():
+		if int(pid) != CardManager.party_of(bot):
+			margin += choose_bill_vote(int(pid), law, CardManager.party_of(bot), false) * GovernmentManager.seats_of(int(pid))
+	return 0.85 if margin > 0 else 0.15
+
+## Teklif edilecek seçeneğin sırası ya da CHOICE_PASS. Pas, canlılık bedelinden
+## daha kötü seçeneklerde seçilir.
+static func pick_law(bot: int, options: Array) -> int:
+	var best := CardManager.CHOICE_PASS
+	var best_value := _vitality_value(bot, float(LawBalance.VITALITY["skip"]))
+	for i in options.size():
+		var chance := _bill_chance(bot, options[i])
+		var value := _bill_value(bot, options[i], GovernmentManager.VOTE_YES, CardManager.party_of(bot), chance) \
+			+ chance * CardManager.law_pass_score(CardManager.is_government_party(bot)) * LawBalance.BOT_SCORE + _jitter(bot, LawBalance.BOT_NOISE)
+		if value > best_value:
+			best_value = value
+			best = i
 	return best
 
 ## Vekili çok, seçmen profili partiye uyumlu ve henüz teşkilatı zayıf il.
@@ -1177,7 +1032,9 @@ static func choose_vote(bot: int) -> int:
 		GovernmentManager.KIND_LAW:
 			if bot == GovernmentManager.proposal_peer_id:
 				return GovernmentManager.VOTE_YES
-			return _best_law_vote(bot, GovernmentManager.proposal_law, GovernmentManager.proposal_peer_id,
+			if GovernmentManager.is_bill():
+				return choose_bill_vote(bot, CardManager.legislature_law(), GovernmentManager.proposal_peer_id)
+			return _tax_law_vote(bot, GovernmentManager.proposal_law, GovernmentManager.proposal_peer_id,
 				GovernmentManager.proposal_gov_ids)
 		GovernmentManager.KIND_EARLY:
 			if bot == GovernmentManager.proposal_peer_id:
