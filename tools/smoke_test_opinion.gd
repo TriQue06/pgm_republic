@@ -223,6 +223,7 @@ func _initialize() -> void:
 	check("cekimser hedef grupta kazanmaz", gain2 <= 0.0001, "%.3f" % gain2)
 
 	var g2c: Dictionary = pm.parties[2]["groups"].duplicate()
+	cm.country.satisfaction["milliyetci"] = 50.0  # memnuniyetsiz grupta kazanç büyür
 	gm.submit_law(2, cp.law_type("milliyetci"))
 	gm._apply_vote(2, gm.VOTE_YES)
 	gm._apply_vote(1, gm.VOTE_NO)

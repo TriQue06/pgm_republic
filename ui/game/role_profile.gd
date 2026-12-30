@@ -11,6 +11,7 @@ const NAV := {
 	&"parties": ["flag", "Partiler"],
 	&"parliament": ["parl", "Meclis"],
 	&"government": ["gov", "Hükümet"],
+	&"country": ["chart", "Ülke"],
 	&"society": ["people", "Toplum"],
 	&"market": ["cards", "Kart pazarı"],
 	&"presidency": ["crown", "Başkanlık"],
@@ -18,8 +19,8 @@ const NAV := {
 }
 
 const NAV_ORDER := {
-	GOVERNMENT: [&"parties", &"parliament", &"government", &"society", &"market", &"presidency", &"log"],
-	OPPOSITION: [&"parties", &"parliament", &"government", &"society", &"market", &"presidency", &"log"],
+	GOVERNMENT: [&"parties", &"parliament", &"government", &"country", &"society", &"market", &"presidency", &"log"],
+	OPPOSITION: [&"parties", &"parliament", &"government", &"country", &"society", &"market", &"presidency", &"log"],
 }
 
 const MOVES := {

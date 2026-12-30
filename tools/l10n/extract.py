@@ -18,6 +18,7 @@ CONST_BLOCKS = {
     'ui/game/action_bar.gd': ['MOVE_INFO'],
     'ui/game/role_profile.gd': ['NAV'],
     'ui/game/map_layers.gd': ['INFO'],
+    'ui/game/views/country_view.gd': ['INDICATOR_INFO'],
     'ui/game/views/parliament_view.gd': ['ARTICLES'],
     'ui/game/views/province_view.gd': ['MITING_TIER_NAMES', 'INVEST_TIER_NAMES'],
     'scripts/voter_groups.gd': ['GROUPS'],

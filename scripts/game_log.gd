@@ -56,7 +56,7 @@ static func build() -> String:
 		out.append("%s · vekil %d · son oy %%%.2f · gidişat %.2f · kasa %.1f · teşkilat %d · grup payı: %s" % [_party(p),
 			int(cm.last_seats.get(p, 0)), float(cm.last_vote_shares.get(p, 0.0)), cm.vote_trend(p), cm.funds_of(p), cm.org_count(p), ", ".join(groups)])
 	out.append("Hükümet: %s" % str(GovernmentManager.government))
-	out.append("Ekonomi: %s" % str(cm.economy))
+	out.append("Ülke: %s" % str(cm.country.pack()))
 	return "\n".join(out)
 
 ## Dosyayı yazar; yazılan yolu ya da "" döner.

@@ -4,7 +4,7 @@ extends SceneTree
 ##   godot --headless --path . --script res://tools/smoke_test_ui.gd
 
 const SIZES := [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(1680, 1050), Vector2i(2560, 1080), Vector2i(1024, 768)]
-const VIEWS := ["parties", "parliament", "government", "society", "market", "log", "aid"]
+const VIEWS := ["parties", "parliament", "government", "country", "society", "market", "log", "aid"]
 
 var fails := 0
 var ui
@@ -97,7 +97,7 @@ func _press(key: String, value: Variant = null) -> bool:
 
 func _test_navigation() -> void:
 	print("--- Gezinme ---")
-	for id in ["parties", "parliament", "government", "society", "market", "log"]:
+	for id in ["parties", "parliament", "government", "country", "society", "market", "log"]:
 		var ok: bool = await _press("nav", id)
 		check("sol menü: " + id, ok and String(screen.panel.current) == id and screen.panel.view.get_child_count() > 0)
 	check("panel kapanır", await _press("action_id", "close_panel") and String(screen.panel.current) == "")

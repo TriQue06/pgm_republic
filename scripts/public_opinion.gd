@@ -84,15 +84,11 @@ const CENSURE_REJECTED_NATIONAL := -0.25
 ## GÜNDEME YANIT: gündemdeki gruba yasa sunan ya da o yasaya EVET diyen
 ## parti bu kadar ulusal puan kazanır (eski kriz 0,4).
 const CRISIS_RESPONSE_NATIONAL := 0.6
-## HÜKÜMET GÖREV ONAYI (0.0.360): hükümet ortaklarının OY DEĞİŞİMİNİ gösterir.
-## Hükümet kurulunca %50'den başlar; her tur sonunda ortakların şimdi seçim
-## olsa alacakları ulusal oy oranlarının kuruluştakine göre TOPLAM farkı
-## (yüzde puan) × APPROVAL_PER_VOTE_POINT kadar %50'den sapar. Başbakanın
-## partisi eriyip ortaklar yükselirse onay yine yüksek görünür.
+## HÜKÜMET GÖREV ONAYI (0.0.409): grup memnuniyetlerinin nüfus ağırlıklı
+## ortalamasıdır, ayrıca saklanmaz (bkz. CountryState.approval).
 ## Onay %50'nin altındaysa hükümette kalmak her tur oy kaybettirir (bakanlık
 ## payına göre); çekilen ortak bu kayıptan kurtulur. Üstü artı yazmaz.
 const APPROVAL_NEUTRAL := 50.0
-const APPROVAL_PER_VOTE_POINT := 5.0
 ## Onay %0 iken tek başına iktidara her tur sonunda yazılan kayıp (puan).
 const APPROVAL_NATIONAL_MAX := 1.5
 ## Onay olayları (afet, yatırım isteği, kriz yasası) artık doğrudan oy olarak

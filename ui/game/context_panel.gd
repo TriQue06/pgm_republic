@@ -117,6 +117,7 @@ static func _create(id: StringName) -> GameView:
 		&"parties": return PartiesView.new()
 		&"parliament": return ParliamentView.new()
 		&"government": return GovernmentView.new()
+		&"country": return CountryView.new()
 		&"society": return SocietyView.new()
 		&"market": return MarketView.new()
 		&"card": return CardView.new()

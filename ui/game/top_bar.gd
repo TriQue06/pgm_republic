@@ -65,9 +65,9 @@ func _ready() -> void:
 	row.add_child(UiKit.vrule(30))
 	_funds = _stat(row, "wallet", L.t("Parti kasası"), &"market")
 	_seats = _stat(row, "parl", L.t("Vekillerin / hükümet çoğunluğu"), &"parliament")
-	_approval = _stat(row, "heart", L.t("Hükümet onayı"), &"government")
+	_approval = _stat(row, "heart", L.t("Hükümet onayı"), &"country")
 	_approval_box = _approval.get_parent().get_parent()
-	_treasury = _stat(row, "coin", L.t("Devlet hazinesi"), &"government")
+	_treasury = _stat(row, "coin", L.t("Devlet hazinesi"), &"country")
 
 ## Simge + değer; dokununca ilgili görünüm açılır.
 func _stat(row: Control, icon: String, tip: String, view: StringName) -> Label:

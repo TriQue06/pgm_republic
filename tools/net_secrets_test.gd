@@ -139,7 +139,9 @@ func run_client() -> void:
 			hidden = hidden and cm.visible_group_votes(me, int(p)).is_empty() and cm.visible_loyalty(me, int(p)) < 0.0 \
 				and not pm.parties[int(p)].has("groups")
 	check("rakibin grup desteği ve gücü bilinmez", hidden)
-	check("ideoloji ve memnuniyet herkese açık", cm.society.parties.size() == 3 and cm.society.satisfaction.size() == 8)
+	check("ideoloji ve memnuniyet herkese açık", cm.society.parties.size() == 3 and cm.country.satisfaction.size() == 8)
+	check("ülke durumu istemciye geldi", cm.country.pack()["indicators"].size() == 2 and cm._received_snapshot.has("country")
+		and cm.state_treasury() > 0.0 and cm.country.economy.has("tax"))
 	check("tahmin yalnız teşkilatlı illerde", cm.projection_all(me).keys().all(func(id): return cm.sees_province_strength(me, id)))
 	check("anonim kartın yapanı oyun bitmeden gelmedi", not early_deeds[0])
 	check("oyun sonunda perde arkası geldi", (cm.game_stats.get("deeds", []) as Array).size() == 1)

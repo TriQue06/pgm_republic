@@ -194,9 +194,15 @@ var province_profiles: Dictionary = {}
 var organizations: Dictionary = {}
 ## peer_id -> int
 var funds: Dictionary = {}
-## EKONOMİ (bkz. Economy): vergi kademesi, hissedilen vergi baskısı, ekonomi
-## endeksi, yatırım ivmesi, DEVLET HAZİNESİ, bekleyen yatırım dilimleri.
-var economy: Dictionary = Economy.start_state()
+## ÜLKENİN DURUMU (0.0.409, bkz. CountryState): göstergeler, bütçe, memnuniyet,
+## süren etkiler, yasa / vaat / icraat sicili.
+var country := CountryState.new()
+## Devlet bütçesi (country içinde durur; burada ayrı kopyası yoktur).
+var economy: Dictionary:
+	get:
+		return country.economy
+	set(value):
+		country.economy = value
 ## AFETLER (bkz. Disaster): {"next_id", "term": sayacın ait olduğu dönem (son
 ## seçim turu), "count": bu dönem çıkan afet, "open": [{"id", "kind",
 ## "provinces", "round", "need", "aid": {parti: kasadan}, "state": {parti:
@@ -204,8 +210,9 @@ var economy: Dictionary = Economy.start_state()
 ## "scene": kriz ekranı {"id", "stage": decide / reveal, "left",
 ## "decided": {oyuncu: toplam}}}.
 var disaster: Dictionary = {}
-## HÜKÜMET ONAYI (bkz. PublicOpinion.APPROVAL_*): {"value", "delta", "history",
-## "pending": [{"text", "amount"}]}. Hükümet kurulunca start_approval başlatır.
+## HÜKÜMET ONAYININ KAYDI (bkz. PublicOpinion.APPROVAL_*): {"history": tur sonu
+## değerleri, "pending": [{"text", "amount"}]}. Onayın kendisi SAKLANMAZ, grup
+## memnuniyetlerinden hesaplanır (approval_value). Hükümet kurulunca başlar.
 var approval: Dictionary = {}
 ## KABİNE (0.0.379, bkz. CabinetFiles): sıra başbakana gelince hükümet
 ## partilerinin bakanlıkları dosya hazırlar; ortaklar hangilerini başbakana
@@ -1676,14 +1683,16 @@ func _close_cabinet() -> void:
 # --- HÜKÜMET ONAYI ----------------------------------------------------------------
 
 func has_approval() -> bool:
-	return GovernmentManager.has_government() and approval.has("value")
+	return GovernmentManager.has_government() and approval.has("history")
 
+## GÖREV ONAYI (0.0.409): grup memnuniyetlerinin nüfus ağırlıklı ortalaması.
 func approval_value() -> float:
-	return float(approval.get("value", PublicOpinion.APPROVAL_NEUTRAL))
+	return country.approval(national_group_counts())
 
 ## Son tur sonu güncellemesinin farkı (göstergedeki artış/azalış etiketi).
 func approval_delta() -> float:
-	return float(approval.get("delta", 0.0))
+	var history: Array = approval.get("history", [])
+	return approval_value() - float(history[-2]) if history.size() > 1 else 0.0
 
 ## Onayın bu hükümet partisine her tur sonunda yazdığı ülke geneli seçmen
 ## etkisi (puan, 0.0.360'tan beri yalnız KAYIP): %50'nin altındaki uzaklık ×
@@ -1699,28 +1708,12 @@ func expected_national_percent(peer_id: int) -> float:
 	_national_cache_frame = -1
 	return float(_expected_national().get(party_of(peer_id), 0.0)) * 100.0
 
-## GÖREV ONAYI (0.0.360): ortakların kuruluştan bu yana ulusal oy oranı
-## değişimlerinin toplamı × APPROVAL_PER_VOTE_POINT, %50 üstüne.
-func _approval_from_votes() -> float:
-	var base: Dictionary = approval.get("base", {})
-	var change := 0.0
-	for pid in GovernmentManager.government_party_ids():
-		if not base.has(int(pid)):
-			base[int(pid)] = expected_national_percent(int(pid))
-		change += expected_national_percent(int(pid)) - float(base[int(pid)])
-	approval["base"] = base
-	return clampf(snappedf(PublicOpinion.APPROVAL_NEUTRAL + change * PublicOpinion.APPROVAL_PER_VOTE_POINT, 0.1), 0.0, 100.0)
-
-## Hükümet güvenoyu aldı: onay %50'den başlar; ortakların o anki ulusal oy
-## oranları taban olarak saklanır.
+## Hükümet güvenoyu aldı: onay o anki toplum memnuniyetinden başlar.
 func start_approval() -> void:
 	if not _is_authority():
 		return
-	var base := {}
-	for pid in GovernmentManager.government_party_ids():
-		base[int(pid)] = expected_national_percent(int(pid))
-	var value := PublicOpinion.APPROVAL_NEUTRAL
-	approval = {"value": value, "delta": 0.0, "history": [value], "pending": [], "base": base}
+	var value := approval_value()
+	approval = {"history": [value], "pending": []}
 	_pending_log.append({"text": L.t("Hükümet onayı %%%s ile başladı.") % L.dec(value, 0), "peer_id": -1, "province": "", "kind": "government"})
 	invest_requests = {}
 	_ensure_invest_requests()
@@ -1783,10 +1776,10 @@ func _fulfil_invest_request(province_id: String, amount: float) -> void:
 		return
 	req["done"] = true
 	_approval_add(L.t("%s yatırım isteği karşılandı") % _province_name(province_id), PublicOpinion.APPROVAL_REQUEST_DONE)
-	_pending_log.append({"text": L.t("%s yatırım isteği karşılandı: hükümet onayı tur sonunda artacak.") % _province_name(province_id),
+	_pending_log.append({"text": L.t("%s yatırım isteği karşılandı: hükümet tur sonunda oy kazanacak.") % _province_name(province_id),
 		"peer_id": -1, "province": province_id, "kind": "invest"})
 
-## Tur bitti: karşılanmayan her istek onayı düşürür; hükümet ortakları o ilde
+## Tur bitti: karşılanmayan her istek hükümete oy kaybettirir; ortaklar o ilde ayrıca
 ## bakanlık paylarına göre il puanı kaybeder.
 func _settle_invest_requests() -> void:
 	if not has_approval():
@@ -1804,9 +1797,9 @@ func _settle_invest_requests() -> void:
 		_pending_log.append({"text": L.t("Karşılanmayan yatırım istekleri: %s. Hükümet bu illerde oy kaybetti.") % ", ".join(missed),
 			"peer_id": -1, "province": "", "kind": "invest"})
 
-## Tur içindeki bir olayın onaya etkisi: tur sonunda topluca OY olarak yazılır
-## (olay puanı × APPROVAL_EVENT_NATIONAL × bakanlık payı); onay oy değişiminden
-## hesaplandığı için ona da yansır. target verilirse yalnız o parti etkilenir.
+## Tur içindeki bir olayın hükümete etkisi: tur sonunda topluca OY olarak yazılır
+## (olay puanı × APPROVAL_EVENT_NATIONAL × bakanlık payı). Onayı değiştirmez; o
+## yalnız memnuniyetten gelir. target verilirse yalnız o parti etkilenir.
 func _approval_add(text: String, amount: float, target: int = -1) -> void:
 	if not has_approval() or is_zero_approx(amount):
 		return
@@ -1817,7 +1810,6 @@ func _approval_add(text: String, amount: float, target: int = -1) -> void:
 func _settle_approval() -> void:
 	if not has_approval():
 		return
-	var before := approval_value()
 	var parts: PackedStringArray = []
 	var gov_ids := GovernmentManager.government_party_ids()
 	for item in approval.get("pending", []):
@@ -1827,22 +1819,20 @@ func _settle_approval() -> void:
 			if target == -1 or int(pid) == target:
 				_add_national(int(pid), amount * PublicOpinion.APPROVAL_EVENT_NATIONAL * quota_share(int(pid)))
 		parts.append(String(item["text"]))
-	# Onay %50'nin altındaysa hükümette kalmak oy kaybettirir (önceki onayla).
+	# Onay %50'nin altındaysa hükümette kalmak oy kaybettirir.
 	for pid in gov_ids:
 		_add_national(int(pid), approval_national(int(pid)))
 	approval["pending"] = []
-	var value := _approval_from_votes()
+	var value := approval_value()
 	var history: Array = approval.get("history", [])
 	history.append(value)
 	while history.size() > PublicOpinion.APPROVAL_HISTORY:
 		history.pop_front()
-	approval["value"] = value
-	approval["delta"] = value - before
 	approval["history"] = history
-	var text := L.t("Hükümet onayı %%%s (%s).") % [L.dec(value, 0), _signed_points(value - before)]
+	var change := approval_delta()
+	_pending_log.append({"text": L.t("Hükümet onayı %%%s (%s).") % [L.dec(value, 0), _signed_points(change)], "peer_id": -1, "province": "", "kind": "government"})
 	if not parts.is_empty():
-		text = L.t("Hükümet onayı %%%s (%s): %s.") % [L.dec(value, 0), _signed_points(value - before), ", ".join(parts)]
-	_pending_log.append({"text": text, "peer_id": -1, "province": "", "kind": "government"})
+		_pending_log.append({"text": L.t("Hükümetin oyunu etkiledi: %s.") % ", ".join(parts), "peer_id": -1, "province": "", "kind": "government"})
 
 static func _signed_points(amount: float) -> String:
 	return ("+" if amount >= 0.0 else "−") + L.dec(absf(amount), 0)
@@ -2674,10 +2664,10 @@ func appeal_of(province_id: String, peer_id: int) -> float:
 # --- Ekonomi sorguları ---------------------------------------------------------
 
 func tax_level() -> int:
-	return int(economy.get("tax", Economy.START_TAX))
+	return country.tax_level()
 
 func state_treasury() -> float:
-	return float(economy.get("treasury", 0.0))
+	return country.treasury()
 
 ## HAZİNE KOTASI: hükümet partileri devlet hazinesini BAKANLIK PUANLARIYLA
 ## ORANTILI paylaşır. Her parti bir dönemde, dönem başındaki hazinenin
@@ -3034,7 +3024,7 @@ func init_game() -> void:
 	election_groups = {}
 	axis_history = {}
 	game_stats = {}
-	economy = Economy.start_state()
+	country.reset()
 	disaster = {}
 	national_list = {}
 	round_number = 1
@@ -3160,7 +3150,7 @@ func abandon_game() -> void:
 	last_turnout = 0.0
 	miting_fatigue = {}
 	election_groups = {}
-	economy = Economy.start_state()
+	country.reset()
 	organizations = {}
 	turmoil = {}
 	disaster = {}
@@ -3834,7 +3824,7 @@ func tax_stance_effect(_peer_id: int, level: int, turns: float) -> float:
 func _apply_tax_stance(proposer: int, level: int, votes: Dictionary) -> void:
 	var proposer_party := party_of(proposer)
 	_add_national(proposer_party, tax_stance_effect(proposer_party, level, TAX_PROPOSER_TURNS))
-	var mirror := Economy.TAX_HIGH - level
+	var mirror := Economy.opposite_tax(level)
 	var party_votes := _party_vote_shares(votes)
 	for pid in party_votes.keys():
 		if int(pid) == proposer_party:
@@ -4508,7 +4498,7 @@ func _vb_province_state(province_id: String, parties: Array) -> Dictionary:
 	var undecided := 0.0
 	var cast := 0.0
 	for gi in VB_GROUPS:
-		var conditions := VoterModel.condition_turnout(society.satisfaction_of(VoterGroups.GROUP_IDS[gi]), in_disaster)
+		var conditions := VoterModel.condition_turnout(country.satisfaction_of(VoterGroups.GROUP_IDS[gi]), in_disaster)
 		var cell := pi * VB_GROUPS + gi
 		var i := cell * VB_LEVELS
 		var used := 0.0
@@ -4698,7 +4688,12 @@ func add_social(group: String, key: String) -> void:
 ## Serbest toplumsal etki: tur başına puan ve tur sayısı.
 func add_social_effect(group: String, amount: float, rounds: int) -> void:
 	if _is_authority():
-		society.add_effect(group, amount, rounds)
+		country.apply({"param": CountryState.SATISFACTION, "group": group, "amount": amount, "rounds": rounds})
+
+## Yasa ve siyasi kararların ülke parametresi etkisi (host; bkz. CountryState.apply).
+func apply_country_effect(effect: Dictionary) -> void:
+	if _is_authority():
+		country.apply(effect)
 
 ## Yatırım, ildeki grupları ülkedeki paylarına göre memnun eder.
 func _invest_satisfaction(province_id: String, scale: float) -> void:
@@ -4709,11 +4704,11 @@ func _invest_satisfaction(province_id: String, scale: float) -> void:
 		add_social_effect(group, VoterBalance.INVEST_SATISFACTION * scale * share / VoterBalance.INVEST_TURNS, VoterBalance.INVEST_TURNS)
 
 func satisfaction_of(group: String) -> float:
-	return society.satisfaction_of(group)
+	return country.satisfaction_of(group)
 
 ## Tur sonunda beklenen memnuniyet değişimi.
 func satisfaction_trend(group: String) -> float:
-	return society.trend(group, crisis_group())
+	return country.satisfaction_trend(group, crisis_group())
 
 ## Partinin sadakati (0..100): ülke genelindeki seviye dağılımından.
 func loyalty_of(peer_id: int, province_id: String = "") -> float:
@@ -4748,7 +4743,7 @@ func _province_in_disaster(province_id: String) -> bool:
 func _refresh_pull() -> void:
 	var gov: Array = GovernmentManager.government_party_ids() if GovernmentManager.has_government() else []
 	var parties := _vb_parties()
-	var key := [society.get_instance_id(), society.revision, _province_ids.size(), gov, parties]
+	var key := [society.get_instance_id(), society.revision, country.get_instance_id(), country.revision, _province_ids.size(), gov, parties]
 	if key == _pull_key:
 		return
 	_pull_key = key
@@ -4769,7 +4764,7 @@ func _refresh_pull() -> void:
 		for gi in VB_GROUPS:
 			var group := String(VoterGroups.GROUP_IDS[gi])
 			var interest := VoterModel.interest(position, group, core)
-			var base := VoterModel.attraction(0.5, interest, society.satisfaction_of(group), gov.has(pid))
+			var base := VoterModel.attraction(0.5, interest, country.satisfaction_of(group), gov.has(pid))
 			for pi in _province_ids.size():
 				var i := pi * VB_GROUPS + gi
 				table[i] = base
@@ -4780,7 +4775,7 @@ func _refresh_pull() -> void:
 ## TUR SONU: memnuniyet ilerler, protestolar çıkar, seçmen pasif olarak hareket eder.
 func _society_round() -> void:
 	_vb_ensure()
-	society.advance_satisfaction(crisis_group())
+	country.advance(crisis_group())
 	_roll_protests()
 	_passive_voters()
 	_national_cache_frame = -1
@@ -4789,7 +4784,7 @@ func _roll_protests() -> void:
 	var profiles := province_voters()
 	var ranked := {}
 	for group in VoterGroups.GROUP_IDS:
-		if society.satisfaction_of(group) >= VoterBalance.PROTEST_THRESHOLD:
+		if country.satisfaction_of(group) >= VoterBalance.PROTEST_THRESHOLD:
 			continue
 		var share := {}
 		for id in _province_ids:
@@ -4797,12 +4792,12 @@ func _roll_protests() -> void:
 		var ids: Array = _province_ids.duplicate()
 		ids.sort_custom(func(a, b): return float(share[a]) > float(share[b]))
 		ranked[group] = ids
-	for protest in society.roll_protests(_crisis_rng, ranked, round_number):
+	for protest in society.roll_protests(country, _crisis_rng, ranked, round_number):
 		var group := String(protest["group"])
 		var province_id := String(protest["province"])
 		var text := L.t("%s: %s protestosu") % [_province_name(province_id), VoterGroups.title(group)]
 		_log_province(province_id, L.t("%s protestosu") % VoterGroups.title(group))
-		_approval_add(text, VoterModel.protest_approval(society.satisfaction_of(group)))
+		_approval_add(text, VoterModel.protest_approval(country.satisfaction_of(group)))
 		_pending_log.append({"text": text, "peer_id": -1, "province": province_id, "kind": "protest"})
 
 ## PASİF OY HAREKETİ: her (il, grup) hücresinde VoterModel.passive_step.
@@ -4821,7 +4816,7 @@ func _passive_voters() -> void:
 				var arr: PackedFloat32Array = voter_base[pid]
 				cells[pid] = [arr[i], arr[i + 1], arr[i + 2]]
 				pull[pid] = (_pull[pid] as PackedFloat32Array)[pi * VB_GROUPS + gi]
-			var next := VoterModel.passive_step(cells, _vb_undecided(pi, gi), pull, trust, society.satisfaction_of(VoterGroups.GROUP_IDS[gi]))
+			var next := VoterModel.passive_step(cells, _vb_undecided(pi, gi), pull, trust, country.satisfaction_of(VoterGroups.GROUP_IDS[gi]))
 			for pid in parties:
 				var arr: PackedFloat32Array = voter_base[pid]
 				for level in VB_LEVELS:
@@ -4842,7 +4837,7 @@ func _group_votes(group: String) -> Dictionary:
 	var total := 0.0
 	for pi in _province_ids.size():
 		var province_id := String(_province_ids[pi])
-		var conditions := VoterModel.condition_turnout(society.satisfaction_of(group), _province_in_disaster(province_id))
+		var conditions := VoterModel.condition_turnout(country.satisfaction_of(group), _province_in_disaster(province_id))
 		var i := _vb_i(pi, gi, 0)
 		var used := 0.0
 		var campaign_mean := 0.0
@@ -5986,6 +5981,7 @@ func _rekey_party(old_id: int, new_id: int, new_member: int) -> void:
 		voter_base[new_id] = voter_base[old_id]
 		voter_base.erase(old_id)
 	society.rekey(old_id, new_id)
+	country.rekey(old_id, new_id)
 	for table in [populism, turmoil, law_rounds, axis_history,
 			miting_fatigue, election_groups,
 			national_list, last_seats, election_seats, last_vote_shares, previous_vote_shares]:
@@ -6064,7 +6060,7 @@ func _pack_state(include_results: bool) -> Dictionary:
 		"province_profiles": province_profiles,
 		"miting_fatigue": miting_fatigue,
 		"election_groups": election_groups,
-		"economy": economy,
+		"country": country.pack(),
 		"disaster": disaster,
 		"approval": approval,
 		"invest_requests": invest_requests,
@@ -6146,10 +6142,11 @@ func _apply_state(state: Dictionary) -> void:
 	organizations = state.get("organizations", {})
 	miting_fatigue = state.get("miting_fatigue", {})
 	election_groups = state.get("election_groups", {})
-	# Eski sürüm durumunda ekonomi yoktur: güvenli başlangıç değerleri.
-	economy = Economy.normalized(state.get("economy", {}))
+	country.unpack(state["country"] if state.has("country") else CountryState.from_legacy(state))
 	disaster = _normalize_disaster(state.get("disaster", {}))
-	approval = state.get("approval", {})
+	approval = state.get("approval", {}).duplicate()
+	for old_key in ["value", "delta", "base"]:  # 0.0.409 öncesi: saklanan onay
+		approval.erase(old_key)
 	invest_requests = state.get("invest_requests", {})
 	cabinet = state.get("cabinet", {})
 	last_cabinet = state.get("last_cabinet", {})

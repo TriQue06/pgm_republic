@@ -23,6 +23,11 @@ func vb_score(pid: int) -> float:
 	return total
 
 ## 1 başbakan (insan), 2 ortak (bot), 3 muhalefet (bot).
+## Bütün gruplar aynı memnuniyette: görev onayı da bu değerdir.
+func mood(value: float) -> void:
+	for group in VoterGroups.GROUP_IDS:
+		cm.country.satisfaction[group] = value
+
 func new_game() -> void:
 	mm.players = {}
 	pm.parties = {}
@@ -49,6 +54,7 @@ func new_game() -> void:
 	cm.funds = {1: 500.0, 2: 500.0, 3: 500.0}
 	cm.agenda = {}
 	cm.crisis = {}
+	mood(50.0)
 	cm.start_approval()
 	cm.invest_requests = {}
 
@@ -253,18 +259,13 @@ func _initialize() -> void:
 	cm.society_rounds = false  # pasif oy hareketi ayrı testte (smoke_test_society)
 	new_game()
 	check("onay %50'den başlar", is_equal_approx(cm.approval_value(), 50.0))
-	# Başbakan eriyor, ortak yükseliyor: toplam artıysa onay yüksek.
+	# Oy değişimi onayı oynatmaz; memnuniyet oynatır.
 	cm._add_national(1, -2.0)
-	cm._add_national(2, 6.0)
-	var d1: float = cm.expected_national_percent(1) - float(cm.approval["base"][1])
-	var d2: float = cm.expected_national_percent(2) - float(cm.approval["base"][2])
 	cm._finish_round()
-	check("onay ortakların toplam oy değişimini gösterir", absf(cm.approval_value() - clampf(50.0 + (d1 + d2) * PublicOpinion.APPROVAL_PER_VOTE_POINT, 0.0, 100.0)) < 0.6,
-		"başbakan %+.2f, ortak %+.2f -> %%%.1f" % [d1, d2, cm.approval_value()])
-	check("başbakan oy kaybederken onay yine %50 üstünde", d1 < 0.0 and cm.approval_value() > 50.0)
-	cm.approval["value"] = 70.0
+	check("oy kaybı onayı değiştirmez", is_equal_approx(cm.approval_value(), 50.0), "%.1f" % cm.approval_value())
+	mood(70.0)
 	check("%50 üstü artı yazmaz", is_equal_approx(cm.approval_national(1), 0.0))
-	cm.approval["value"] = 20.0
+	mood(20.0)
 	check("%50 altı kayıp yazar", cm.approval_national(1) < 0.0 and cm.approval_national(3) == 0.0)
 
 	print("=== 4) GENSORU ===")
@@ -273,12 +274,12 @@ func _initialize() -> void:
 	check("çoğunluklu hükümete de gensoru verilebilir", gm.has_majority() and cm.can_censure(3))
 	var BB = load("res://scripts/bot_brain.gd")
 	gm.formed_round = -5
-	cm.approval["value"] = 40.0
+	mood(40.0)
 	check("bot çoğunluklu ve onayı %25 üstü hükümete gensoru vermez", not BB._censure_worth_it(3))
 	cm.last_seats = {1: 100, 2: 50, 3: 350}
 	check("bot azınlık hükümetine gensoru verir (geçecekse)", BB._censure_worth_it(3))
 	cm.last_seats = {1: 250, 2: 100, 3: 150}
-	cm.approval["value"] = 20.0
+	mood(20.0)
 	print("    onay %%20, çoğunluk var: bot kararı = %s" % str(BB._censure_worth_it(3)))
 
 	print("=== KABİNE: %s ===" % ("PASS" if fails == 0 else "%d HATA" % fails))

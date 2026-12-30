@@ -1,27 +1,28 @@
 class_name Economy
 extends RefCounted
-## EKONOMİ ve VERGİ kuralları — saf fonksiyonlar, durum CardManager.economy'de.
+## EKONOMİ ve VERGİ kuralları — saf fonksiyonlar, durum CountryState.economy'de.
 ## Dengeyi değiştirmek için sadece bu dosyadaki sabitleri düzenlemek yeterli.
 ##
 ## DÖNGÜ (0.0.259): yüksek vergi → DEVLET HAZİNESİ hızlı dolar ama hükümet
 ## her sırada ulusal puan kaybeder; düşük vergi her sırada puan kazandırır ama
 ## hazine yavaş dolar. Etki seçime yaklaştıkça artar (döngünün n. turu ×n).
-## Enflasyon, işsizlik ve ekonomi göstergesi şimdilik yok.
+## Enflasyon ve işsizlik CountryState.INDICATORS'ta; bütçeyi etkilemez.
 ##
-## DURUM (CardManager.economy, ağda gider):
-##   tax       : vergi kademesi (TAX_LOW / TAX_NORMAL / TAX_HIGH)
+## DURUM (CountryState.economy, ağda "country" içinde gider):
+##   tax       : vergi kademesi (TAX_VERY_LOW / TAX_LOW / TAX_NORMAL / TAX_HIGH)
 ##   treasury  : DEVLET HAZİNESİ (milyon ¤). Tur sonunda vergi geliri girer,
 ##               yatırım hazineden ödenir. Parti kasalarından AYRIDIR.
 ##
 ## OYA ETKİSİ: her sıranın başında hükümet partilerine TAX_TURN_NATIONAL ×
 ## döngü çarpanı, bakanlık puanı payına göre bölünerek ulusal puan yazılır.
 
-const TAX_LOW := 0
-const TAX_NORMAL := 1
-const TAX_HIGH := 2
-const TAX_LEVELS := [TAX_LOW, TAX_NORMAL, TAX_HIGH]
-const TAX_TITLES := ["Düşük", "Normal", "Yüksek"]
-const TAX_IDS := ["dusuk", "normal", "yuksek"]
+const TAX_VERY_LOW := 0
+const TAX_LOW := 1
+const TAX_NORMAL := 2
+const TAX_HIGH := 3
+const TAX_LEVELS := [TAX_VERY_LOW, TAX_LOW, TAX_NORMAL, TAX_HIGH]
+const TAX_TITLES := ["Çok Düşük", "Düşük", "Normal", "Yüksek"]
+const TAX_IDS := ["cok_dusuk", "dusuk", "normal", "yuksek"]
 const START_TAX := TAX_NORMAL
 
 # --- Hazine -----------------------------------------------------------------------
@@ -29,7 +30,7 @@ const START_TAX := TAX_NORMAL
 const START_TREASURY := 200.0
 ## Tur sonu vergi geliri (milyon ¤), kademeye göre (0.0.259: ekonomi
 ## göstergesi kalktı, gelir sabit; 0.0.380: her kademeye +10).
-const TAX_REVENUE := [90.0, 150.0, 210.0]
+const TAX_REVENUE := [30.0, 90.0, 150.0, 210.0]
 
 # --- Vergi ve seçmen (0.0.259) ------------------------------------------------------
 ## Her TUR SONUNDA bir kez hükümete yazılan ulusal puan (0.0.399: oyuncu
@@ -38,7 +39,9 @@ const TAX_REVENUE := [90.0, 150.0, 210.0]
 ## eksi. Seçim döngüsündeki tur sırasıyla çarpılır (1x..4x) ve hükümet
 ## partileri arasında bakanlık puanı payına göre bölünür (_apply_tax_tick).
 ## Değer eski 4 oyunculu oyundaki tur toplamından (4 × 0,08) yüksek.
-const TAX_TURN_NATIONAL := [0.45, 0.0, -0.45]
+## Çok düşük vergi (0.0.409) seçmene düşük vergiyle AYNI etkir: yeni denge
+## formülü yazılmadı, yalnız geliri daha azdır.
+const TAX_TURN_NATIONAL := [0.45, 0.45, 0.0, -0.45]
 
 # --- Yatırım ----------------------------------------------------------------------
 ## Yatırım DEVLET HAZİNESİNDEN ödenir (+ partiden GameRules.INVEST_FUNDS_COST).
@@ -69,21 +72,25 @@ static func normalized(state) -> Dictionary:
 		for key in result.keys():
 			if (state as Dictionary).has(key):
 				result[key] = state[key]
-	result["tax"] = clampi(int(result["tax"]), TAX_LOW, TAX_HIGH)
+	result["tax"] = clampi(int(result["tax"]), TAX_VERY_LOW, TAX_HIGH)
 	return result
 
 static func tax_title(level: int) -> String:
-	return L.t(String(TAX_TITLES[clampi(level, TAX_LOW, TAX_HIGH)]))
+	return L.t(String(TAX_TITLES[clampi(level, TAX_VERY_LOW, TAX_HIGH)]))
 
 static func tax_id(level: int) -> String:
-	return String(TAX_IDS[clampi(level, TAX_LOW, TAX_HIGH)])
+	return String(TAX_IDS[clampi(level, TAX_VERY_LOW, TAX_HIGH)])
 
 static func tax_level_of_id(id: String) -> int:
 	return TAX_IDS.find(id)
 
+## HAYIR oyunun karşılığı: indirimin tersi yüksek, artırımın tersi düşük vergi.
+static func opposite_tax(level: int) -> int:
+	return TAX_NORMAL if level == TAX_NORMAL else (TAX_LOW if level == TAX_HIGH else TAX_HIGH)
+
 ## Bu kademede bir turun vergi geliri.
 static func revenue(level: int) -> float:
-	return float(TAX_REVENUE[clampi(level, TAX_LOW, TAX_HIGH)])
+	return float(TAX_REVENUE[clampi(level, TAX_VERY_LOW, TAX_HIGH)])
 
 ## Bir önceki turla kıyas için hazine kopyası (eğilim oku).
 static func snapshot(state: Dictionary) -> Dictionary:
@@ -98,7 +105,7 @@ static func advance(state: Dictionary) -> void:
 
 ## Bir sırada hükümete toplam vergi etkisi (ulusal puan), döngü çarpanıyla.
 static func tax_turn_effect(level: int, cycle_mult: int) -> float:
-	return float(TAX_TURN_NATIONAL[clampi(level, TAX_LOW, TAX_HIGH)]) * float(cycle_mult)
+	return float(TAX_TURN_NATIONAL[clampi(level, TAX_VERY_LOW, TAX_HIGH)]) * float(cycle_mult)
 
 # --- Finansman paylaşımı ----------------------------------------------------------
 ## İki AYRI kaynak, aynı birim (milyon ¤): PARTİ KASASI (partinin parası) ve

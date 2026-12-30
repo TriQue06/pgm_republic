@@ -21,6 +21,11 @@ func near(a: float, b: float, eps: float = 0.05) -> bool:
 
 ## 1 başbakan, 2 ortak, 3 muhalefet.
 ## requests: false ise yatırım istekleri silinir (diğer bölümleri etkilemesin).
+## Bütün gruplar aynı memnuniyette: görev onayı da bu değerdir.
+func mood(value: float) -> void:
+	for group in VoterGroups.GROUP_IDS:
+		cm.country.satisfaction[group] = value
+
 func new_game(requests: bool = false) -> void:
 	mm.players = {}
 	pm.parties = {}
@@ -47,6 +52,7 @@ func new_game(requests: bool = false) -> void:
 	cm.funds = {1: 500.0, 2: 500.0, 3: 500.0}
 	cm.agenda = {}
 	cm.crisis = {}
+	mood(50.0)
 	cm.start_approval()
 	if not requests:
 		cm.invest_requests = {}
@@ -74,12 +80,19 @@ func _initialize() -> void:
 	var s2: float = cm.quota_share(2)
 	check("bakanlık payları toplamı 1", near(s1 + s2, 1.0, 0.001), "%.2f + %.2f" % [s1, s2])
 	check("0.0.360: görev onayı %50'den başlar", near(cm.approval_value(), 50.0, 0.001))
-	check("ortakların oy oranı taban olarak saklanır", (cm.approval["base"] as Dictionary).has(1) and (cm.approval["base"] as Dictionary).has(2))
+	check("onay ayrıca saklanmaz", not cm.approval.has("value") and not cm.approval.has("delta"))
+	var counts: Dictionary = cm.national_group_counts()
+	var people := 0.0
+	for group in counts:
+		people += float(counts[group])
+	cm.country.satisfaction["isci"] = 90.0
+	check("onay nüfus ağırlıklı ortalamadır", near(cm.approval_value(), 50.0 + 40.0 * float(counts["isci"]) / people, 0.001), "%.2f" % cm.approval_value())
+	mood(50.0)
 	gm.government = {}
 	gm.main_gov_peer_id = -1
 	check("hükümet yokken onay yok", not cm.has_approval())
 
-	print("=== 2) TUR SONU: OLAYLAR OYA, OY ONAYA ===")
+	print("=== 2) TUR SONU: OLAYLAR OYA, MEMNUNİYET ONAYA ===")
 	new_game()
 	var start: float = cm.approval_value()
 	var v1: float = cm.voter_total(1)
@@ -87,10 +100,13 @@ func _initialize() -> void:
 	cm.active_disaster()["gov"] = {1: cm.active_disaster()["need"]}
 	check("tur içinde değer değişmez", near(cm.approval_value(), start, 0.001))
 	cm._finish_round()
-	check("afet: hükümet gereken yardımı sağladı -> ortaklar oy kazanır, onay artar",
-		cm.voter_total(1) > v1 and cm.approval_value() > start, "%.1f -> %.1f" % [start, cm.approval_value()])
+	check("afet: hükümet gereken yardımı sağladı -> ortaklar oy kazanır, onay sabit",
+		cm.voter_total(1) > v1 and near(cm.approval_value(), start, 0.001), "%.1f -> %.1f" % [start, cm.approval_value()])
 	check("değişim etiketi tur sonu farkı", near(cm.approval_delta(), cm.approval_value() - start, 0.01))
 	check("geçmiş tur tur birikir", (cm.approval["history"] as Array).size() == 2)
+	mood(56.0)
+	cm._settle_approval()
+	check("memnuniyet artınca onay ve değişim artar", near(cm.approval_value(), 56.0) and near(cm.approval_delta(), 6.0, 0.01), "%+.2f" % cm.approval_delta())
 	var mid: float = cm.approval_value()
 	cm.start_disaster("deprem", [cm._province_ids[0]])
 	cm.invest_requests = {}
@@ -99,31 +115,29 @@ func _initialize() -> void:
 	cm._settle_approval()
 	check("afet: gereken yardım seçime kadar yapılmadı, ortaklar oy kaybeder", cm.voter_total(1) < v1 and cm.approval_value() <= mid,
 		"%.1f -> %.1f" % [mid, cm.approval_value()])
+	mood(60.0)  # %50 üstü: kendiliğinden kayıp yok
 	mid = cm.approval_value()
 	cm.invest_requests = {}
 	cm.disaster = {}
-	cm.approval["value"] = 60.0  # %50 üstü: kendiliğinden kayıp yok
 	cm._finish_round()
-	check("olaysız tur: oy değişmezse onay değişmez", near(cm.approval_value(), mid, 0.2), "%.1f -> %.1f" % [mid, cm.approval_value()])
+	check("olaysız tur: memnuniyet değişmezse onay değişmez", near(cm.approval_value(), mid, 0.2), "%.1f -> %.1f" % [mid, cm.approval_value()])
 
 	print("=== 3) KRİZ YASASI ===")
 	new_game()
 	cm.agenda = {"type": "kriz_isci", "until": cm.round_number + 1}
 	var law: String = cp.law_type("isci")
-	var before: float = cm.approval_value()
 	cm.apply_law_result(3, law, {1: 1, 2: 1, 3: 1}, true, [1, 2])
 	var items: Array = cm.approval["pending"]
 	check("kriz yasası geçti: olumlu onay olayı", items.size() == 1 and float(items[0]["amount"]) > 0.0)
 	cm._finish_round()
-	var all_yes: float = cm.approval_value()
-	print("    (yasanın kendi oy etkileri de onaya yansır: %%%.1f -> %%%.1f)" % [before, all_yes])
+	var all_yes: float = cm.voter_total(2)
 	new_game()
 	cm.agenda = {"type": "kriz_isci", "until": cm.round_number + 1}
 	cm.apply_law_result(3, law, {1: 1, 2: -1, 3: 1}, true, [1, 2])
 	var no_item: Dictionary = (cm.approval["pending"] as Array)[1]
 	check("ortağın HAYIR'ı yalnız ona yazılır", int(no_item["peer"]) == 2)
 	cm._finish_round()
-	check("ortak HAYIR dedi: onay hepsi EVET'ten düşük", cm.approval_value() < all_yes, "%.1f < %.1f" % [cm.approval_value(), all_yes])
+	check("ortak HAYIR dedi: seçmeni EVET dediğinden az", cm.voter_total(2) < all_yes, "%.1f < %.1f" % [cm.voter_total(2), all_yes])
 	new_game()
 	cm.agenda = {"type": "kriz_isci", "until": cm.round_number + 1}
 	cm.apply_law_result(3, law, {1: -1, 2: -1, 3: 1}, false, [1, 2])
@@ -138,15 +152,15 @@ func _initialize() -> void:
 
 	print("=== 4) DÜŞÜK ONAYIN OYA ETKİSİ ===")
 	new_game()
-	cm.approval["value"] = 50.0
+	mood(50.0)
 	check("%50 nötr: seçmen etkisi yok", near(cm.approval_national(1), 0.0, 0.001) and near(cm.approval_national(2), 0.0, 0.001))
-	cm.approval["value"] = 100.0
-	check("%50 üstü artı yazmaz (onay oy değişiminden gelir)", near(cm.approval_national(1), 0.0, 0.001))
-	cm.approval["value"] = 0.0
+	mood(100.0)
+	check("%50 üstü artı yazmaz", near(cm.approval_national(1), 0.0, 0.001))
+	mood(0.0)
 	check("%0: ortaklara bakanlık payıyla bölünmüş tam kayıp",
 		near(cm.approval_national(1), -PublicOpinion.APPROVAL_NATIONAL_MAX * cm.quota_share(1), 0.001)
 		and near(cm.approval_national(2), -PublicOpinion.APPROVAL_NATIONAL_MAX * cm.quota_share(2), 0.001))
-	cm.approval["value"] = 20.0
+	mood(20.0)
 	v1 = cm.voter_total(1)
 	var v3: float = cm.voter_total(3)
 	cm.invest_requests = {}
@@ -166,7 +180,7 @@ func _initialize() -> void:
 	var ids: Array = cm.invest_requests.keys()
 	var done_id: String = ids[0]
 	var miss_id: String = ids[1]
-	before = cm.approval_value()
+	var before: float = cm.approval_value()
 	# Kayıp partinin ildeki seçmeniyle, karşılanan isteğin ulusal kazancı ilin bütün
 	# seçmeniyle orantılı: il rastgele olduğu için partiye orada sabit %20 taban verilir.
 	var miss_pi: int = cm._province_ids.find(miss_id)
@@ -183,7 +197,7 @@ func _initialize() -> void:
 	check("0.0.338: iki yatırım birikerek isteği karşılar", bool(cm.invest_requests[done_id]["done"]))
 	check("onay tur içinde değişmez", near(cm.approval_value(), before, 0.001))
 	cm._finish_round()
-	check("tur sonu: istek sonuçları oya, oy onaya yazıldı", (cm.approval["history"] as Array).size() == 2, "%.1f -> %.1f" % [before, cm.approval_value()])
+	check("tur sonu: istek sonuçları işlendi", (cm.approval["history"] as Array).size() == 2, "%.1f -> %.1f" % [before, cm.approval_value()])
 	check("karşılanmayan ilde hükümet partisi seçmen kaybeder", cm.voter_total(1, miss_id) < local_before * 0.995,
 		"%.2f -> %.2f" % [local_before, cm.voter_total(1, miss_id)])
 	check("yeni tur için yeni istekler", cm.invest_requests.size() == want and not cm.invest_requests.values().any(func(r): return bool(r["done"])))
@@ -194,9 +208,10 @@ func _initialize() -> void:
 
 	print("=== 6) KAYIT ===")
 	new_game()
-	cm.approval["value"] = 57.0
+	mood(57.0)
 	var packed: Dictionary = cm._pack_state(true)
 	cm.approval = {}
+	mood(50.0)
 	var req_before: Dictionary = cm.invest_requests.duplicate(true)
 	cm.invest_requests = {}
 	cm._apply_state(packed)

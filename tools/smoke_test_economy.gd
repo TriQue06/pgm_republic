@@ -95,6 +95,7 @@ func _initialize() -> void:
 	cm.fixed_map_seed = 1950
 	mm.room_code = ""
 	gm.result_hold_seconds = 0.0
+	cm.society_rounds = false  # pasif oy hareketi ayrı testte (smoke_test_society)
 	GameRules.configure(2.5, 12)
 
 	print("=== 0) VERGİ YASASI KURALLARI ===")
@@ -251,7 +252,7 @@ func _initialize() -> void:
 	var after_done: float = cm.voter_total(1, province)
 	end_round()
 	check("tamamlanan yatırım tekrar dilim yazmaz", near(cm.voter_total(1, province), after_done))
-	check("yatırım başka ile seçmen yazmaz", near(cm.voter_total(1, elsewhere), v_else))
+	check("yatırım başka ile seçmen yazmaz", near(cm.voter_total(1, elsewhere), v_else), "%.4f -> %.4f, onay %.4f" % [v_else, cm.voter_total(1, elsewhere), cm.approval_value()])
 
 	print("")
 	print("=== 5) YÜKSEK VERGİDE ERKEN SEÇİM ===")
@@ -347,11 +348,11 @@ func _initialize() -> void:
 	Economy.advance(copy_after)
 	check("yüklemeden sonra bir tur aynı sonucu verir (çift etki yok)", near(float(copy_after["treasury"]), float(reference["treasury"])))
 	var old_state: Dictionary = packed.duplicate(true)
-	old_state.erase("economy")
+	old_state.erase("country")
 	cm._apply_state(old_state)
 	check("eski sürüm durumu: ekonomi güvenli varsayılanla başlar", str(cm.economy) == str(Economy.start_state()))
 	var partial_state: Dictionary = packed.duplicate(true)
-	partial_state["economy"] = {"tax": Economy.TAX_HIGH, "treasury": 900.0}
+	partial_state["country"] = {"economy": {"tax": Economy.TAX_HIGH, "treasury": 900.0}}
 	cm._apply_state(partial_state)
 	check("eksik alanlar doldurulur", cm.tax_level() == Economy.TAX_HIGH and near(cm.state_treasury(), 900.0)
 		and cm.economy.has("investments") and cm.economy.has("prev"))

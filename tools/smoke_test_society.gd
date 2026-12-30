@@ -160,7 +160,7 @@ func test_start() -> void:
 	check("her partinin eğilimi var", cm._vb_parties().all(func(p): return Ideology.dominant(cm.ideology_of(p)) != ""))
 	check("bütün seçmen grupları nötr", Array(cm.society.voters).all(func(v): return v == 0.0))
 	check("il × grup × 2 konum", cm.society.voters.size() == cm._province_ids.size() * 16)
-	check("memnuniyet grup başına tek değer", cm.society.satisfaction.size() == 8)
+	check("memnuniyet grup başına tek değer", cm.country.satisfaction.size() == 8)
 	check("nüfus korunur", population_error() < 0.05, "%.4f" % population_error())
 	check("geçersiz eğilim reddedilir", not pm.is_valid_leaning("anarsist"))
 
@@ -231,37 +231,38 @@ func test_turnout_and_votes() -> void:
 func test_satisfaction() -> void:
 	print("=== 6) MEMNUNİYET VE PROTESTO ===")
 	var s = cm.society
-	s.effects = []
-	var start: float = s.satisfaction_of("isci")
-	s.advance_satisfaction("")
-	check("karşılanmayan talep memnuniyeti azaltır", s.satisfaction_of("isci") < start)
-	var value: float = s.satisfaction_of("isci")
-	var opposite: float = s.satisfaction_of("isveren")
-	var trend: float = s.trend("isci", "")
+	var c = cm.country
+	c.effects = []
+	var start: float = c.satisfaction_of("isci")
+	c.advance("")
+	check("karşılanmayan talep memnuniyeti azaltır", c.satisfaction_of("isci") < start)
+	var value: float = c.satisfaction_of("isci")
+	var opposite: float = c.satisfaction_of("isveren")
+	var trend: float = c.satisfaction_trend("isci", "")
 	cm.add_social("isci", "law")
 	cm.add_social("isveren", "law_opposite")
-	s.advance_satisfaction("")
-	var first: float = s.satisfaction_of("isci")
-	s.advance_satisfaction("")
-	check("yasa kademeli memnun eder", first > value and s.satisfaction_of("isci") > first and trend < 0.0)
-	check("karşıt grup kaybeder", s.satisfaction_of("isveren") < opposite)
+	c.advance("")
+	var first: float = c.satisfaction_of("isci")
+	c.advance("")
+	check("yasa kademeli memnun eder", first > value and c.satisfaction_of("isci") > first and trend < 0.0)
+	check("karşıt grup kaybeder", c.satisfaction_of("isveren") < opposite)
 	for i in 200:
 		cm.add_social_effect("genc", 50.0, 2)
 		cm.add_social_effect("emekli", -50.0, 2)
-		s.advance_satisfaction("")
-	check("değer 0..100 arasında kalır", s.satisfaction_of("genc") <= 100.0 and s.satisfaction_of("emekli") >= 0.0)
+		c.advance("")
+	check("değer 0..100 arasında kalır", c.satisfaction_of("genc") <= 100.0 and c.satisfaction_of("emekli") >= 0.0)
 	cm.add_social_effect("isci", NAN, 2)
-	check("geçersiz etki reddedilir", s.effects.all(func(e): return is_finite(float(e["amount"]))))
-	s.effects = []
+	check("geçersiz etki reddedilir", c.effects.all(func(e): return is_finite(float(e["amount"]))))
+	c.effects = []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2
 	for group in VoterGroups.GROUP_IDS:
-		s.satisfaction[group] = 60.0
+		c.satisfaction[group] = 60.0
 	var quiet := true
 	for i in 100:
-		quiet = quiet and s.roll_protests(rng, {}, 1).is_empty()
+		quiet = quiet and s.roll_protests(c, rng, {}, 1).is_empty()
 	check("memnun ülkede protesto yok", quiet)
-	s.satisfaction["emekli"] = 0.0
+	c.satisfaction["emekli"] = 0.0
 	gm.government = {POST_PM: cm.party_ids()[0]}
 	gm.main_gov_peer_id = cm.party_ids()[0]
 	gm.phase = gm.Phase.GOVERNING
@@ -290,16 +291,18 @@ func test_save() -> void:
 	var packed: Dictionary = cm._pack_state(true)
 	var parties: Dictionary = cm.society.parties.duplicate()
 	var voters: PackedFloat32Array = cm.society.voters.duplicate()
-	var satisfaction: Dictionary = cm.society.satisfaction.duplicate()
+	var satisfaction: Dictionary = cm.country.satisfaction.duplicate()
 	var copy: Dictionary = bytes_to_var(var_to_bytes(packed))
 	cm.society.reset(cm._province_ids.size())
+	cm.country.reset()
 	cm._apply_state(copy)
-	check("ideoloji ve memnuniyet kayıttan aynen döner", cm.society.parties == parties and cm.society.voters == voters and cm.society.satisfaction == satisfaction)
+	check("ideoloji ve memnuniyet kayıttan aynen döner", cm.society.parties == parties and cm.society.voters == voters and cm.country.satisfaction == satisfaction)
 	copy.erase("society")
+	copy.erase("country")
 	cm._apply_state(copy)
 	cm._vb_ensure()
 	check("eski kayıt: seçmen nötr, partiler eğiliminde", Array(cm.society.voters).all(func(v): return v == 0.0)
-		and cm._vb_parties().all(func(p): return cm.society.parties.has(p)) and cm.society.satisfaction.size() == 8)
+		and cm._vb_parties().all(func(p): return cm.society.parties.has(p)) and cm.country.satisfaction.size() == 8)
 
 func test_visibility() -> void:
 	print("=== 8) GÖRÜNÜRLÜK ===")

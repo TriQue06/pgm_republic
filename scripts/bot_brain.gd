@@ -557,10 +557,10 @@ static func _rounds_to_election() -> int:
 	return 99 if next == -1 else next - CardManager.round_number
 
 ## İstenen vergi kademesi. bot verilmezse (-1) ya da hükümetteyse hükümet
-## sezgisi; muhalefetse hep DÜŞÜK.
+## sezgisi; muhalefetse DÜŞÜK (zaten daha düşükse olduğu gibi).
 static func _desired_tax(bot: int = -1) -> int:
 	if bot != -1 and not CardManager.is_government_party(bot):
-		return Economy.TAX_LOW
+		return mini(CardManager.tax_level(), Economy.TAX_LOW)
 	var current := CardManager.tax_level()
 	var treasury := CardManager.state_treasury()
 	var cost := Economy.INVEST_COST
@@ -605,7 +605,7 @@ static func _tax_law_vote(voter: int, law_type: String, proposer: int, gov_ids: 
 		if raising and soon and voter != proposer:
 			return GovernmentManager.VOTE_ABSTAIN
 		return GovernmentManager.VOTE_YES
-	var want := Economy.TAX_LOW if not voter_gov else _desired_tax()
+	var want := Economy.TAX_VERY_LOW if not voter_gov else _desired_tax()
 	return GovernmentManager.VOTE_YES if (want - current) * (level - current) > 0 else GovernmentManager.VOTE_NO
 
 ## Botun son sunduğu yasalar: aynı yasayı (ve karşıt grubun yasasını) üst üste sunmasın.

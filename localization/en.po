@@ -5061,9 +5061,6 @@ msgstr "Disaster aid"
 msgid "Afet yardımı yetersiz"
 msgstr "Not enough disaster aid"
 
-msgid "Hükümet onayı %%%s (%s): %s."
-msgstr "Government approval %s%% (%s): %s."
-
 msgid "Hükümet onayı %%%s ile başladı."
 msgstr "Government approval starts at %s%%."
 
@@ -5093,9 +5090,6 @@ msgstr "If you rally here (%d voter groups targeted):"
 
 msgid "%s yatırım isteği karşılandı"
 msgstr "%s investment request met"
-
-msgid "%s yatırım isteği karşılandı: hükümet onayı tur sonunda artacak."
-msgstr "%s investment request met: government approval rises at the end of the round."
 
 msgid "%s yatırım isteği karşılanmadı"
 msgstr "%s investment request missed"
@@ -7922,3 +7916,18 @@ msgstr "Waiting for the partners' answer"
 
 msgid "Bu oylamada oyun yok"
 msgstr "You have no vote here"
+
+msgid "%s yatırım isteği karşılandı: hükümet tur sonunda oy kazanacak."
+msgstr "%s investment request met: the government gains votes at the end of the round."
+
+msgid "Hükümetin oyunu etkiledi: %s."
+msgstr "Affected the government's votes: %s."
+
+msgid "Çok Düşük"
+msgstr "Very Low"
+
+msgid "Enflasyon"
+msgstr "Inflation"
+
+msgid "İşsizlik"
+msgstr "Unemployment"

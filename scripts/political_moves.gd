@@ -41,7 +41,7 @@ static func focus_direction(groups: Array) -> Vector2:
 static func tax_direction(level: int) -> Vector2:
 	if level == Economy.TAX_HIGH:
 		return Ideology.POLES[Ideology.SOCIAL]
-	if level == Economy.TAX_LOW:
+	if level <= Economy.TAX_LOW:
 		return Ideology.POLES[Ideology.LIBERAL]
 	return Vector2.ZERO
 
@@ -63,7 +63,7 @@ static func law_social(law_type: String) -> Array:
 		match CardPresets.tax_law_level(law_type):
 			Economy.TAX_HIGH:
 				return [{"group": "isci", "key": "tax_high"}, {"group": "emekli", "key": "tax_high"}, {"group": "isveren", "key": "tax_against"}]
-			Economy.TAX_LOW:
+			Economy.TAX_VERY_LOW, Economy.TAX_LOW:
 				return [{"group": "isveren", "key": "tax_low"}, {"group": "genc", "key": "tax_low"}, {"group": "isci", "key": "tax_against"}]
 		return []
 	var law := CardPresets.law_data(law_type)

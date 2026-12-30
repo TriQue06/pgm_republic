@@ -15,7 +15,7 @@ extends RefCounted
 ## SÜRÜMLEME: FORMAT_VERSION kayıt biçiminin sürümüdür. Daha yeni biçimli kayıt
 ## açılmaz (anlaşılır hata); eski biçim gerekiyorsa _migrate'te yükseltilir.
 
-const FORMAT_VERSION := 2
+const FORMAT_VERSION := 3
 const SAVE_DIR := "user://saves"
 const AUTOSAVE_SLOT := "autosave"
 const MANUAL_SLOT := "kayit"

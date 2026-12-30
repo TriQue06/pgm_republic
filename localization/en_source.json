@@ -1725,7 +1725,6 @@
 "%s kriz yasasına HAYIR dedi": "%s voted NO on the crisis law",
 "Afet yardımı": "Disaster aid",
 "Afet yardımı yetersiz": "Not enough disaster aid",
-"Hükümet onayı %%%s (%s): %s.": "Government approval %s%% (%s): %s.",
 "Hükümet onayı %%%s ile başladı.": "Government approval starts at %s%%.",
 "Kriz yasası geçti": "Crisis law passed",
 "Kriz yasası hükümet oylarıyla düştü": "Crisis law failed on government votes",
@@ -1736,7 +1735,6 @@
 "seçilmedi": "not chosen",
 "Burada miting yaparsan (%d seçmen grubu hedeflenir):": "If you rally here (%d voter groups targeted):",
 "%s yatırım isteği karşılandı": "%s investment request met",
-"%s yatırım isteği karşılandı: hükümet onayı tur sonunda artacak.": "%s investment request met: government approval rises at the end of the round.",
 "%s yatırım isteği karşılanmadı": "%s investment request missed",
 "Karşılanmayan yatırım istekleri: %s. Hükümet bu illerde oy kaybetti.": "Missed investment requests: %s. The government lost votes in these provinces.",
 "yapıldı": "done",
@@ -2682,5 +2680,10 @@
 "Oyun: %s": "Your vote: %s",
 "Ortak olarak önerildin": "You were proposed as a partner",
 "Ortakların cevabı bekleniyor": "Waiting for the partners' answer",
-"Bu oylamada oyun yok": "You have no vote here"
+"Bu oylamada oyun yok": "You have no vote here",
+"%s yatırım isteği karşılandı: hükümet tur sonunda oy kazanacak.": "%s investment request met: the government gains votes at the end of the round.",
+"Hükümetin oyunu etkiledi: %s.": "Affected the government's votes: %s.",
+"Çok Düşük": "Very Low",
+"Enflasyon": "Inflation",
+"İşsizlik": "Unemployment"
 }

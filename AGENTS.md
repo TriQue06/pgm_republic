@@ -24,9 +24,17 @@
 - Herkese yayınlanan durum `CardManager._public_state` ve `_public_event`'ten geçer. El, anket, paketten çıkanlar ve satın alınan kart yalnız sahibine (`_receive_private`), anonim kartın yapanı yalnız oyun sonunda gider. Yeni gizli alan eklerseniz orada ayıklayın ve `tools/net_secrets_test.gd`'ye kontrol ekleyin.
 - Yeniden katılma kimliği (`_player_uids`) yalnız host'ta durur; `players` sözlüğü herkese yayınlandığı için oraya yazılmaz.
 
+## Ülke durumu (0.0.409)
+
+- Ülke parametrelerinin tek sahibi `CardManager.country` (`scripts/country_state.gd`): göstergeler (enflasyon, işsizlik), bütçe (`cm.economy` buraya yönlenir), grup memnuniyetleri, süren etkiler, sicil (`laws`, `promises`, `actions`). Değerleri başka yerde saklamayın.
+- Yeni gösterge: `INDICATORS`'a satır ekleyin; kayıt, ağ, sınır ve etki kendiliğinden çalışır. Yasa / karar etkisi: `CardManager.apply_country_effect({"param", "amount", "rounds", "group"})`; `rounds` 0 ise hemen, değilse her tur sonunda işler.
+- Hükümet onayı saklanmaz: `approval_value()` grup memnuniyetlerinin nüfus ağırlıklı ortalamasıdır. `cm.approval` yalnız geçmişi ve bekleyen oy olaylarını tutar.
+- Göstergeler arası etki formülü yoktur ve sicil listelerine oyun henüz yazmaz.
+- Vergi dört kademedir (`Economy.TAX_VERY_LOW` … `TAX_HIGH`); sayı yerine sabitleri kullanın. 0.0.409 öncesi kayıtları `CountryState.from_legacy` taşır.
+
 ## Seçmen ve ideoloji (0.0.406)
 
-- Katsayılar yalnız `scripts/voter_balance.gd` içinde; formüller `voter_model.gd` ve `ideology.gd` (saf fonksiyonlar), durum `society.gd` (`CardManager.society`). Arayüz, bot ve host aynı fonksiyonları kullanır.
+- Katsayılar yalnız `scripts/voter_balance.gd` içinde; formüller `voter_model.gd` ve `ideology.gd` (saf fonksiyonlar), konum ve protesto durumu `society.gd` (`CardManager.society`), memnuniyet `CountryState`. Arayüz, bot ve host aynı fonksiyonları kullanır.
 - Yeni yasa, gündem ya da ekonomi etkisi: yönünü `PoliticalMoves` içinde tanımlayın, `CardManager.apply_ideology_move` (konum) ve `add_social_effect` (memnuniyet) ile uygulayın; ön izlemesini `MoveRules`'a ekleyin.
 - Oran, sadakat, tutarlılık ve katılım hesaplanır, ayrıca saklanmaz.
 - İdeoloji ve memnuniyet herkese açık; `voter_base` yalnız host'ta, istemciye kendi partisininki özel yükle gider. Arayüz rakibin seçmenini `visible_group_votes` / `visible_loyalty` / `known_strength` ile (son anketten) okur.
